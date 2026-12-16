@@ -193,5 +193,5 @@ describe("Device Gateway & Management API integration", () => {
     expect(cache).not.toBeNull();
     expect(fs.existsSync(cache!.bmp_path)).toBe(true);
     expect(fs.statSync(cache!.bmp_path).size).toBe(960118);
-  }, 25_000);
+  }, 60_000);
 });

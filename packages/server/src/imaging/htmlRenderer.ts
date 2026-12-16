@@ -101,7 +101,7 @@ export class HtmlRenderer {
   async renderHtmlToPng(html: string, width: number, height: number): Promise<Buffer> {
     return this.withBrowserPage(async (page) => {
       await page.setViewportSize({ width, height });
-      await page.setContent(html, { waitUntil: "load", timeout: 15_000 });
+      await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
       await page.evaluate(() => document.fonts?.ready);
       return await page.screenshot({
         type: "png",

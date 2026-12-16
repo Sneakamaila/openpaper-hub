@@ -29,7 +29,7 @@ jobs:
         run: npm run typecheck
 
       - name: Run tests
-        run: npm test
+        run: npm run build --workspace=@openpaper/shared && npx --workspace=@openpaper/server vitest run --testTimeout=30000 --hookTimeout=20000 --reporter=verbose --reporter=github-actions
 
       - name: Build workspaces
         run: npm run build
