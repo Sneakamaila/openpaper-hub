@@ -68,7 +68,7 @@ OpenPaper Hub ships with **10 modular plugins** ready out of the box:
 | --- | --- | --- | --- |
 | **Spectra-6 Calibration Card** | `testcard` | 6 native Spectra-6 ink bars, gradient strip, and live frame battery/Wi-Fi telemetry | None |
 | **Photo Slideshow** | `slideshow` | Local `/media` folder libraries and/or publicly link-shared **Google Photos albums** *(experimental, user-supplied link)*, EXIF dates, museum mat, and orientation filter | Optional shared album URL |
-| **Fine Art Gallery** | `artgallery` | Keyless Open Access works from **The Met (NY · CC0)**, **Rijksmuseum (Amsterdam · CC0)** & **V&A (London · Non-Commercial)** with 12 style presets, epoch/medium/artist filters, QR codes & 3 gallery layouts | None |
+| **Fine Art Gallery** | `artgallery` | Keyless Open Access works from **The Met (NY · CC0)**, **Rijksmuseum (Amsterdam · CC0)** & **V&A (London · Non-Commercial)** with 12 style presets, epoch/medium/artist filters, QR codes & 4 gallery layouts incl. borderless full-bleed | None |
 | **Plex Cinema & Movie Posters** | `plex` | Live *Now Showing* stream marquee + progress bar, *Recently Added*, or library posters in *Cinema Marquee*, *Gallery Plaque*, or borderless *Pure Movie Poster (Full-Bleed)* layouts | Local `X-Plex-Token` |
 | **Commute & Traffic (Maps)** | `commute` | Morning route ETA, delay alert banner, alternatives & destination weather via **Google Maps** (Routes API v2 + Static Maps live traffic) or keyless **OpenStreetMap + OSRM** | Optional Google Maps API Key |
 | **Weather** | `weather` | Local forecast via Open-Meteo featuring an 18-hour temperature/precipitation curve and multi-day outlook | None |

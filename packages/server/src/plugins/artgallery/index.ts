@@ -39,7 +39,9 @@ export const ArtGalleryConfigSchema = z.object({
   highlightsOnly: z.boolean().default(true),
   orientationFilter: z.enum(["prefer-matching", "only-matching", "all"]).default("prefer-matching"),
   selectionMode: z.enum(["daily", "rotate"]).default("daily"),
-  layoutStyle: z.enum(["museum-plaque", "gallery-full", "catalog-card"]).default("museum-plaque"),
+  layoutStyle: z
+    .enum(["museum-plaque", "gallery-full", "catalog-card", "artwork-fullbleed"])
+    .default("museum-plaque"),
   frameFit: z.enum(["contain", "cover"]).default("contain"),
   showDescription: z.boolean().default(true),
   showQrCode: z.boolean().default(true),
@@ -216,6 +218,41 @@ function fitToBox(
     w: Math.max(1, Math.round(natural.width * scale)),
     h: Math.max(1, Math.round(natural.height * scale)),
   };
+}
+
+function renderArtworkFullbleedHtml(params: {
+  width: number;
+  height: number;
+  lang: AppLanguage;
+  artwork: ArtworkRecord;
+  imageUri: string;
+}): string {
+  const { width, height, lang, artwork, imageUri } = params;
+  return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${width}px;
+    height: ${height}px;
+    background: #000000;
+    overflow: hidden;
+  }
+  .fullbleed-artwork {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+  }
+</style>
+</head>
+<body>
+  <img class="fullbleed-artwork" src="${imageUri}" alt="${escapeHtml(artwork.title)}"/>
+</body>
+</html>`;
 }
 
 function renderGalleryFullHtml(params: {
@@ -991,6 +1028,7 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         options: [
           { value: "museum-plaque", label: "Museums-Ausstellung (Gemälde + Plakette)" },
           { value: "gallery-full", label: "Maximales Kunstwerk (Dezente Signaturzeile)" },
+          { value: "artwork-fullbleed", label: "Pures Kunstwerk (Randlos · Vollflächig)" },
           { value: "catalog-card", label: "Kunst-Katalogseite (Bild + Steckbrief & Beschreibung)" },
         ],
       },
@@ -1047,17 +1085,27 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
 
     const artwork = result.artwork;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
-    const maxDim = Math.max(ctx.logicalWidth, ctx.logicalHeight, 1200);
+    const isFullbleed = ctx.config.layoutStyle === "artwork-fullbleed";
+    const maxW = isFullbleed
+      ? Math.round(ctx.logicalWidth * 1.25)
+      : Math.max(ctx.logicalWidth, ctx.logicalHeight, 1200);
+    const maxH = isFullbleed
+      ? Math.round(ctx.logicalHeight * 1.25)
+      : Math.max(ctx.logicalWidth, ctx.logicalHeight, 1200);
 
     const [imageUri, qrSvg] = await Promise.all([
       fetchImageAsDataUri(artwork.imageUrl, {
-        maxWidth: maxDim,
-        maxHeight: maxDim,
+        maxWidth: maxW,
+        maxHeight: maxH,
         cacheRoot: ctx.pluginCacheDir,
-        cacheKey: `art-img-${artwork.id}`,
+        cacheKey: isFullbleed
+          ? `art-img-fb-${artwork.id}-${ctx.logicalWidth}x${ctx.logicalHeight}`
+          : `art-img-${artwork.id}`,
         timeoutMs: 15_000,
       }),
-      ctx.config.showQrCode && ctx.config.layoutStyle !== "gallery-full"
+      ctx.config.showQrCode &&
+      ctx.config.layoutStyle !== "gallery-full" &&
+      ctx.config.layoutStyle !== "artwork-fullbleed"
         ? generateQrSvg(artwork.museumUrl).catch(() => "")
         : Promise.resolve(""),
     ]);
@@ -1089,10 +1137,17 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       ctx.updateState({ lastArtworkId: artwork.id });
     }
 
-    const imageDims = await measureDataUri(imageUri);
-
     let html: string;
-    if (ctx.config.layoutStyle === "gallery-full") {
+    if (ctx.config.layoutStyle === "artwork-fullbleed") {
+      html = renderArtworkFullbleedHtml({
+        width: ctx.logicalWidth,
+        height: ctx.logicalHeight,
+        lang,
+        artwork,
+        imageUri,
+      });
+    } else if (ctx.config.layoutStyle === "gallery-full") {
+      const imageDims = await measureDataUri(imageUri);
       html = renderGalleryFullHtml({
         width: ctx.logicalWidth,
         height: ctx.logicalHeight,
@@ -1103,6 +1158,7 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         frameFit: ctx.config.frameFit,
       });
     } else if (ctx.config.layoutStyle === "catalog-card") {
+      const imageDims = await measureDataUri(imageUri);
       html = renderCatalogCardHtml({
         width: ctx.logicalWidth,
         height: ctx.logicalHeight,
@@ -1117,6 +1173,7 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         relaxedNote: result.relaxedNote,
       });
     } else {
+      const imageDims = await measureDataUri(imageUri);
       html = renderMuseumPlaqueHtml({
         width: ctx.logicalWidth,
         height: ctx.logicalHeight,

@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.2",
+    date: "2026-12-16",
+    title: {
+      de: "Kunstgalerie Randlos-Vollbild & saubere Museums-/Wikipedia-Lizenzen",
+      en: "Fine Art Gallery Borderless Full-Bleed Mode & Museum/Wiki Attribution Upgrades",
+    },
+    summary: {
+      de: "Ergänzt die Kunstgalerie um die randlose Vollbild-Ansicht ohne weiße Ränder sowie korrekte V&A-, Wikipedia- und Drittanbieter-Lizenzhinweise.",
+      en: "Adds a completely borderless full-bleed artwork layout to the Fine Art Gallery alongside accurate V&A copyright, Wikipedia CC BY-SA 4.0, and third-party license notices.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Neuer Kunstgalerie-Modus ‚Pures Kunstwerk (Randlos · Vollflächig)‘: Füllt das gesamte E-Paper-Display ohne weiße Ränder oder Texteinblendungen (passend per Cover-Crop auf Hoch- & Querformat).",
+        en: "New Fine Art Gallery mode 'Pure Artwork (Full-Bleed · Borderless)': fills the entire display edge-to-edge using proportional cover cropping with zero white borders or plaques.",
+      },
+      {
+        tag: "fix",
+        de: "Korrekte Quellen- & Rechteangaben in Kunstgalerie und Enzyklopädie: V&A-Werke zeigen das echte Museum-Copyright (statt CC0), Wikipedia & Tierporträts tragen CC BY-SA 4.0.",
+        en: "Accurate attribution labels across gallery & encyclopedia screens: V&A artworks preserve museum copyright notices (no longer marked CC0) and Wikipedia screens display CC BY-SA 4.0.",
+      },
+      {
+        tag: "improved",
+        de: "Eigenständige Spectra-6-Kalibrierungswerte, portables Docker-Compose-Setup für alle Hosts und vollständige THIRD_PARTY_NOTICES.md.",
+        en: "Independent Spectra-6 calibration constants, portable multi-host Docker Compose defaults, and complete THIRD_PARTY_NOTICES.md documentation.",
+      },
+    ],
+  },
+  {
     version: "v0.4.1",
     date: "2026-12-16",
     title: {
@@ -42,18 +71,18 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
     version: "v0.4.0",
     date: "2026-12-16",
     title: {
-      de: "Kunstgalerie-Modul (Met, Rijksmuseum & V&A · CC0)",
-      en: "Fine Art Gallery Module (The Met, Rijksmuseum & V&A · CC0)",
+      de: "Kunstgalerie-Modul (Met, Rijksmuseum & V&A)",
+      en: "Fine Art Gallery Module (The Met, Rijksmuseum & V&A)",
     },
     summary: {
       de: "Bringt Tausende gemeinfreie Kunstwerke großer Weltmuseen kostenlos und ohne API-Key direkt auf deinen OpenPaper-Rahmen – inklusive Stil-, Künstler-, Epochen-, Werkart- & Formatfilter.",
-      en: "Brings thousands of public-domain (CC0) artworks from world-renowned museums to your OpenPaper frames with zero API keys required — complete with style, artist, epoch, medium, and orientation filters.",
+      en: "Brings thousands of Open Access artworks from world-renowned museums to your OpenPaper frames with zero API keys required — complete with style, artist, epoch, medium, and orientation filters.",
     },
     highlights: [
       {
         tag: "new",
-        de: "Neues Modul ‚Kunstgalerie (Museen · CC0)‘: Verknüpft das Metropolitan Museum (New York), Rijksmuseum (Amsterdam) und Victoria and Albert Museum (London) — einzeln oder kombiniert abrufbar.",
-        en: "New 'Fine Art Gallery (CC0 Museums)' module: connects directly to The Metropolitan Museum of Art (NY), Rijksmuseum (Amsterdam), and Victoria and Albert Museum (London) individually or combined.",
+        de: "Neues Modul ‚Kunstgalerie (Museen)‘: Verknüpft das Metropolitan Museum (New York · CC0), Rijksmuseum (Amsterdam · CC0) und Victoria and Albert Museum (London · Nichtkommerziell).",
+        en: "New 'Fine Art Gallery (Museums)' module: connects directly to The Metropolitan Museum of Art (NY · CC0), Rijksmuseum (Amsterdam · CC0), and Victoria and Albert Museum (London · Non-Commercial).",
       },
       {
         tag: "new",
@@ -64,35 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Drei Galerie-Darstellungen im ‚Editorial Hybrid‘-Schliff: Museums-Ausstellung (Gemälde + Plakette & QR-Code), Maximales Kunstwerk (nur Signaturzeile) und Katalogseite mit Werkbeschreibung.",
         en: "Three museum-grade E-Ink layouts: Museum Exhibition (framed painting + wall plaque & QR), Gallery Full-Frame (subtle signature footer), and Exhibition Catalog Plate with curatorial notes.",
-      },
-    ],
-  },
-  {
-    version: "v0.3.0",
-    date: "2026-12-16",
-    title: {
-      de: "Plex Heimkino-Poster, Arbeitsweg & Verkehr (Maps) sowie OpenPaper 7 Vorschau",
-      en: "Plex Cinema Posters, Live Commute & Traffic (Maps), and OpenPaper 7 Studio Preview",
-    },
-    summary: {
-      de: "Ergänzt OpenPaper Hub um zwei neue Wunschmodule für Plex-Filmposter und die morgendliche Pendelroute inkl. Live-Verkehr, eine OpenPaper-7-Vorschau im Studio sowie einen Konfigurations-Export.",
-      en: "Introduces Plex Cinema Posters & Now Showing, Commute & Traffic Overview (Google Maps or OpenStreetMap), an interactive OpenPaper 7 Studio preview toggle, and one-click JSON config backups.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Neues Modul ‚Plex Heimkino & Filmposter‘: Zeigt laufende Streams (‚Läuft gerade‘ mit Fortschrittsbalken) sowie Neuzugänge oder zufällige Film-/Serienposter direkt von deinem Plex Server auf Unraid.",
-        en: "New 'Plex Cinema & Movie Posters' screen: displays live Now Showing streams with progress bar, Recently Added releases, or library posters straight from your Unraid Plex Media Server.",
-      },
-      {
-        tag: "new",
-        de: "Neues Modul ‚Arbeitsweg & Verkehr (Maps)‘: Berechnet Fahrzeit, Ankunft und Verzögerung mit Kartenausschnitt & Wetter am Ziel — wahlweise per Google Maps Live-Verkehr oder kostenlos via OpenStreetMap.",
-        en: "New 'Commute & Traffic (Maps)' screen: shows travel time, ETA, traffic delay banner, route map, and destination weather via Google Maps live traffic or zero-key OpenStreetMap.",
-      },
-      {
-        tag: "improved",
-        de: "Studio & Backup-Komfort: Vorlagen-Auswahl jetzt mit Symbolen & Kategorien, Umschalter zwischen OpenPaper L & OpenPaper 7 in der Live-Vorschau und sicherer Konfigurations-Export unter System.",
-        en: "Studio & backup upgrades: categorized icon template picker, OpenPaper L / OpenPaper 7 live aspect-ratio preview switcher, and masked JSON config export in System & Setup.",
       },
     ],
   },

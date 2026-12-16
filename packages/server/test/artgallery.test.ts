@@ -457,5 +457,64 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
         expect(renderRes.meta?.source).toBe("met");
       }
     }
+
+    // Borderless full-bleed mode fills the entire display edge-to-edge without plaques or borders
+    for (const dims of [
+      { w: 1200, h: 1600, orientation: "portrait" as const },
+      { w: 800, h: 480, orientation: "landscape" as const },
+    ]) {
+      const fbRes = await artgalleryPlugin.render({
+        instanceId: "art-fb",
+        instanceName: "Kunstgalerie Randlos",
+        config: ArtGalleryConfigSchema.parse({
+          source: "met",
+          artistQuery: "Van Gogh",
+          highlightsOnly: false,
+          layoutStyle: "artwork-fullbleed",
+          showQrCode: true,
+        }),
+        state: {},
+        updateState: vi.fn(),
+        logicalWidth: dims.w,
+        logicalHeight: dims.h,
+        orientation: dims.orientation,
+        device: null,
+        mediaDir: tmpCache,
+        gphotosCacheDir: tmpCache,
+        pluginCacheDir: tmpCache,
+        timezone: "Europe/Berlin",
+        language: "de",
+        htmlRenderer: dummyRenderer,
+      });
+
+      expect(fbRes.kind).toBe("html");
+      if (fbRes.kind === "html") {
+        expect(fbRes.html).toContain('class="fullbleed-artwork"');
+        expect(fbRes.html).toContain("object-fit: cover");
+        expect(fbRes.html).toContain("data:image/jpeg;base64,");
+        expect(fbRes.html).not.toContain("<footer");
+        expect(fbRes.html).not.toContain("<svg");
+        expect(fbRes.html).not.toContain("plaque");
+        expect(fbRes.meta?.layoutStyle).toBe("artwork-fullbleed");
+      }
+    }
+
+    const registry = new PluginRegistry();
+    const deOpts =
+      registry
+        .listManifests("de")
+        .find((m) => m.id === "artgallery")
+        ?.fields.find((f) => f.key === "layoutStyle")?.options ?? [];
+    const enOpts =
+      registry
+        .listManifests("en")
+        .find((m) => m.id === "artgallery")
+        ?.fields.find((f) => f.key === "layoutStyle")?.options ?? [];
+    expect(deOpts.find((o) => o.value === "artwork-fullbleed")?.label).toBe(
+      "Pures Kunstwerk (Randlos · Vollflächig)"
+    );
+    expect(enOpts.find((o) => o.value === "artwork-fullbleed")?.label).toBe(
+      "Pure Artwork (Full-Bleed · Borderless)"
+    );
   });
 });

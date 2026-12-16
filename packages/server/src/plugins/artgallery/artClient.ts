@@ -19,7 +19,7 @@ export type ArtworkType = "paintings" | "prints-drawings" | "posters-graphic" | 
 export type ArtEpoch = "all" | "before-1500" | "1500-1700" | "1700-1850" | "1850-1910" | "after-1910";
 export type ArtOrientationFilter = "prefer-matching" | "only-matching" | "all";
 export type ArtSelectionMode = "daily" | "rotate";
-export type ArtLayoutStyle = "museum-plaque" | "gallery-full" | "catalog-card";
+export type ArtLayoutStyle = "museum-plaque" | "gallery-full" | "catalog-card" | "artwork-fullbleed";
 export type ArtFrameFit = "contain" | "cover";
 
 export interface ArtworkRecord {

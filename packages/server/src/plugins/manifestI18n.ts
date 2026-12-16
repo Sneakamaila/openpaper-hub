@@ -173,6 +173,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         options: {
           "museum-plaque": "Museum Exhibition (Framed Artwork + Plaque)",
           "gallery-full": "Gallery Full-Frame (Subtle Signature Footer)",
+          "artwork-fullbleed": "Pure Artwork (Full-Bleed · Borderless)",
           "catalog-card": "Exhibition Catalog Plate (Details & Curatorial Note)",
         },
       },
