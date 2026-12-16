@@ -12,7 +12,7 @@
     "dev": "npm run build --workspace=@openpaper/shared && npm run dev --workspace=@openpaper/server",
     "dev:web": "npm run dev --workspace=@openpaper/web",
     "build": "npm run build --workspace=@openpaper/shared && npm run build --workspace=@openpaper/server && npm run build --workspace=@openpaper/web && node scripts/copy-web-dist.mjs",
-    "typecheck": "npm run typecheck --workspace=@openpaper/shared && npm run typecheck --workspace=@openpaper/server && npm run typecheck --workspace=@openpaper/web",
+    "typecheck": "npm run build --workspace=@openpaper/shared && npm run typecheck --workspace=@openpaper/server && npm run typecheck --workspace=@openpaper/web",
     "test": "npm run build --workspace=@openpaper/shared && npm test --workspace=@openpaper/server"
   },
   "engines": {
