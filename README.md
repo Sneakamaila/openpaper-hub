@@ -20,9 +20,10 @@ Modular, battery-first Unraid Docker control hub with a studio Web UI for **pape
 - **Multi-Device & Portrait/Landscape Orientation:**
   - Manage multiple paperlesspaper frames via compact short slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
   - Supports **Portrait**, **Landscape** (with lossless 90°/270° clockwise pixel rotation into physical BMP coordinates), and automatic orientation-sensor switching.
-- **Modular Plugin System (9 Active Modules):**
+- **Modular Plugin System (10 Active Modules):**
   - **Spectra-6 Calibration Card** (`testcard`): High-contrast welcome card with 6 solid ink color bars and live frame telemetry.
   - **Photo Slideshow** (`slideshow`): Local Unraid share (`/media`) and/or publicly link-shared **Google Photos albums** synced in background via Headless Chromium, with museum mat framing, EXIF dates, and orientation filtering.
+  - **Fine Art Gallery · CC0 Museums** (`artgallery`): Zero-API-key Open Access museum gallery querying **The Metropolitan Museum of Art (NY)**, **Rijksmuseum (Amsterdam)**, and **Victoria and Albert Museum (London)** — with style presets, artist & keyword search, epoch & medium filters, Portrait/Landscape frame matching, daily or anti-repeat rotation, and museum plaque, full-frame, or catalog card layouts with QR links.
   - **Plex Cinema & Movie Posters** (`plex`): Connects to your local Plex Media Server to showcase live **Now Showing** playback streams with progress bars, or rotates through recently added and library movie/series posters.
   - **Commute & Traffic** (`commute`): Morning commute card with travel time, ETA, live traffic status banner, route map, alternatives, and destination weather — supports **Google Maps (Routes API v2 + Maps Static API)** or zero-key **OpenStreetMap + OSRM** routing.
   - **Weather** (`weather`): Keyless Open-Meteo local forecast featuring an 18-hour temperature/rain curve and multi-day outlook.

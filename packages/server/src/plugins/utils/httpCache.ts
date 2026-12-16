@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-export const USER_AGENT = "OpenPaperHub/0.3 (+https://github.com/Sneakamaila/openpaper-hub)";
+export const USER_AGENT = "OpenPaperHub/0.4 (+https://github.com/Sneakamaila/openpaper-hub)";
 
 export async function fetchTextWithTimeout(
   url: string,

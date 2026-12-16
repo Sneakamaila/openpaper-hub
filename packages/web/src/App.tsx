@@ -137,7 +137,7 @@ export const App: React.FC = () => {
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      v{systemInfo?.version ?? "0.3.0"}
+                      v{systemInfo?.version ?? "0.4.0"}
                     </span>
                   </div>
                   <div className="hidden text-[11px] text-stone-500 sm:block dark:text-zinc-400">

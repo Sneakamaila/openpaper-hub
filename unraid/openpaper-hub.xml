@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Sneakamaila/openpaper-hub/issues</Support>
   <Project>https://github.com/Sneakamaila/openpaper-hub</Project>
-  <Overview>Modular, battery-first Unraid control hub with Web GUI for paperlesspaper OpenPaper L &amp; OpenPaper 7 E-Paper frames running Offline Firmware. Features 9 modules including Plex Cinema Posters, Google Maps / OpenStreetMap Commute, Photo Slideshow (Google Photos + Unraid), Weather, News, Calendar, Wikipedia &amp; Animal of the Day.</Overview>
+  <Overview>Modular, battery-first Unraid control hub with Web GUI for paperlesspaper OpenPaper L &amp; OpenPaper 7 E-Paper frames running Offline Firmware. Features 10 modules including CC0 Fine Art Gallery (Met, Rijksmuseum &amp; V&amp;A), Plex Cinema Posters, Google Maps / OpenStreetMap Commute, Photo Slideshow (Google Photos + Unraid), Weather, News, Calendar, Wikipedia &amp; Animal of the Day.</Overview>
   <Category>HomeAutomation: MediaApp:Photos</Category>
   <WebUI>http://[IP]:[PORT:8765]</WebUI>
   <Icon>https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/assets/icon.png</Icon>

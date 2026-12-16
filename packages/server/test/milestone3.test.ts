@@ -467,7 +467,7 @@ describe("Milestone 3: Plex Cinema, Google Maps Commute & Config Export", () => 
       modules: Array<{ pluginId: string; config: Record<string, unknown> }>;
       schedules: unknown[];
     };
-    expect(parsed.version).toBe("0.3.0");
+    expect(parsed.version).toBe("0.4.0");
     expect(parsed.devices.length).toBeGreaterThanOrEqual(1);
     expect(parsed.schedules.length).toBeGreaterThanOrEqual(1);
     const plexMod = parsed.modules.find((m) => m.pluginId === "plex");

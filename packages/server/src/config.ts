@@ -62,7 +62,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     publicBaseUrl: (overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? `http://localhost:${port}`).replace(/\/+$/, ""),
     chromePath: overrides.chromePath !== undefined ? overrides.chromePath : detectChromePath(),
     appSecretKey: overrides.appSecretKey ?? (process.env.APP_SECRET_KEY?.trim() || null),
-    version: "0.3.0",
+    version: "0.4.0",
   };
 }
 

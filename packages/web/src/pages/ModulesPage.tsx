@@ -9,6 +9,7 @@ import {
   Eye,
   Film,
   Images,
+  Landmark,
   Navigation,
   Newspaper,
   Palette,
@@ -44,6 +45,7 @@ interface ModulesPageProps {
 const SHORT_BASE_NAMES: Record<string, { de: string; en: string }> = {
   testcard: { de: "Testbild", en: "Test Card" },
   slideshow: { de: "Bilder-Slideshow", en: "Photo Slideshow" },
+  artgallery: { de: "Kunstgalerie", en: "Fine Art Gallery" },
   plex: { de: "Plex Kino", en: "Plex Cinema" },
   commute: { de: "Arbeitsweg", en: "Commute" },
   weather: { de: "Wetter", en: "Weather" },
@@ -56,6 +58,7 @@ const SHORT_BASE_NAMES: Record<string, { de: string; en: string }> = {
 const PLUGIN_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Palette,
   Images,
+  Landmark,
   Film,
   Navigation,
   CloudSun,

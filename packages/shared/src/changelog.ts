@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.0",
+    date: "2026-12-16",
+    title: {
+      de: "Kunstgalerie-Modul (Met, Rijksmuseum & V&A · CC0)",
+      en: "Fine Art Gallery Module (The Met, Rijksmuseum & V&A · CC0)",
+    },
+    summary: {
+      de: "Bringt Tausende gemeinfreie Kunstwerke großer Weltmuseen kostenlos und ohne API-Key direkt auf deinen OpenPaper-Rahmen – inklusive Stil-, Künstler-, Epochen-, Werkart- & Formatfilter.",
+      en: "Brings thousands of public-domain (CC0) artworks from world-renowned museums to your OpenPaper frames with zero API keys required — complete with style, artist, epoch, medium, and orientation filters.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Neues Modul ‚Kunstgalerie (Museen · CC0)‘: Verknüpft das Metropolitan Museum (New York), Rijksmuseum (Amsterdam) und Victoria and Albert Museum (London) — einzeln oder kombiniert abrufbar.",
+        en: "New 'Fine Art Gallery (CC0 Museums)' module: connects directly to The Metropolitan Museum of Art (NY), Rijksmuseum (Amsterdam), and Victoria and Albert Museum (London) individually or combined.",
+      },
+      {
+        tag: "new",
+        de: "Umfangreiche Kuratierungs-Filter: 12 Stilrichtungen (Impressionismus, Renaissance, Ukiyo-e, Niederländische Meister, Jugendstil…), Epochen, Werkarten, freie Künstler-/Motivsuche sowie Hoch-/Querformat-Abgleich.",
+        en: "Rich curation filters: 12 art style presets (Impressionism, Renaissance, Ukiyo-e, Dutch Golden Age, Art Nouveau…), epochs, mediums, artist & keyword search, plus Portrait/Landscape frame matching.",
+      },
+      {
+        tag: "improved",
+        de: "Drei Galerie-Darstellungen im ‚Editorial Hybrid‘-Schliff: Museums-Ausstellung (Gemälde + Plakette & QR-Code), Maximales Kunstwerk (nur Signaturzeile) und Katalogseite mit Werkbeschreibung.",
+        en: "Three museum-grade E-Ink layouts: Museum Exhibition (framed painting + wall plaque & QR), Gallery Full-Frame (subtle signature footer), and Exhibition Catalog Plate with curatorial notes.",
+      },
+    ],
+  },
+  {
     version: "v0.3.0",
     date: "2026-12-16",
     title: {
@@ -69,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Aufgeräumtes Studio & Systemlog: Vorlagenwahl über ‚+ Neue Anzeige‘, einklappbare Profi-Farbregler, einheitliche 24-Stunden-Zeiteingaben und aufklappbare Log-Details.",
         en: "Cleaner Studio & Logs: template picker modal for '+ New Screen', collapsible advanced image tuning, consistent 24h time inputs, and expandable log details.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.4",
-    date: "2026-12-16",
-    title: {
-      de: "Realistische Spectra-6 Display-Vorschau, echtes Passepartout & Lesbarkeits-Feinschliff",
-      en: "Hardware-Calibrated Spectra-6 Preview, Authentic Mat & High-Contrast Polish",
-    },
-    summary: {
-      de: "Kalibriert die Dashboard-Vorschau anhand echter OpenPaper-L Fotos auf die reale Panel-Farbe (kühles Schiefergrau #A0AAB3 im reinweißen Passepartout) und verbessert Kontrast sowie Fotohelligkeit.",
-      en: "Calibrates the dashboard preview from real OpenPaper L photographs to authentic cool slate-gray reflectance (#A0AAB3) inside a crisp white mat, while fixing dark-green badge contrast and boosting photo luminance.",
-    },
-    highlights: [
-      {
-        tag: "improved",
-        de: "Hardware-getreue Dashboard-Simulation: Kühler Spectra-6 Grundton (#A0AAB3) statt Warmbeige, echte OpenPaper L & 7 Passepartout-Proportionen (#F2F3F4) und realistische Tiefenkante.",
-        en: "True-to-hardware Spectra-6 dashboard simulation with cool slate reflectance (#A0AAB3), measured OpenPaper L & 7 museum mat proportions (#F2F3F4), and realistic beveled depth.",
-      },
-      {
-        tag: "fix",
-        de: "Kontrastreicher weißer Text auf dunklen Spectra-6 Grünflächen bei Tier des Tages (IUCN ‚Nicht gefährdet‘), Kalender-Feeds und Testbild.",
-        en: "High-contrast white text on dark Spectra-6 green pigments across Animal of the Day ('Least Concern' badge), green Calendar tags, and Calibration Card.",
-      },
-      {
-        tag: "improved",
-        de: "Sanfte Helligkeits- und Farbanhebung für eingebettete Fotos (‚Editorial Hybrid‘ & ‚Photo Calibrated‘) gegen das typisch dunklere E-Ink-Licht sowie ausgewogeneres Tierporträt-Layout.",
-        en: "Gentle exposure and saturation lift on embedded photos ('Editorial Hybrid' & 'Photo Calibrated') for reflective E-Ink displays, plus tighter Animal card proportions and bolder blue subtitles.",
       },
     ],
   },

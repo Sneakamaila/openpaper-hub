@@ -86,6 +86,111 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       },
     },
   },
+  artgallery: {
+    name: "Fine Art Gallery (CC0 Museums)",
+    description:
+      "Keyless Open Access masterpieces from The Metropolitan Museum of Art (New York), Rijksmuseum (Amsterdam), and Victoria and Albert Museum (London) with style, artist, epoch & orientation filters.",
+    fields: {
+      source: {
+        label: "Museum Source (CC0 Open Access)",
+        options: {
+          all: "All Museums Combined (Met NY, Rijksmuseum, V&A London)",
+          met: "The Metropolitan Museum of Art (New York)",
+          rijksmuseum: "Rijksmuseum (Amsterdam)",
+          vam: "Victoria and Albert Museum (London)",
+        },
+      },
+      stylePreset: {
+        label: "Art Style & Movement",
+        options: {
+          all: "All Styles (Curated)",
+          impressionism: "Impressionism (Monet, Degas, Renoir…)",
+          renaissance: "Renaissance",
+          "baroque-dutch": "Dutch Golden Age & Baroque (Rembrandt, Vermeer)",
+          romanticism: "Romanticism & Landscapes",
+          "ukiyo-e": "Japanese Woodblock Prints (Ukiyo-e / Hokusai)",
+          "art-nouveau": "Art Nouveau & Vintage Posters (Mucha…)",
+          "modern-abstract": "Modern & Early Abstract (CC0)",
+          portraits: "Portraits & Figure Studies",
+          "still-life-botanical": "Still Life & Botanical Illustration",
+          "maritime-nature": "Maritime, Sea & Nature",
+          "classical-ancient": "Antiquity & Classical Art",
+        },
+      },
+      artworkType: {
+        label: "Artwork Type / Medium",
+        options: {
+          paintings: "Paintings (Oil, Watercolor, Canvas)",
+          "prints-drawings": "Drawings, Etchings & Woodblock Prints",
+          "posters-graphic": "Historic Posters & Graphic Design",
+          photography: "Historic Photography",
+          all: "All Artwork Types",
+        },
+      },
+      epoch: {
+        label: "Time Period / Epoch",
+        options: {
+          all: "All Epochs",
+          "before-1500": "Before 1500 (Antiquity & Medieval)",
+          "1500-1700": "1500 – 1700 (Renaissance & Baroque)",
+          "1700-1850": "1700 – 1850 (Neoclassicism & Romanticism)",
+          "1850-1910": "1850 – 1910 (Impressionism & Art Nouveau)",
+          "after-1910": "1910 Onwards (Early Modern, CC0)",
+        },
+      },
+      artistQuery: {
+        label: "Artist Filter (optional)",
+        placeholder: "e.g. Monet, Van Gogh, Vermeer, Rembrandt, Hokusai",
+        description:
+          "Separate multiple artist names with commas. Leave blank for full diversity across style and epoch.",
+      },
+      searchQuery: {
+        label: "Subject / Keyword Filter (optional)",
+        placeholder: "e.g. water lilies, venice, bridge, flowers, night",
+        description: "English keywords yield the richest matches across all three museums.",
+      },
+      highlightsOnly: {
+        label: "Prefer Museum Highlights & Masterpieces",
+        description: "Automatically relaxes if an exact filter combination returns no matches.",
+      },
+      orientationFilter: {
+        label: "Orientation Matching (Portrait / Landscape)",
+        options: {
+          "prefer-matching": "Prefer matching orientation (Portrait / Landscape)",
+          "only-matching": "Only allow matching orientation",
+          all: "Show all orientations",
+        },
+      },
+      selectionMode: {
+        label: "Rotation Cadence",
+        options: {
+          daily: "Daily Masterpiece (rotates once per day)",
+          rotate: "Change on every refresh (anti-repeat deck)",
+        },
+      },
+      layoutStyle: {
+        label: "Gallery Layout",
+        options: {
+          "museum-plaque": "Museum Exhibition (Framed Artwork + Plaque)",
+          "gallery-full": "Gallery Full-Frame (Subtle Signature Footer)",
+          "catalog-card": "Exhibition Catalog Plate (Details & Curatorial Note)",
+        },
+      },
+      frameFit: {
+        label: "Artwork Framing",
+        options: {
+          contain: "Full uncropped painting inside museum mat (Recommended)",
+          cover: "Fill entire frame area (may crop edges)",
+        },
+      },
+      showDescription: {
+        label: "Show short museum wall description / context note",
+      },
+      showQrCode: {
+        label: "Show QR code linking to official museum page",
+      },
+    },
+  },
   weather: {
     name: "Weather (Open-Meteo)",
     description:

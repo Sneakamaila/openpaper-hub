@@ -10,7 +10,7 @@ import { PluginRegistry } from "../src/plugins/registry.js";
 import { parseRssOrAtomFeed } from "../src/plugins/utils/rssParser.js";
 
 describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
-  it("registers all 9 plugins with valid manifests and Zod schemas", () => {
+  it("registers all 10 plugins with valid manifests and Zod schemas", () => {
     const registry = new PluginRegistry();
     const manifests = registry.listManifests();
     const ids = manifests.map((m) => m.id);
@@ -18,6 +18,7 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     expect(ids).toEqual([
       "testcard",
       "slideshow",
+      "artgallery",
       "plex",
       "commute",
       "weather",
