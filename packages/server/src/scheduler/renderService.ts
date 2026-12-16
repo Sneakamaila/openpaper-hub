@@ -175,6 +175,7 @@ export class RenderService {
       device: deviceDto,
       mediaDir: this.cfg.mediaDir,
       gphotosCacheDir: this.cfg.gphotosCacheDir,
+      pluginCacheDir: this.cfg.pluginCacheDir,
       timezone: this.cfg.timezone,
       htmlRenderer: this.htmlRenderer,
     });
@@ -309,6 +310,7 @@ export class RenderService {
       device: sampleDevice,
       mediaDir: this.cfg.mediaDir,
       gphotosCacheDir: this.cfg.gphotosCacheDir,
+      pluginCacheDir: this.cfg.pluginCacheDir,
       timezone: this.cfg.timezone,
       htmlRenderer: this.htmlRenderer,
     });

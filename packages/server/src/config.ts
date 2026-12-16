@@ -9,6 +9,7 @@ export interface AppConfig {
   cacheDir: string;
   rendersDir: string;
   gphotosCacheDir: string;
+  pluginCacheDir: string;
   dbPath: string;
   mediaDir: string;
   publicBaseUrl: string;
@@ -40,6 +41,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   const cacheDir = path.join(configDir, "cache");
   const rendersDir = path.join(cacheDir, "renders");
   const gphotosCacheDir = path.join(cacheDir, "gphotos");
+  const pluginCacheDir = path.join(cacheDir, "plugins");
   const dbPath = overrides.dbPath ?? path.join(configDir, "data.db");
   const mediaDir = path.resolve(overrides.mediaDir ?? process.env.MEDIA_DIR ?? "./local-media");
 
@@ -54,6 +56,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     cacheDir,
     rendersDir,
     gphotosCacheDir,
+    pluginCacheDir,
     dbPath,
     mediaDir,
     publicBaseUrl: (overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? `http://localhost:${port}`).replace(/\/+$/, ""),
@@ -68,4 +71,5 @@ export function ensureRuntimeDirs(cfg: AppConfig): void {
   fs.mkdirSync(cfg.cacheDir, { recursive: true });
   fs.mkdirSync(cfg.rendersDir, { recursive: true });
   fs.mkdirSync(cfg.gphotosCacheDir, { recursive: true });
+  fs.mkdirSync(cfg.pluginCacheDir, { recursive: true });
 }

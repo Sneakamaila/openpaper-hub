@@ -1,7 +1,12 @@
 import type { PluginManifest } from "@openpaper/shared";
+import { animalPlugin } from "./animal/index.js";
+import { calendarPlugin } from "./calendar/index.js";
+import { newspaperPlugin } from "./newspaper/index.js";
 import { slideshowPlugin } from "./slideshow/index.js";
 import { testcardPlugin } from "./testcard/index.js";
 import type { OpenPaperPlugin } from "./types.js";
+import { weatherPlugin } from "./weather/index.js";
+import { wikipediaPlugin } from "./wikipedia/index.js";
 
 export class PluginRegistry {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -10,6 +15,11 @@ export class PluginRegistry {
   constructor() {
     this.register(testcardPlugin);
     this.register(slideshowPlugin);
+    this.register(weatherPlugin);
+    this.register(newspaperPlugin);
+    this.register(calendarPlugin);
+    this.register(wikipediaPlugin);
+    this.register(animalPlugin);
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -51,7 +51,13 @@ export const PluginManifestSchema = z.object({
   description: z.string(),
   category: z.enum(["media", "info", "utility", "entertainment"]),
   icon: z.string(),
-  recommendedPreset: z.enum(["photo-calibrated", "photo-vivid", "editorial-crisp", "poster-art"]),
+  recommendedPreset: z.enum([
+    "photo-calibrated",
+    "photo-vivid",
+    "editorial-crisp",
+    "editorial-hybrid",
+    "poster-art",
+  ]),
   supportsSync: z.boolean().optional(),
   fields: z.array(z.any()),
 });

@@ -14,6 +14,7 @@ export interface PluginRenderContext<TConfig = Record<string, unknown>> {
   device: DeviceDto | null;
   mediaDir: string;
   gphotosCacheDir: string;
+  pluginCacheDir: string;
   timezone: string;
   htmlRenderer: HtmlRenderer;
 }

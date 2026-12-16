@@ -64,6 +64,7 @@ describe("slideshowPlugin", () => {
       device: null,
       mediaDir: tmpMedia,
       gphotosCacheDir: tmpGphotos,
+      pluginCacheDir: tmpGphotos,
       timezone: "Europe/Berlin",
       htmlRenderer,
     });
@@ -91,6 +92,7 @@ describe("slideshowPlugin", () => {
       device: null,
       mediaDir: tmpMedia,
       gphotosCacheDir: tmpGphotos,
+      pluginCacheDir: tmpGphotos,
       timezone: "Europe/Berlin",
       htmlRenderer,
     });

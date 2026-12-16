@@ -138,6 +138,7 @@ export const DitherPresetSchema = z.enum([
   "photo-calibrated",
   "photo-vivid",
   "editorial-crisp",
+  "editorial-hybrid",
   "poster-art",
 ]);
 export type DitherPreset = z.infer<typeof DitherPresetSchema>;
@@ -164,6 +165,8 @@ export const DitherSettingsSchema = z.object({
   dynamicRangeCompression: z.boolean().default(true),
   /** Palette mode: calibrated (natural photos) vs vivid (graphics/posters) */
   paletteMode: z.enum(["calibrated", "vivid"]).default("calibrated"),
+  /** Protect exact Spectra-6 device colors (#000/#FFF/#F00/#00F/#0F0/#FF0) from dither noise */
+  snapPureColors: z.boolean().default(false),
 });
 export type DitherSettings = z.infer<typeof DitherSettingsSchema>;
 
@@ -177,6 +180,7 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     saturation: 0.15,
     dynamicRangeCompression: true,
     paletteMode: "calibrated",
+    snapPureColors: false,
   },
   "photo-vivid": {
     preset: "photo-vivid",
@@ -187,6 +191,7 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     saturation: 0.32,
     dynamicRangeCompression: true,
     paletteMode: "vivid",
+    snapPureColors: false,
   },
   "editorial-crisp": {
     preset: "editorial-crisp",
@@ -197,6 +202,18 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     saturation: 0.1,
     dynamicRangeCompression: false,
     paletteMode: "vivid",
+    snapPureColors: true,
+  },
+  "editorial-hybrid": {
+    preset: "editorial-hybrid",
+    algorithm: "atkinson",
+    serpentine: true,
+    exposure: 0,
+    contrast: 0.04,
+    saturation: 0.14,
+    dynamicRangeCompression: false,
+    paletteMode: "calibrated",
+    snapPureColors: true,
   },
   "poster-art": {
     preset: "poster-art",
@@ -207,6 +224,7 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     saturation: 0.28,
     dynamicRangeCompression: false,
     paletteMode: "calibrated",
+    snapPureColors: false,
   },
 };
 

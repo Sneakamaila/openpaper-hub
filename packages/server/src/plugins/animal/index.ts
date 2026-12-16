@@ -1,0 +1,369 @@
+import { z } from "zod";
+import type { OpenPaperPlugin } from "../types.js";
+import {
+  escapeHtml,
+  generateQrSvg,
+  getDayOfYear,
+  truncateText,
+} from "../utils/htmlHelpers.js";
+import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
+import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
+import { ANIMAL_CATALOG, IUCN_META, type AnimalEntry } from "./catalog.js";
+
+export const AnimalConfigSchema = z.object({
+  selectionMode: z.enum(["daily", "random"]).default("daily"),
+  showFunFact: z.boolean().default(true),
+  showConservationStatus: z.boolean().default(true),
+  showQrCode: z.boolean().default(false),
+});
+
+export type AnimalConfig = z.infer<typeof AnimalConfigSchema>;
+
+interface WikiSummaryResponse {
+  title?: string;
+  extract?: string;
+  thumbnail?: { source?: string };
+  originalimage?: { source?: string };
+  content_urls?: { desktop?: { page?: string } };
+}
+
+function selectAnimal(
+  mode: AnimalConfig["selectionMode"],
+  now: Date,
+  timeZone: string
+): { entry: AnimalEntry; plateNumber: number } {
+  if (mode === "random") {
+    const idx = Math.floor(Math.random() * ANIMAL_CATALOG.length);
+    return { entry: ANIMAL_CATALOG[idx]!, plateNumber: idx + 1 };
+  }
+  const day = getDayOfYear(now, timeZone);
+  const idx = (day - 1) % ANIMAL_CATALOG.length;
+  return { entry: ANIMAL_CATALOG[idx]!, plateNumber: idx + 1 };
+}
+
+export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
+  manifest: {
+    id: "animal",
+    name: "Tier des Tages (Enzyklopädie)",
+    description:
+      "Naturkunde-Tafel im ‚Brehms Tierleben‘-Stil mit 60 kuratierten Tierarten, Wikipedia-Foto, Steckbrief, Schutzstatus & Fun Fact.",
+    category: "info",
+    icon: "PawPrint",
+    recommendedPreset: "editorial-hybrid",
+    supportsSync: false,
+    fields: [
+      {
+        key: "selectionMode",
+        label: "Auswahlmodus",
+        type: "select",
+        defaultValue: "daily",
+        options: [
+          { value: "daily", label: "Täglich wechselnd (Tier des Tages)" },
+          { value: "random", label: "Zufällig bei jedem Rendern" },
+        ],
+      },
+      {
+        key: "showFunFact",
+        label: "‚Wusstest du schon?‘-Kasten anzeigen",
+        type: "boolean",
+        defaultValue: true,
+      },
+      {
+        key: "showConservationStatus",
+        label: "IUCN-Schutzstatus-Abzeichen anzeigen",
+        type: "boolean",
+        defaultValue: true,
+      },
+      {
+        key: "showQrCode",
+        label: "QR-Code zum Wikipedia-Eintrag anzeigen",
+        type: "boolean",
+        defaultValue: false,
+      },
+    ],
+  },
+  configSchema: AnimalConfigSchema,
+  defaultConfig: AnimalConfigSchema.parse({}),
+
+  async render(ctx) {
+    const now = new Date();
+    const { entry, plateNumber } = selectAnimal(
+      ctx.config.selectionMode,
+      now,
+      ctx.timezone
+    );
+    const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
+    const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
+    const pad = isSmall ? 18 : 44;
+
+    let summaryData: WikiSummaryResponse | null = null;
+    try {
+      const { data } = await cachedPluginData<WikiSummaryResponse>(
+        ctx.pluginCacheDir,
+        `animal-wiki-${entry.slug}`,
+        7 * 24 * 60 * 60 * 1000,
+        () =>
+          fetchJsonWithTimeout<WikiSummaryResponse>(
+            `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(entry.slug)}`
+          )
+      );
+      summaryData = data;
+    } catch {
+      summaryData = null;
+    }
+
+    const wikiUrl =
+      summaryData?.content_urls?.desktop?.page ||
+      `https://de.wikipedia.org/wiki/${encodeURIComponent(entry.slug)}`;
+    const imgUrl =
+      !isSmall
+        ? summaryData?.originalimage?.source || summaryData?.thumbnail?.source || null
+        : null;
+
+    const [photoUri, qrSvg] = await Promise.all([
+      imgUrl
+        ? fetchImageAsDataUri(imgUrl, {
+            maxWidth: isLandscape ? 580 : 1040,
+            maxHeight: isLandscape ? 620 : 540,
+            cacheRoot: ctx.pluginCacheDir,
+            cacheKey: `animal-img-${entry.slug}`,
+          })
+        : Promise.resolve(null),
+      ctx.config.showQrCode && !isSmall
+        ? generateQrSvg(wikiUrl).catch(() => "")
+        : Promise.resolve(""),
+    ]);
+
+    const bodyText = truncateText(
+      summaryData?.extract || entry.fallbackSummary,
+      isSmall ? 200 : isLandscape ? 430 : 460
+    );
+    const iucn = IUCN_META[entry.iucnStatus];
+    const plateStr = String(plateNumber).padStart(3, "0");
+
+    const html = `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${ctx.logicalWidth}px;
+    height: ${ctx.logicalHeight}px;
+    background: #FFFFFF;
+    color: #000000;
+    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    overflow: hidden;
+  }
+  .outer {
+    width: 100%;
+    height: 100%;
+    padding: ${pad}px;
+  }
+  .plate-border {
+    width: 100%;
+    height: 100%;
+    border: ${isSmall ? 3 : 5}px double #000000;
+    padding: ${isSmall ? 12 : 30}px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: ${isSmall ? 8 : 18}px;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #000000;
+    padding-bottom: ${isSmall ? 6 : 10}px;
+    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: ${isSmall ? 11 : 15}px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .iucn-badge {
+    padding: ${isSmall ? "2px 6px" : "4px 12px"};
+    border: 2px solid #000000;
+    font-size: ${isSmall ? 10 : 13}px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: ${isLandscape && photoUri && !isSmall ? "0.92fr 1.08fr" : "1fr"};
+    gap: ${isSmall ? 10 : 28}px;
+    align-items: stretch;
+  }
+  .photo-wrap {
+    border: 3px solid #000000;
+    padding: 8px;
+    background: #FFFFFF;
+    align-self: start;
+    overflow: hidden;
+  }
+  .photo-wrap img {
+    display: block;
+    width: 100%;
+    height: ${isLandscape ? "560px" : "500px"};
+    object-fit: cover;
+  }
+  .info-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: ${isSmall ? 8 : 16}px;
+  }
+  .title-block h1 {
+    font-size: ${isSmall ? 30 : isLandscape ? 54 : 58}px;
+    line-height: 1.02;
+    font-weight: 900;
+  }
+  .latin {
+    margin-top: 4px;
+    font-size: ${isSmall ? 15 : 25}px;
+    font-style: italic;
+    font-weight: 600;
+    color: #0000FF;
+  }
+  .facts-strip {
+    display: grid;
+    grid-template-columns: repeat(${isSmall ? 1 : 3}, 1fr);
+    gap: ${isSmall ? 6 : 12}px;
+    border-top: 3px solid #000000;
+    border-bottom: 3px solid #000000;
+    padding: ${isSmall ? "6px 0" : "12px 0"};
+    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+  }
+  .fact-k {
+    font-size: ${isSmall ? 10 : 13}px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .fact-v {
+    margin-top: 3px;
+    font-size: ${isSmall ? 12 : 17}px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .portrait-copy {
+    font-size: ${isSmall ? 14 : 21}px;
+    line-height: 1.44;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .fun-box {
+    border: 3px solid #000000;
+    background: #FFFF00;
+    color: #000000;
+    padding: ${isSmall ? "8px 10px" : "14px 18px"};
+    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+  }
+  .fun-k {
+    font-size: ${isSmall ? 10 : 13}px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .fun-v {
+    font-size: ${isSmall ? 13 : 18}px;
+    font-weight: 700;
+    line-height: 1.32;
+  }
+  .footer {
+    border-top: 2px solid #000000;
+    padding-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: ${isSmall ? 10 : 14}px;
+    font-weight: 700;
+  }
+  .qr svg {
+    width: 58px;
+    height: 58px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+  <div class="outer">
+    <div class="plate-border">
+      <header class="top-bar">
+        <span>Tafel Nr. ${plateStr} · Naturkunde-Archiv</span>
+        ${
+          ctx.config.showConservationStatus
+            ? `<span class="iucn-badge" style="background:${iucn.bg};color:${iucn.fg};">${escapeHtml(
+                iucn.label
+              )}</span>`
+            : `<span>Tier des Tages</span>`
+        }
+      </header>
+
+      <div class="content">
+        ${
+          photoUri
+            ? `<div class="photo-wrap"><img src="${photoUri}" alt="${escapeHtml(entry.germanName)}"/></div>`
+            : ""
+        }
+
+        <div class="info-col">
+          <div class="title-block">
+            <h1>${escapeHtml(entry.germanName)}</h1>
+            <div class="latin">${escapeHtml(entry.latinName)}</div>
+          </div>
+
+          <div class="facts-strip">
+            <div>
+              <div class="fact-k">Klasse / Gruppe</div>
+              <div class="fact-v">${escapeHtml(entry.group)}</div>
+            </div>
+            <div>
+              <div class="fact-k">Lebensraum</div>
+              <div class="fact-v">${escapeHtml(entry.habitat)}</div>
+            </div>
+            <div>
+              <div class="fact-k">Größe & Gewicht</div>
+              <div class="fact-v">${escapeHtml(entry.sizeWeight)}</div>
+            </div>
+          </div>
+
+          <p class="portrait-copy">${escapeHtml(bodyText)}</p>
+
+          ${
+            ctx.config.showFunFact
+              ? `<div class="fun-box">
+                  <div class="fun-k">Wusstest du schon?</div>
+                  <div class="fun-v">${escapeHtml(entry.funFact)}</div>
+                </div>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span>OpenPaper Hub · Tierporträt Nr. ${plateStr}</span>
+        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>Quelle: Wikipedia / Naturarchiv</span>`}
+      </footer>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    return {
+      kind: "html",
+      html,
+      meta: {
+        germanName: entry.germanName,
+        latinName: entry.latinName,
+        plateNumber,
+        iucnStatus: entry.iucnStatus,
+      },
+    };
+  },
+};

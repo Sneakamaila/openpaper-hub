@@ -217,6 +217,11 @@ export async function processImageToSpectra6(
   // so crisp white backgrounds or borders never accumulate stray error-diffusion speckles.
   const whiteEntry = palette.find((p) => p.id === "white")!;
   const blackEntry = palette.find((p) => p.id === "black")!;
+  const redEntry = palette.find((p) => p.id === "red")!;
+  const blueEntry = palette.find((p) => p.id === "blue")!;
+  const greenEntry = palette.find((p) => p.id === "green")!;
+  const yellowEntry = palette.find((p) => p.id === "yellow")!;
+  const snapPure = Boolean(settings.snapPureColors);
 
   const pLen = palette.length;
   const pR = new Int32Array(pLen);
@@ -261,17 +266,25 @@ export async function processImageToSpectra6(
       let tb: number;
       let suppressDiffusion = false;
 
+      let snappedEntry: SpectraPaletteEntry | null = null;
       if (r >= 249 && g >= 249 && b >= 249) {
-        chosenIdx = whiteEntry.index;
-        tr = whiteEntry.calibratedRgb[0];
-        tg = whiteEntry.calibratedRgb[1];
-        tb = whiteEntry.calibratedRgb[2];
-        suppressDiffusion = true;
+        snappedEntry = whiteEntry;
       } else if (r <= 6 && g <= 6 && b <= 6) {
-        chosenIdx = blackEntry.index;
-        tr = blackEntry.calibratedRgb[0];
-        tg = blackEntry.calibratedRgb[1];
-        tb = blackEntry.calibratedRgb[2];
+        snappedEntry = blackEntry;
+      } else if (snapPure) {
+        if (r >= 243 && g >= 243 && b >= 243) snappedEntry = whiteEntry;
+        else if (r <= 12 && g <= 12 && b <= 12) snappedEntry = blackEntry;
+        else if (r >= 243 && g <= 12 && b <= 12) snappedEntry = redEntry;
+        else if (r <= 12 && g <= 12 && b >= 243) snappedEntry = blueEntry;
+        else if (r <= 12 && g >= 243 && b <= 12) snappedEntry = greenEntry;
+        else if (r >= 243 && g >= 243 && b <= 12) snappedEntry = yellowEntry;
+      }
+
+      if (snappedEntry) {
+        chosenIdx = snappedEntry.index;
+        tr = snappedEntry.calibratedRgb[0];
+        tg = snappedEntry.calibratedRgb[1];
+        tb = snappedEntry.calibratedRgb[2];
         suppressDiffusion = true;
       } else {
         let bestK = 0;

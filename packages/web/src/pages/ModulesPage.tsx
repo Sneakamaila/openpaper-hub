@@ -348,6 +348,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       [
                         { id: "photo-calibrated", label: "Foto (Kalibriert)" },
                         { id: "photo-vivid", label: "Foto (Kräftig)" },
+                        { id: "editorial-hybrid", label: "Editorial (Hybrid)" },
                         { id: "editorial-crisp", label: "Text / Grafik" },
                         { id: "poster-art", label: "Poster / Kunst" },
                       ] as const
@@ -477,6 +478,13 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         setDither((d) => ({ ...d, serpentine: checked }))
                       }
                       label="Serpentin-Scan"
+                    />
+                    <Switch
+                      checked={dither.snapPureColors}
+                      onChange={(checked) =>
+                        setDither((d) => ({ ...d, snapPureColors: checked }))
+                      }
+                      label="Reine Akzentfarben schützen"
                     />
                   </div>
                 </div>

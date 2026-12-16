@@ -11,15 +11,20 @@ Modulare, batterie-optimierte Steuerzentrale mit Web-GUI für **paperlesspaper O
   - **Live-Telemetrie:** Erfasst Spannung (mV), WLAN-RSSI, Firmware-Version, Wakeup-Grund und Orientierungssensor bei jedem Abruf.
 - **Native Spectra-6 Farb- & Dithering-Pipeline:**
   - Exaktes **4-Bit top-down BMP** für den Fast-Path der Offline-Firmware (kein verlustbehaftetes Nachdithern auf dem ESP32).
-  - Kalibriertes Spectra-6 Profil (`new.json` von paperlesspaper) + wählbare Presets (*Foto Kalibriert*, *Foto Kräftig*, *Text/Grafik ohne Dithering*, *Poster/Atkinson*).
+  - Kalibriertes Spectra-6 Profil (`new.json` von paperlesspaper) + wählbare Presets (*Foto Kalibriert*, *Foto Kräftig*, *Editorial Hybrid* mit geschützten Akzentfarben, *Text/Grafik ohne Dithering*, *Poster/Atkinson*).
   - Realistische **E-Ink-Simulation** inklusive **Split-Vergleich (Original vs. E-Ink)** in der Web-GUI.
 - **Multi-Device & Hoch-/Querformat:**
   - Verwaltet beliebig viele Rahmen über kurze Slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
   - Native Unterstützung für **Hochformat** (`1200×1600`), **Querformat** (`1600×1200` inkl. verlustfreier 90°/270°-BMP-Drehung) oder automatische Sensor-Umschaltung.
-- **Modulares Plugin-System (Meilenstein 1 aktiv):**
+- **Modulares Plugin-System (7 Module aktiv):**
   - **Spectra-6 Kalibrierungskarte** (`testcard`): Hochkontrastige Willkommenskarte mit 6-Farb-Testbars und Live-Status.
   - **Bilder-Slideshow** (`slideshow`): Lokaler Unraid-Share (`/media`) **und/oder** öffentlich geteilte **Google-Fotos-Alben** (Hintergrund-Sync via Headless Chromium), Museums-Passepartout, EXIF-Datum & Ausrichtungsfilter.
-  - *Geplant für Meilenstein 2 & 3:* Zeitung/RSS, Wetter (DWD/Open-Meteo), Kalender (iCal), Wikipedia Artikel des Tages, Tier des Tages, Plex (Now Playing & Mediathek-Poster), Google Maps Arbeitsweg.
+  - **Wetter · DWD / Open-Meteo** (`weather`): Lokalvorhersage ohne API-Key mit 18-Stunden-Temperatur-/Regenkurve & 5-Tage-Ausblick.
+  - **Zeitung · Erste Seite** (`newspaper`): Broadsheet-Titelseite aus beliebigen RSS/Atom-Feeds inkl. Titelbild & Wetter-Ecke.
+  - **Kalender · iCal / ICS** (`calendar`): Bis zu 4 verschlüsselte ICS-Kalender in Agenda-, Monats- oder Wochenansicht inkl. deutscher Feiertage.
+  - **Wikipedia Artikel des Tages** (`wikipedia`): Täglicher Featured-Artikel mit Artikelbild, „Was geschah heute?“ und QR-Code.
+  - **Tier des Tages** (`animal`): 60 kuratierte Tierarten im „Brehms Tierleben“-Stil mit Wikipedia-Foto, Steckbrief, IUCN-Status & Fun Fact.
+  - *Geplant für Meilenstein 3:* Plex (Now Playing & Mediathek-Poster), Google Maps Arbeitsweg.
 
 ---
 
