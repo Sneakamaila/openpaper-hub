@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+**/dist/
+packages/server/public/
+
+# Local runtime data & secrets
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+.env
+.env.local
+local-config/
+local-media/
+
+# Logs & tests
+*.log
+coverage/
+.vitest/
+playwright-report/
+test-results/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

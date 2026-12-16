@@ -1,0 +1,373 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  getLogicalDimensions,
+  resolveDitherSettings,
+  type DeviceDto,
+  type DitherSettings,
+  type DisplayModel,
+  type OrientationMode,
+} from "@openpaper/shared";
+import type { AppConfig } from "../config.js";
+import type { DeviceRow, HubRepository, RenderCacheRow } from "../db/repositories.js";
+import type { HtmlRenderer } from "../imaging/htmlRenderer.js";
+import { processImageToSpectra6 } from "../imaging/spectra6Pipeline.js";
+import type { PluginRegistry } from "../plugins/registry.js";
+import type { SecretManager } from "../security/secrets.js";
+import {
+  calculateNextWakeup,
+  resolveActiveSchedule,
+  simulate24HourTimeline,
+  type ScheduleDeviceInput,
+} from "./sleepCalculator.js";
+
+function writeFileAtomic(targetPath: string, data: Buffer): void {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, data);
+  fs.renameSync(tmpPath, targetPath);
+}
+
+export function rowToScheduleInput(row: DeviceRow): ScheduleDeviceInput {
+  return {
+    ecoModeEnabled: Boolean(row.eco_mode_enabled),
+    ecoVoltageMv: row.eco_voltage_mv,
+    ecoMultiplier: row.eco_multiplier,
+    lastVoltageMv: row.last_voltage_mv,
+    quietHoursEnabled: Boolean(row.quiet_hours_enabled),
+    quietStart: row.quiet_start,
+    quietEnd: row.quiet_end,
+    defaultIntervalSec: row.default_interval_sec,
+    pinnedModuleInstanceId: row.pinned_module_instance_id,
+    pinnedUntil: row.pinned_until,
+  };
+}
+
+export class RenderService {
+  private readonly inFlightDevices = new Map<string, Promise<RenderCacheRow | null>>();
+
+  constructor(
+    private readonly cfg: AppConfig,
+    private readonly repo: HubRepository,
+    private readonly registry: PluginRegistry,
+    private readonly secrets: SecretManager,
+    private readonly htmlRenderer: HtmlRenderer
+  ) {}
+
+  buildEnrichedDeviceDto(row: DeviceRow, now = new Date()): DeviceDto {
+    const rules = this.repo.listScheduleRulesForDevice(row.id);
+    const scheduleInput = rowToScheduleInput(row);
+    const pinnedRow = row.pinned_module_instance_id
+      ? this.repo.getModuleInstanceRow(row.pinned_module_instance_id)
+      : null;
+    const selection = resolveActiveSchedule(
+      scheduleInput,
+      rules,
+      now,
+      this.cfg.timezone,
+      pinnedRow?.name ?? null
+    );
+    const timeline = simulate24HourTimeline(scheduleInput, rules, now, this.cfg.timezone);
+    return this.repo.toDeviceDto(row, {
+      dailyWakeups: timeline.dailyWakeups,
+      activeModuleName: selection.moduleName,
+      activeModuleInstanceId: selection.moduleInstanceId,
+    });
+  }
+
+  getActivePlanForDevice(row: DeviceRow, now = new Date()) {
+    const rules = this.repo.listScheduleRulesForDevice(row.id);
+    const pinnedRow = row.pinned_module_instance_id
+      ? this.repo.getModuleInstanceRow(row.pinned_module_instance_id)
+      : null;
+    return calculateNextWakeup(
+      rowToScheduleInput(row),
+      rules,
+      now,
+      this.cfg.timezone,
+      pinnedRow?.name ?? null
+    );
+  }
+
+  async ensureDeviceRendered(deviceId: string, force = false): Promise<RenderCacheRow | null> {
+    const existingFlight = this.inFlightDevices.get(deviceId);
+    if (existingFlight) {
+      return existingFlight;
+    }
+
+    const task = this.renderDeviceInternal(deviceId, force).finally(() => {
+      this.inFlightDevices.delete(deviceId);
+    });
+    this.inFlightDevices.set(deviceId, task);
+    return task;
+  }
+
+  private async renderDeviceInternal(
+    deviceId: string,
+    force: boolean
+  ): Promise<RenderCacheRow | null> {
+    const row = this.repo.getDeviceRowById(deviceId);
+    if (!row) return null;
+
+    const now = new Date();
+    const plan = this.getActivePlanForDevice(row, now);
+    const dims = getLogicalDimensions(
+      row.model,
+      row.orientation_mode,
+      row.last_orientation,
+      row.landscape_rotation
+    );
+
+    const existingCache = this.repo.getRenderCache(deviceId);
+    if (
+      !force &&
+      existingCache &&
+      existingCache.module_instance_id === plan.selection.moduleInstanceId &&
+      existingCache.orientation === dims.orientation &&
+      fs.existsSync(existingCache.bmp_path) &&
+      fs.existsSync(existingCache.preview_sim_path)
+    ) {
+      return existingCache;
+    }
+
+    const startMs = Date.now();
+    let moduleRow = plan.selection.moduleInstanceId
+      ? this.repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
+      : null;
+
+    if (!moduleRow) {
+      // Fallback to first enabled module if no rule matched
+      moduleRow =
+        this.repo.listModuleInstanceRows().find((m) => Boolean(m.enabled)) ?? null;
+    }
+
+    if (!moduleRow) {
+      return existingCache;
+    }
+
+    const plugin = this.registry.get(moduleRow.plugin_id);
+    if (!plugin) {
+      throw new Error(`Unbekanntes Plugin: ${moduleRow.plugin_id}`);
+    }
+
+    const moduleDto = this.repo.rowToModuleDto(moduleRow);
+    const decryptedConfig = this.secrets.decryptPluginConfig(
+      moduleDto.config,
+      plugin.manifest.fields
+    );
+    const parsedConfig = plugin.configSchema.parse(decryptedConfig);
+    const ditherSettings = resolveDitherSettings(moduleDto.ditherSettings);
+
+    let mutableState = { ...moduleDto.state };
+    const deviceDto = this.buildEnrichedDeviceDto(row, now);
+
+    const renderRes = await plugin.render({
+      instanceId: moduleRow.id,
+      instanceName: moduleRow.name,
+      config: parsedConfig,
+      state: mutableState,
+      updateState: (patch) => {
+        mutableState = { ...mutableState, ...patch };
+      },
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      orientation: dims.orientation,
+      device: deviceDto,
+      mediaDir: this.cfg.mediaDir,
+      gphotosCacheDir: this.cfg.gphotosCacheDir,
+      timezone: this.cfg.timezone,
+      htmlRenderer: this.htmlRenderer,
+    });
+
+    this.repo.updateModuleState(moduleRow.id, mutableState);
+
+    const rawBuffer =
+      renderRes.kind === "html"
+        ? await this.htmlRenderer.renderHtmlToPng(
+            renderRes.html,
+            dims.logicalWidth,
+            dims.logicalHeight
+          )
+        : renderRes.buffer;
+
+    const processed = await processImageToSpectra6(rawBuffer, {
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      physicalRotation: dims.needsRotation,
+      ditherSettings,
+      fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
+    });
+
+    const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
+    const bmpPath = path.join(deviceRenderDir, "image.bmp");
+    const simPath = path.join(deviceRenderDir, "sim.png");
+    const origPath = path.join(deviceRenderDir, "orig.png");
+
+    writeFileAtomic(bmpPath, processed.bmpBuffer);
+    writeFileAtomic(simPath, processed.simPngBuffer);
+    writeFileAtomic(origPath, processed.origPngBuffer);
+
+    const cacheRow: RenderCacheRow = {
+      device_id: deviceId,
+      module_instance_id: moduleRow.id,
+      logical_width: dims.logicalWidth,
+      logical_height: dims.logicalHeight,
+      physical_width: dims.physicalWidth,
+      physical_height: dims.physicalHeight,
+      orientation: dims.orientation,
+      etag: processed.etag,
+      bmp_path: bmpPath,
+      preview_sim_path: simPath,
+      preview_orig_path: origPath,
+      rendered_at: new Date().toISOString(),
+      render_duration_ms: Date.now() - startMs,
+      meta_json: JSON.stringify(renderRes.meta ?? {}),
+    };
+
+    this.repo.upsertRenderCache(cacheRow);
+    return cacheRow;
+  }
+
+  async renderAdHocModulePreview(params: {
+    pluginId: string;
+    instanceId?: string;
+    instanceName?: string;
+    config?: Record<string, unknown>;
+    ditherSettings?: Partial<DitherSettings>;
+    model?: DisplayModel;
+    orientationMode?: OrientationMode;
+  }): Promise<{
+    simPngBase64: string;
+    origPngBase64: string;
+    logicalWidth: number;
+    logicalHeight: number;
+    durationMs: number;
+    meta: Record<string, unknown>;
+  }> {
+    const startMs = Date.now();
+    const plugin = this.registry.get(params.pluginId);
+    if (!plugin) {
+      throw new Error(`Plugin nicht gefunden: ${params.pluginId}`);
+    }
+
+    let baseConfig: Record<string, unknown> = {};
+    let baseState: Record<string, unknown> = {};
+    let baseDither: Partial<DitherSettings> = {
+      preset: plugin.manifest.recommendedPreset,
+    };
+    let name = params.instanceName ?? plugin.manifest.name;
+
+    if (params.instanceId) {
+      const existing = this.repo.getModuleInstanceRow(params.instanceId);
+      if (existing) {
+        const dto = this.repo.rowToModuleDto(existing);
+        baseConfig = dto.config;
+        baseState = dto.state;
+        baseDither = dto.ditherSettings;
+        name = params.instanceName ?? existing.name;
+      }
+    }
+
+    const mergedRawConfig = params.config
+      ? this.secrets.mergeAndEncryptPluginConfig(
+          baseConfig,
+          params.config,
+          plugin.manifest.fields
+        )
+      : baseConfig;
+    const decrypted = this.secrets.decryptPluginConfig(
+      mergedRawConfig,
+      plugin.manifest.fields
+    );
+    const parsedConfig = plugin.configSchema.parse(decrypted);
+    const ditherSettings = resolveDitherSettings({
+      ...baseDither,
+      ...params.ditherSettings,
+    });
+
+    const dims = getLogicalDimensions(
+      params.model ?? "epd13",
+      params.orientationMode ?? "portrait",
+      0,
+      90
+    );
+
+    const firstDeviceRow = this.repo.listDeviceRows()[0];
+    const sampleDevice = firstDeviceRow
+      ? this.buildEnrichedDeviceDto(firstDeviceRow)
+      : null;
+
+    const renderRes = await plugin.render({
+      instanceId: params.instanceId ?? "preview",
+      instanceName: name,
+      config: parsedConfig,
+      state: { ...baseState },
+      updateState: () => undefined,
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      orientation: dims.orientation,
+      device: sampleDevice,
+      mediaDir: this.cfg.mediaDir,
+      gphotosCacheDir: this.cfg.gphotosCacheDir,
+      timezone: this.cfg.timezone,
+      htmlRenderer: this.htmlRenderer,
+    });
+
+    const rawBuffer =
+      renderRes.kind === "html"
+        ? await this.htmlRenderer.renderHtmlToPng(
+            renderRes.html,
+            dims.logicalWidth,
+            dims.logicalHeight
+          )
+        : renderRes.buffer;
+
+    const processed = await processImageToSpectra6(rawBuffer, {
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      physicalRotation: dims.needsRotation,
+      ditherSettings,
+      fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
+    });
+
+    return {
+      simPngBase64: processed.simPngBuffer.toString("base64"),
+      origPngBase64: processed.origPngBuffer.toString("base64"),
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      durationMs: Date.now() - startMs,
+      meta: renderRes.meta ?? {},
+    };
+  }
+
+  async syncModuleInstance(instanceId: string): Promise<{ syncedCount: number; message: string }> {
+    const row = this.repo.getModuleInstanceRow(instanceId);
+    if (!row) {
+      throw new Error("Modul-Instanz nicht gefunden.");
+    }
+    const plugin = this.registry.get(row.plugin_id);
+    if (!plugin || !plugin.sync) {
+      return { syncedCount: 0, message: "Dieses Modul unterstützt keine Synchronisation." };
+    }
+    const dto = this.repo.rowToModuleDto(row);
+    const decrypted = this.secrets.decryptPluginConfig(dto.config, plugin.manifest.fields);
+    const parsed = plugin.configSchema.parse(decrypted);
+    let mutableState = { ...dto.state };
+
+    const result = await plugin.sync({
+      instanceId: row.id,
+      instanceName: row.name,
+      config: parsed,
+      state: mutableState,
+      updateState: (patch) => {
+        mutableState = { ...mutableState, ...patch };
+      },
+      gphotosCacheDir: this.cfg.gphotosCacheDir,
+      htmlRenderer: this.htmlRenderer,
+    });
+
+    this.repo.updateModuleState(row.id, mutableState);
+    this.repo.invalidateRenderCachesUsingModule(row.id);
+    return result;
+  }
+}

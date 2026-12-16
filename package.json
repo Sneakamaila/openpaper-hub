@@ -1,0 +1,21 @@
+{
+  "name": "openpaper-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modular, battery-first Unraid Docker hub for paperlesspaper Open Paper E-Ink frames",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/web"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace=@openpaper/shared && npm run dev --workspace=@openpaper/server",
+    "dev:web": "npm run dev --workspace=@openpaper/web",
+    "build": "npm run build --workspace=@openpaper/shared && npm run build --workspace=@openpaper/server && npm run build --workspace=@openpaper/web && node scripts/copy-web-dist.mjs",
+    "typecheck": "npm run typecheck --workspace=@openpaper/shared && npm run typecheck --workspace=@openpaper/server && npm run typecheck --workspace=@openpaper/web",
+    "test": "npm run build --workspace=@openpaper/shared && npm test --workspace=@openpaper/server"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

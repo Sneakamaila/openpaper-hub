@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>openpaper-hub</Name>
+  <Repository>ghcr.io/sneakamaila/openpaper-hub:latest</Repository>
+  <Registry>https://ghcr.io/sneakamaila/openpaper-hub</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Sneakamaila/openpaper-hub/issues</Support>
+  <Project>https://github.com/Sneakamaila/openpaper-hub</Project>
+  <Overview>Modulare, batterie-optimierte Unraid-Steuerzentrale mit Web-GUI für paperlesspaper Open Paper L / 7 E-Paper Rahmen (Offline-Firmware).</Overview>
+  <Category>HomeAutomation: MediaApp:Photos</Category>
+  <WebUI>http://[IP]:[PORT:8765]</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/unraid/openpaper-hub.xml</TemplateURL>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Web-GUI &amp; Device Gateway Port" Target="8765" Default="8765" Mode="tcp" Description="Port für Weboberfläche und E-Paper Abruf" Type="Port" Display="always" Required="true" Mask="false">8765</Config>
+  <Config Name="Konfiguration &amp; Cache (/config)" Target="/config" Default="/mnt/user/appdata/openpaper-hub" Mode="rw" Description="Persistente SQLite-Datenbank, Geheimschlüssel und Render-Cache" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/openpaper-hub</Config>
+  <Config Name="Foto-Share (/media)" Target="/media" Default="/mnt/user/photo" Mode="ro" Description="Read-Only Mount für lokale Slideshow-Fotos" Type="Path" Display="always" Required="false" Mask="false">/mnt/user/photo</Config>
+  <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Lokale Zeitzone für Zeitpläne und Nachtruhe" Type="Variable" Display="always" Required="true" Mask="false">Europe/Berlin</Config>
+  <Config Name="Public Base URL" Target="PUBLIC_BASE_URL" Default="http://192.168.178.47:8765" Mode="" Description="Erreichbare LAN-URL des Unraid Servers für den Open Paper Rahmen" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.178.47:8765</Config>
+</Container>
