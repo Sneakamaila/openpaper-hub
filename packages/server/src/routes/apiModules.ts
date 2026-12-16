@@ -68,6 +68,12 @@ export function registerModuleApiRoutes(
     });
 
     const created = repo.createModuleInstance(parsed.data, encrypted, dither);
+    repo.addSystemLog({
+      level: "info",
+      category: "module",
+      message: `Module instance created: ${created.name} (${created.plugin_id})`,
+      details: { moduleInstanceId: created.id },
+    });
     const dto = repo.rowToModuleDto(created);
     dto.config = secrets.maskPluginConfig(dto.config, plugin.manifest.fields);
     return reply.code(201).send(dto);
@@ -106,6 +112,12 @@ export function registerModuleApiRoutes(
 
     const updated = repo.updateModuleInstance(existing.id, parsed.data, encrypted, dither)!;
     repo.invalidateRenderCachesUsingModule(updated.id);
+    repo.addSystemLog({
+      level: "info",
+      category: "module",
+      message: `Module instance updated: ${updated.name} (${updated.plugin_id})`,
+      details: { moduleInstanceId: updated.id },
+    });
 
     const dto = repo.rowToModuleDto(updated);
     dto.config = secrets.maskPluginConfig(dto.config, plugin.manifest.fields);
@@ -113,8 +125,14 @@ export function registerModuleApiRoutes(
   });
 
   app.delete<{ Params: { id: string } }>("/api/modules/:id", async (req, reply) => {
+    const existing = repo.getModuleInstanceRow(req.params.id);
     const ok = repo.deleteModuleInstance(req.params.id);
     if (!ok) return reply.code(404).send({ error: "Modul nicht gefunden" });
+    repo.addSystemLog({
+      level: "info",
+      category: "module",
+      message: `Module instance deleted: ${existing?.name ?? req.params.id} (${existing?.plugin_id ?? "?"})`,
+    });
     return { deleted: true };
   });
 

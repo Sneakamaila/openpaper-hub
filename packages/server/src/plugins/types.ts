@@ -1,5 +1,5 @@
 import type { ZodType, ZodTypeDef } from "zod";
-import type { DeviceDto, PluginManifest } from "@openpaper/shared";
+import type { AppLanguage, DeviceDto, PluginManifest } from "@openpaper/shared";
 import type { HtmlRenderer } from "../imaging/htmlRenderer.js";
 
 export interface PluginRenderContext<TConfig = Record<string, unknown>> {
@@ -16,6 +16,7 @@ export interface PluginRenderContext<TConfig = Record<string, unknown>> {
   gphotosCacheDir: string;
   pluginCacheDir: string;
   timezone: string;
+  language: AppLanguage;
   htmlRenderer: HtmlRenderer;
 }
 

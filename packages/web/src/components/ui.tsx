@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useI18n } from "../i18n";
 
 export const BrandEmblem: React.FC<{ className?: string }> = ({ className = "h-9 w-9" }) => (
   <svg
@@ -76,6 +77,7 @@ export const Switch: React.FC<SwitchProps> = ({
 );
 
 export const CopyPill: React.FC<{ value: string; label?: string }> = ({ value, label }) => {
+  const { tr } = useI18n();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -88,7 +90,11 @@ export const CopyPill: React.FC<{ value: string; label?: string }> = ({ value, l
     <button
       type="button"
       onClick={handleCopy}
-      title={label ? `${label} kopieren` : "In Zwischenablage kopieren"}
+      title={
+        label
+          ? tr(`${label} kopieren`, `Copy ${label}`)
+          : tr("In Zwischenablage kopieren", "Copy to clipboard")
+      }
       className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
         copied
           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
@@ -98,12 +104,12 @@ export const CopyPill: React.FC<{ value: string; label?: string }> = ({ value, l
       {copied ? (
         <>
           <Check className="h-3.5 w-3.5" />
-          Kopiert
+          {tr("Kopiert", "Copied")}
         </>
       ) : (
         <>
           <Copy className="h-3.5 w-3.5" />
-          Kopieren
+          {tr("Kopieren", "Copy")}
         </>
       )}
     </button>

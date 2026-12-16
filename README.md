@@ -1,37 +1,40 @@
 # OpenPaper Hub
 
-Modulare, batterie-optimierte Steuerzentrale mit Web-GUI für **paperlesspaper Open Paper L** (`13,3"`, `1200×1600`) und **Open Paper 7** (`7,3"`, `800×480`) mit der offiziellen [Offline-Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline) — maßgeschneidert für **Unraid Docker**.
+Modular, battery-first Unraid Docker control hub with a studio Web UI for **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
 
 ## Highlights
 
-- **100 % Batterie-First Architektur:**
-  - **Prädiktives Pre-Rendering:** Motive werden rechtzeitig im Hintergrund fertig als `4-Bit-BMP` gerendert, sodass der ESP32 in < 50 ms bedient wird (kein 10s-Timeout-Risiko, minimale WLAN-Wachzeit).
-  - **`HTTP 304 Not Modified` + dynamisches `X-OpenPaper-Sleep-Seconds`:** Unveränderte Motive sparen Download, Flash-Schreibvorgänge und den Display-Refresh.
-  - **Nachtruhe & Eco-Modus:** Kein unnötiges Aufwachen in der Nacht; automatische Intervallstreckung unterhalb einer konfigurierbaren Akkuspannung (NiMH / Alkaline Kennlinien).
-  - **Live-Telemetrie:** Erfasst Spannung (mV), WLAN-RSSI, Firmware-Version, Wakeup-Grund und Orientierungssensor bei jedem Abruf.
-- **Native Spectra-6 Farb- & Dithering-Pipeline:**
-  - Exaktes **4-Bit top-down BMP** für den Fast-Path der Offline-Firmware (kein verlustbehaftetes Nachdithern auf dem ESP32).
-  - Kalibriertes Spectra-6 Profil (`new.json` von paperlesspaper) + wählbare Presets (*Foto Kalibriert*, *Foto Kräftig*, *Editorial Hybrid* mit geschützten Akzentfarben, *Text/Grafik ohne Dithering*, *Poster/Atkinson*).
-  - Realistische **E-Ink-Simulation** inklusive **Split-Vergleich (Original vs. E-Ink)** in der Web-GUI.
-- **Multi-Device & Hoch-/Querformat:**
-  - Verwaltet beliebig viele Rahmen über kurze Slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
-  - Native Unterstützung für **Hochformat** (`1200×1600`), **Querformat** (`1600×1200` inkl. verlustfreier 90°/270°-BMP-Drehung) oder automatische Sensor-Umschaltung.
-- **Modulares Plugin-System (7 Module aktiv):**
-  - **Spectra-6 Kalibrierungskarte** (`testcard`): Hochkontrastige Willkommenskarte mit 6-Farb-Testbars und Live-Status.
-  - **Bilder-Slideshow** (`slideshow`): Lokaler Unraid-Share (`/media`) **und/oder** öffentlich geteilte **Google-Fotos-Alben** (Hintergrund-Sync via Headless Chromium), Museums-Passepartout, EXIF-Datum & Ausrichtungsfilter.
-  - **Wetter · DWD / Open-Meteo** (`weather`): Lokalvorhersage ohne API-Key mit 18-Stunden-Temperatur-/Regenkurve & 5-Tage-Ausblick.
-  - **Zeitung · Erste Seite** (`newspaper`): Broadsheet-Titelseite aus beliebigen RSS/Atom-Feeds inkl. Titelbild & Wetter-Ecke.
-  - **Kalender · iCal / ICS** (`calendar`): Bis zu 4 verschlüsselte ICS-Kalender in Agenda-, Monats- oder Wochenansicht inkl. deutscher Feiertage.
-  - **Wikipedia Artikel des Tages** (`wikipedia`): Täglicher Featured-Artikel mit Artikelbild, „Was geschah heute?“ und QR-Code.
-  - **Tier des Tages** (`animal`): 60 kuratierte Tierarten im „Brehms Tierleben“-Stil mit Wikipedia-Foto, Steckbrief, IUCN-Status & Fun Fact.
-  - *Geplant für Meilenstein 3:* Plex (Now Playing & Mediathek-Poster), Google Maps Arbeitsweg.
+- **100% Battery-First Architecture:**
+  - **Predictive Pre-Rendering:** Renders upcoming artwork into native `4-bit BMP` ahead of scheduled device wakeups so the ESP32 is served in under 50 ms (eliminating 10 s fetch timeouts and minimizing Wi-Fi radio awake time).
+  - **`HTTP 304 Not Modified` + Dynamic `X-OpenPaper-Sleep-Seconds`:** Unchanged screens skip BMP downloads, SPI flash writes, and full E-Ink panel refreshes.
+  - **Quiet Hours & Eco Mode:** Skips overnight wakeups completely and automatically stretches sleep intervals when battery voltage falls below a configurable NiMH / Alkaline threshold.
+  - **Live Telemetry & 7-Day Rolling System Log:** Tracks battery voltage (mV), Wi-Fi RSSI, firmware version, wakeup reason, orientation sensor state, and continuous 7-day diagnostic logs (info/warnings/errors) inside **System & Setup**.
+- **True-to-Life paperlesspaper Frame Preview & Bilingual UI:**
+  - **Authentic Frame Hardware Finishes:** Select and preview all official paperlesspaper solid wood and painted finishes (**OpenPaper L**: 8 finishes incl. Solid Ash, Matte Black Grain, White, Wenge, Mint Green, Bright Red, Gray, Solid Oak; **OpenPaper 7**: 3 ash wood finishes) with accurate proportions, white matboard passepartout, and UV70 glass sheen.
+  - **Bilingual Dashboard & Module Output (`DE` / `EN`):** Switch seamlessly between German and English across both the Web UI and all rendered E-Ink module screens.
+  - **In-App Changelog:** Displays a clear, user-friendly summary of the latest 3 updates directly in **System & Setup**.
+- **Native Spectra-6 Color & Dithering Pipeline:**
+  - Exact **4-bit top-down BMP** fast-path output compatible with the offline firmware (no lossy re-dithering on the ESP32).
+  - Calibrated Spectra-6 ink profile (`new.json`) plus selectable presets (*Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid* with pure accent color protection, *Text / Crisp*, *Poster / Atkinson*) and an interactive **E-Ink vs. Original** split slider.
+- **Multi-Device & Portrait/Landscape Orientation:**
+  - Manage multiple paperlesspaper frames via compact short slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
+  - Supports **Portrait**, **Landscape** (with lossless 90°/270° clockwise pixel rotation into physical BMP coordinates), and automatic orientation-sensor switching.
+- **Modular Plugin System (7 Active Modules):**
+  - **Spectra-6 Calibration Card** (`testcard`): High-contrast welcome card with 6 solid ink color bars and live frame telemetry.
+  - **Photo Slideshow** (`slideshow`): Local Unraid share (`/media`) and/or publicly link-shared **Google Photos albums** synced in background via Headless Chromium, with museum mat framing, EXIF dates, and orientation filtering.
+  - **Weather** (`weather`): Keyless Open-Meteo local forecast featuring an 18-hour temperature/rain curve and multi-day outlook.
+  - **Newspaper Front Page** (`newspaper`): Classic broadsheet front page built from any RSS/Atom feeds with lead article photo and top-right weather box.
+  - **Calendar · iCal / ICS** (`calendar`): Up to 4 encrypted ICS calendar feeds in Agenda, Monthly Wall, or Weekly views with optional German public holidays.
+  - **Wikipedia Featured Article** (`wikipedia`): Daily featured Wikipedia encyclopedia page with photo, "On This Day" history, and article QR code (follows system language or explicit DE/EN override).
+  - **Animal of the Day** (`animal`): Museum-style natural history plate featuring 60 curated species with live Wikipedia photography, habitat facts, IUCN status badge, and "Did You Know?" box.
+  - *Planned next (Milestone 3):* Plex (Now Playing & library posters), Google Maps commute route & traffic.
 
 ---
 
-## Unraid Deployment (Docker Compose Manager)
+## Unraid Deployment (Docker / Compose Manager)
 
-1. Lege unter `/mnt/user/appdata/openpaper-hub` den Config-Ordner an (wird beim Start automatisch befüllt).
-2. Nutze die mitgelieferte [`docker-compose.yml`](./docker-compose.yml) im Unraid **Compose Manager** oder die Vorlage [`unraid/openpaper-hub.xml`](./unraid/openpaper-hub.xml):
+1. Create `/mnt/user/appdata/openpaper-hub` for persistent SQLite data, encryption keys, and render caches (populated automatically on first start).
+2. Deploy via Unraid's **Docker Compose Manager** with [`docker-compose.yml`](./docker-compose.yml) or import the Community Applications XML template [`unraid/openpaper-hub.xml`](./unraid/openpaper-hub.xml):
 
 ```yaml
 services:
@@ -52,24 +55,24 @@ services:
       - /mnt/user/photo:/media:ro
 ```
 
-Danach erreichst du die Web-GUI unter `http://192.168.178.47:8765`.
+Then open `http://192.168.178.47:8765` in your browser.
 
 ---
 
-## Open Paper L einrichten (Offline-Firmware)
+## Connecting Your paperlesspaper Frame (Offline Firmware)
 
-> **Wichtig vor dem Flashen:** Sichere zuerst per USB-Kabel in der [paperlesspaper Offline Web-UI](https://paperlesspaper.github.io/paperlesspaper-firmware-offline/) unter **Firmware → USB-Kabel → Zertifikate sichern** deine Geräte-Zertifikate (`spiffs`), falls du später jemals wieder zur Hersteller-Cloud zurückkehren möchtest.
+> **Important before flashing:** Back up your frame's factory device certificates (`spiffs`) via USB cable inside the [paperlesspaper Offline Web Flasher](https://paperlesspaper.github.io/paperlesspaper-firmware-offline/) (**Firmware -> USB Cable -> Backup Certificates**) in case you ever wish to restore manufacturer cloud mode.
 
-1. Flashe die **Offline-Firmware** über die Web-UI (Reset-Taste 1× drücken → Verbinden → Firmware flashen).
-2. Verbinde dein WLAN unter **Gerät**.
-3. Trage folgende URLs für Gerät `1` ein (beide deutlich unter dem Firmware-Limit von 128 Zeichen):
-   - **Download-URL:** `http://192.168.178.47:8765/d/1/i.bmp`
-   - **Settings-JSON-URL:** `http://192.168.178.47:8765/d/1/s.json`
-4. Speichern – fertig! Ab sofort steuerst du Zeitpläne, Intervalle, Nachtruhe und Motive komplett in OpenPaper Hub.
+1. Flash the **Offline Firmware** using the web flasher (press Reset once -> Connect -> Flash Offline Firmware).
+2. Configure your Wi-Fi credentials under **Device**.
+3. Enter the short gateway endpoints for device `1` (both well within firmware's 128-character limit):
+   - **Download URL:** `http://192.168.178.47:8765/d/1/i.bmp`
+   - **Settings JSON URL:** `http://192.168.178.47:8765/d/1/s.json`
+4. Save — schedules, intervals, quiet hours, and modules are now controlled 100% locally in OpenPaper Hub without needing Bluetooth.
 
 ---
 
-## Entwicklung & Tests
+## Development & Tests
 
 ```bash
 npm install
@@ -79,6 +82,6 @@ npm run build
 npm run dev
 ```
 
-### Neue Module entwickeln
+### Adding New Plugins
 
-Jedes Plugin liegt in `packages/server/src/plugins/<plugin-id>/index.ts`, exportiert ein `OpenPaperPlugin<TConfig>` Objekt mit `manifest` (deklaratives `fields`-Schema für automatische GUI-Formulare), `configSchema` (Zod) und `render(ctx)` (`kind: "html"` oder `kind: "image"`), und wird in `packages/server/src/plugins/registry.ts` registriert.
+Each plugin lives under `packages/server/src/plugins/<plugin-id>/index.ts`, exports an `OpenPaperPlugin<TConfig>` object with a declarative `manifest.fields` schema (for automatic form generation in the Web UI), a Zod `configSchema`, and a bilingual `render(ctx)` returning `{ kind: "html" }` or `{ kind: "image" }`, registered in `packages/server/src/plugins/registry.ts`.

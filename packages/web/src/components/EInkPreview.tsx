@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Eye, Layers, Sparkles } from "lucide-react";
+import { useI18n } from "../i18n";
 
 interface EInkPreviewProps {
   simSrc: string;
@@ -16,6 +17,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
   loading = false,
   caption,
 }) => {
+  const { tr } = useI18n();
   const [mode, setMode] = useState<"sim" | "orig" | "split">("sim");
   const [splitPct, setSplitPct] = useState(50);
 
@@ -59,7 +61,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            Vergleich
+            {tr("Vergleich", "Compare")}
           </button>
         </div>
 
@@ -79,7 +81,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
           {loading && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-sm">
               <div className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/15 shadow-xl">
-                Rendere Spectra-6 Vorschau…
+                {tr("Rendere Spectra-6 Vorschau…", "Rendering Spectra-6 preview…")}
               </div>
             </div>
           )}
@@ -87,7 +89,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
           {mode === "sim" && (
             <img
               src={simSrc}
-              alt="Spectra-6 E-Ink Simulation"
+              alt={tr("Spectra-6 E-Ink Simulation", "Spectra-6 E-Ink Simulation")}
               className="h-full w-full object-contain"
             />
           )}
@@ -95,7 +97,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
           {mode === "orig" && (
             <img
               src={origSrc}
-              alt="Originalbild"
+              alt={tr("Originalbild", "Original image")}
               className="h-full w-full object-contain"
             />
           )}
@@ -104,7 +106,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
             <>
               <img
                 src={origSrc}
-                alt="Originalbild"
+                alt={tr("Originalbild", "Original image")}
                 className="absolute inset-0 h-full w-full object-contain"
               />
               <div
@@ -141,7 +143,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
             max={95}
             value={splitPct}
             onChange={(e) => setSplitPct(Number(e.target.value))}
-            aria-label="Split-Vergleich Position"
+            aria-label={tr("Split-Vergleich Position", "Split compare position")}
             className="w-full"
           />
           <span className="text-xs font-semibold text-stone-500 dark:text-zinc-400">Original</span>

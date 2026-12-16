@@ -66,6 +66,7 @@ describe("slideshowPlugin", () => {
       gphotosCacheDir: tmpGphotos,
       pluginCacheDir: tmpGphotos,
       timezone: "Europe/Berlin",
+      language: "de",
       htmlRenderer,
     });
 
@@ -94,6 +95,7 @@ describe("slideshowPlugin", () => {
       gphotosCacheDir: tmpGphotos,
       pluginCacheDir: tmpGphotos,
       timezone: "Europe/Berlin",
+      language: "de",
       htmlRenderer,
     });
 

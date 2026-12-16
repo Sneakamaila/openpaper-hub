@@ -1,5 +1,6 @@
 import React from "react";
 import type { DeviceTimelineDto } from "@openpaper/shared";
+import { useI18n } from "../i18n";
 
 interface WakeupTimelineProps {
   timeline: DeviceTimelineDto;
@@ -44,6 +45,7 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
   timeline,
   compact = false,
 }) => {
+  const { tr } = useI18n();
   const moduleColorMap = new Map<string, { bg: string; dot: string; label: string }>();
   let colorIdx = 0;
 
@@ -73,16 +75,16 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-zinc-300">
-            24-Stunden-Zeitstrahl {!compact && `(${timeline.date})`}
+            {tr("24-Stunden-Zeitstrahl", "24-Hour Timeline")} {!compact && `(${timeline.date})`}
           </h3>
           <p className="mt-0.5 text-xs text-stone-500 dark:text-zinc-400">
-            Geplante Aufwachvorgänge heute:{" "}
+            {tr("Geplante Aufwachvorgänge heute:", "Scheduled wakeups today:")}{" "}
             <strong className="font-mono tabular-nums text-stone-900 dark:text-white">
               {timeline.dailyWakeups}×
             </strong>
             {timeline.ecoActive && (
               <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                Eco-Modus aktiv
+                {tr("Eco-Modus aktiv", "Eco mode active")}
               </span>
             )}
           </p>
@@ -91,7 +93,7 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-stone-600 dark:text-zinc-400">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-stone-800 dark:bg-zinc-700" />
-            Nachtruhe
+            {tr("Nachtruhe", "Quiet hours")}
           </span>
           {Array.from(moduleColorMap.values()).map((entry) => (
             <span key={entry.label} className="inline-flex items-center gap-1.5">
@@ -126,11 +128,14 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
               return (
                 <div
                   key={`${seg.startMinute}-${i}`}
-                  title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: Nachtruhe (0 Wakeups)`}
+                  title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: ${tr(
+                    "Nachtruhe (0 Wakeups)",
+                    "Quiet hours (0 wakeups)"
+                  )}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   className="quiet-hatch absolute inset-y-0 flex items-center overflow-hidden bg-stone-800/90 px-2 text-[10px] font-semibold text-stone-300 dark:bg-zinc-800/90 dark:text-zinc-400"
                 >
-                  {widthPct >= 14 && <span className="truncate">Nachtruhe</span>}
+                  {widthPct >= 14 && <span className="truncate">{tr("Nachtruhe", "Quiet hours")}</span>}
                 </div>
               );
             }
@@ -139,7 +144,10 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
               return (
                 <div
                   key={`${seg.startMinute}-${i}`}
-                  title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: Leerlauf`}
+                  title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: ${tr(
+                    "Leerlauf",
+                    "Idle"
+                  )}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   className="absolute inset-y-0 bg-stone-200 dark:bg-zinc-900"
                 />

@@ -1,4 +1,5 @@
 import ical, { type VEvent } from "node-ical";
+import type { AppLanguage } from "@openpaper/shared";
 import { cachedPluginData, fetchTextWithTimeout } from "../utils/httpCache.js";
 
 export type CalendarAccentColor = "blue" | "red" | "green" | "yellow";
@@ -83,7 +84,8 @@ export function parseIcsTextToEvents(
   source: CalendarSourceConfig,
   windowStart: Date,
   windowEnd: Date,
-  timeZone: string
+  timeZone: string,
+  lang: AppLanguage = "de"
 ): CalendarEventItem[] {
   const parsed = ical.sync.parseICS(icsText);
   const items: CalendarEventItem[] = [];
@@ -117,7 +119,7 @@ export function parseIcsTextToEvents(
 
     const pushOccurrence = (occStart: Date, occEnd: Date, overrideEvent?: Partial<VEvent>) => {
       const target = overrideEvent ?? ev;
-      const summary = extractIcalStr(target.summary) || "Termin";
+      const summary = extractIcalStr(target.summary) || (lang === "en" ? "Event" : "Termin");
       const location = extractIcalStr(target.location) || undefined;
       const occAllDay = target.datetype === "date" || isAllDay;
 
@@ -141,7 +143,11 @@ export function parseIcsTextToEvents(
         color: source.color,
         startDateStr,
         endDateStr,
-        startTimeLabel: occAllDay ? "Ganztägig" : toTimeStrInTz(occStart, timeZone),
+        startTimeLabel: occAllDay
+          ? lang === "en"
+            ? "All day"
+            : "Ganztägig"
+          : toTimeStrInTz(occStart, timeZone),
         isAllDay: occAllDay,
         sortKey: occAllDay ? -1 : occStart.getTime(),
       });
@@ -187,7 +193,8 @@ export async function loadCalendarSources(
   windowStart: Date,
   windowEnd: Date,
   timeZone: string,
-  cacheRoot: string
+  cacheRoot: string,
+  lang: AppLanguage = "de"
 ): Promise<CalendarEventItem[]> {
   const validSources = sources.filter((s) => s.url.trim().length > 0);
   const allEvents: CalendarEventItem[] = [];
@@ -204,7 +211,7 @@ export async function loadCalendarSources(
           15 * 60 * 1000,
           () => fetchTextWithTimeout(url, 15_000, "text/calendar, text/plain")
         );
-        const parsed = parseIcsTextToEvents(icsText, src, windowStart, windowEnd, timeZone);
+        const parsed = parseIcsTextToEvents(icsText, src, windowStart, windowEnd, timeZone, lang);
         allEvents.push(...parsed);
       } catch {
         // Skip broken calendar gracefully so others still render

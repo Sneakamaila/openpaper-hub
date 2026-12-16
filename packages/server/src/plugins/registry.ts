@@ -1,6 +1,7 @@
-import type { PluginManifest } from "@openpaper/shared";
+import type { AppLanguage, PluginManifest } from "@openpaper/shared";
 import { animalPlugin } from "./animal/index.js";
 import { calendarPlugin } from "./calendar/index.js";
+import { localizeManifest } from "./manifestI18n.js";
 import { newspaperPlugin } from "./newspaper/index.js";
 import { slideshowPlugin } from "./slideshow/index.js";
 import { testcardPlugin } from "./testcard/index.js";
@@ -32,7 +33,7 @@ export class PluginRegistry {
     return this.plugins.get(pluginId);
   }
 
-  listManifests(): PluginManifest[] {
-    return Array.from(this.plugins.values()).map((p) => p.manifest);
+  listManifests(lang: AppLanguage = "de"): PluginManifest[] {
+    return Array.from(this.plugins.values()).map((p) => localizeManifest(p.manifest, lang));
   }
 }

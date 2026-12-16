@@ -8,6 +8,7 @@ import type {
 } from "@openpaper/shared";
 import { api, formatDurationSeconds } from "../api";
 import { WakeupTimeline } from "../components/WakeupTimeline";
+import { useI18n } from "../i18n";
 
 interface SchedulesPageProps {
   devices: DeviceDto[];
@@ -15,36 +16,17 @@ interface SchedulesPageProps {
   onRefreshDevices: () => Promise<void>;
 }
 
-const WEEKDAYS = [
-  { id: 1, label: "Mo" },
-  { id: 2, label: "Di" },
-  { id: 3, label: "Mi" },
-  { id: 4, label: "Do" },
-  { id: 5, label: "Fr" },
-  { id: 6, label: "Sa" },
-  { id: 0, label: "So" },
-];
-
-const INTERVAL_PRESETS = [
-  { sec: 300, label: "5 Min." },
-  { sec: 900, label: "15 Min." },
-  { sec: 1800, label: "30 Min." },
-  { sec: 3600, label: "1 Std." },
-  { sec: 10800, label: "3 Std." },
-  { sec: 21600, label: "6 Std." },
-  { sec: 86400, label: "24 Std." },
-];
-
 export const SchedulesPage: React.FC<SchedulesPageProps> = ({
   devices,
   modules,
   onRefreshDevices,
 }) => {
+  const { lang, tr } = useI18n();
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(devices[0]?.id ?? "");
   const [rules, setRules] = useState<ScheduleRuleDto[]>([]);
   const [timeline, setTimeline] = useState<DeviceTimelineDto | null>(null);
 
-  const [name, setName] = useState("Neuer Zeitplan");
+  const [name, setName] = useState("Standard");
   const [moduleInstanceId, setModuleInstanceId] = useState(modules[0]?.id ?? "");
   const [priority, setPriority] = useState(20);
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 0]);
@@ -52,6 +34,48 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
   const [endTime, setEndTime] = useState("22:30");
   const [intervalSeconds, setIntervalSeconds] = useState(3600);
   const [creating, setCreating] = useState(false);
+
+  const weekdays =
+    lang === "en"
+      ? [
+          { id: 1, label: "Mon" },
+          { id: 2, label: "Tue" },
+          { id: 3, label: "Wed" },
+          { id: 4, label: "Thu" },
+          { id: 5, label: "Fri" },
+          { id: 6, label: "Sat" },
+          { id: 0, label: "Sun" },
+        ]
+      : [
+          { id: 1, label: "Mo" },
+          { id: 2, label: "Di" },
+          { id: 3, label: "Mi" },
+          { id: 4, label: "Do" },
+          { id: 5, label: "Fr" },
+          { id: 6, label: "Sa" },
+          { id: 0, label: "So" },
+        ];
+
+  const intervalPresets =
+    lang === "en"
+      ? [
+          { sec: 300, label: "5m" },
+          { sec: 900, label: "15m" },
+          { sec: 1800, label: "30m" },
+          { sec: 3600, label: "1h" },
+          { sec: 10800, label: "3h" },
+          { sec: 21600, label: "6h" },
+          { sec: 86400, label: "24h" },
+        ]
+      : [
+          { sec: 300, label: "5 Min." },
+          { sec: 900, label: "15 Min." },
+          { sec: 1800, label: "30 Min." },
+          { sec: 3600, label: "1 Std." },
+          { sec: 10800, label: "3 Std." },
+          { sec: 21600, label: "6 Std." },
+          { sec: 86400, label: "24 Std." },
+        ];
 
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId) ?? devices[0] ?? null;
 
@@ -125,17 +149,20 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
-            Zeitpläne & Batterie-Budget
+            {tr("Zeitpläne & Batterie-Budget", "Schedules & Battery Budget")}
           </h1>
           <p className="text-sm text-stone-500 dark:text-zinc-400">
-            Steuere, welches Modul zu welcher Tageszeit läuft. Höhere Prioritäten übersteuern den Standard-Plan.
+            {tr(
+              "Steuere, welches Modul zu welcher Tageszeit läuft. Höhere Prioritäten übersteuern den Standard-Plan.",
+              "Control which module displays at each time of day. Higher priorities override the base schedule."
+            )}
           </p>
         </div>
 
         <select
           value={selectedDevice?.id ?? ""}
           onChange={(e) => setSelectedDeviceId(e.target.value)}
-          className="studio-input max-w-[240px] font-semibold"
+          className="studio-input max-w-[260px] font-semibold"
         >
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
@@ -150,7 +177,8 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-7">
           <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-            Aktive Regeln für {selectedDevice?.name ?? "Gerät"} ({rules.length})
+            {tr("Aktive Regeln für", "Active Rules for")} {selectedDevice?.name ?? tr("Rahmen", "Frame")} (
+            {rules.length})
           </h2>
 
           {rules.map((rule) => (
@@ -169,21 +197,21 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-stone-600 dark:text-zinc-400">
-                    Modul:{" "}
+                    {tr("Modul:", "Module:")}{" "}
                     <strong className="text-stone-900 dark:text-zinc-100">
                       {rule.moduleName ?? rule.moduleInstanceId}
                     </strong>{" "}
-                    · Fenster:{" "}
+                    · {tr("Fenster:", "Window:")}{" "}
                     <strong className="font-mono tabular-nums text-stone-900 dark:text-zinc-100">
                       {rule.startTime}–{rule.endTime}
                     </strong>{" "}
-                    · Intervall:{" "}
+                    · {tr("Intervall:", "Interval:")}{" "}
                     <strong className="text-stone-900 dark:text-zinc-100">
-                      {formatDurationSeconds(rule.intervalSeconds)}
+                      {formatDurationSeconds(rule.intervalSeconds, lang)}
                     </strong>
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {WEEKDAYS.map((wd) => (
+                    {weekdays.map((wd) => (
                       <span
                         key={wd.id}
                         className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
@@ -208,13 +236,13 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                         : "bg-stone-200 text-stone-700 dark:bg-white/10 dark:text-zinc-300"
                     }`}
                   >
-                    {rule.enabled ? "Aktiv" : "Pausiert"}
+                    {rule.enabled ? tr("Aktiv", "Active") : tr("Pausiert", "Paused")}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteRule(rule.id)}
                     className="rounded-lg p-1.5 text-stone-400 hover:bg-red-500/15 hover:text-red-500"
-                    title="Regel löschen"
+                    title={tr("Regel löschen", "Delete rule")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -229,12 +257,12 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           className="studio-card space-y-4 p-6 lg:col-span-5"
         >
           <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-            Neue Zeitplan-Regel hinzufügen
+            {tr("Neue Zeitplan-Regel hinzufügen", "Add New Schedule Rule")}
           </h2>
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              Regel-Name
+              {tr("Regel-Name", "Rule Name")}
             </label>
             <input
               required
@@ -247,7 +275,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              Anzuzeigendes Modul
+              {tr("Anzuzeigendes Modul", "Module to Display")}
             </label>
             <select
               required
@@ -265,10 +293,10 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              Wochentage
+              {tr("Wochentage", "Days of Week")}
             </label>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {WEEKDAYS.map((wd) => (
+              {weekdays.map((wd) => (
                 <button
                   key={wd.id}
                   type="button"
@@ -288,7 +316,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Von
+                {tr("Von", "From")}
               </label>
               <input
                 type="time"
@@ -299,14 +327,14 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Bis
+                {tr("Bis", "To")}
               </label>
               <input
                 type="text"
                 pattern="^\d{2}:\d{2}$"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                placeholder="22:30 oder 24:00"
+                placeholder={tr("22:30 oder 24:00", "22:30 or 24:00")}
                 className="studio-input mt-1"
               />
             </div>
@@ -315,7 +343,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Intervall (Sek.)
+                {tr("Intervall (Sek.)", "Interval (sec)")}
               </label>
               <input
                 type="number"
@@ -328,7 +356,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Priorität (höher gewinnt)
+                {tr("Priorität (höher gewinnt)", "Priority (higher wins)")}
               </label>
               <input
                 type="number"
@@ -342,7 +370,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {INTERVAL_PRESETS.map((p) => (
+            {intervalPresets.map((p) => (
               <button
                 key={p.sec}
                 type="button"
@@ -364,7 +392,9 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
             className="studio-btn-primary w-full py-2.5"
           >
             <Plus className="h-4 w-4" />
-            {creating ? "Speichere…" : "Regel anlegen"}
+            {creating
+              ? tr("Speichere…", "Saving…")
+              : tr("Regel anlegen", "Create Rule")}
           </button>
         </form>
       </div>

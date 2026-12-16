@@ -166,6 +166,10 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
   defaultConfig: WeatherConfigSchema.parse({}),
 
   async render(ctx) {
+    const lang = ctx.language;
+    const isEn = lang === "en";
+    const locale = isEn ? "en-US" : "de-DE";
+
     const wx = await fetchWeatherBundle({
       location: ctx.config.location,
       latitude: ctx.config.latitude,
@@ -173,21 +177,22 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
       forecastDays: ctx.config.forecastDays,
       timezone: ctx.timezone,
       cacheRoot: ctx.pluginCacheDir,
+      lang,
     });
 
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 24 : 52;
-    const cond = describeWmoCode(wx.current.code);
+    const cond = describeWmoCode(wx.current.code, lang);
     const today = wx.daily[0];
 
-    const nowDateStr = new Intl.DateTimeFormat("de-DE", {
+    const nowDateStr = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       weekday: "long",
       day: "numeric",
       month: "long",
     }).format(new Date());
-    const nowTimeStr = new Intl.DateTimeFormat("de-DE", {
+    const nowTimeStr = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       hour: "2-digit",
       minute: "2-digit",
@@ -211,7 +216,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
     const dailyItems = wx.daily.slice(0, isSmall ? 3 : ctx.config.forecastDays);
 
     const html = `<!DOCTYPE html>
-<html lang="de">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8"/>
 <style>
@@ -428,7 +433,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
   <div class="page">
     <header class="masthead">
       <div>
-        <div class="kicker">Wetterbericht · Open-Meteo / DWD</div>
+        <div class="kicker">${isEn ? "Weather Forecast · Open-Meteo" : "Wetterbericht · Open-Meteo / DWD"}</div>
         <div class="city">${escapeHtml(wx.locationName)}</div>
         ${
           wx.locationSub
@@ -438,7 +443,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
       </div>
       <div class="date-box">
         ${escapeHtml(nowDateStr)}
-        <span>Stand: ${escapeHtml(nowTimeStr)} Uhr</span>
+        <span>${isEn ? `Updated ${escapeHtml(nowTimeStr)}` : `Stand: ${escapeHtml(nowTimeStr)} Uhr`}</span>
       </div>
     </header>
 
@@ -450,7 +455,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
             <div class="cond-title">${escapeHtml(cond.label)}</div>
             ${
               today
-                ? `<div class="minmax">Heute: <span class="lo">${Math.round(
+                ? `<div class="minmax">${isEn ? "Today:" : "Heute:"} <span class="lo">${Math.round(
                     today.tempMin
                   )}°</span> / <span class="hi">${Math.round(today.tempMax)}°</span></div>`
                 : ""
@@ -463,19 +468,19 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
           ctx.config.showDetails
             ? `<div class="stats-grid">
                 <div>
-                  <div class="stat-k">Gefühlt</div>
+                  <div class="stat-k">${isEn ? "Feels Like" : "Gefühlt"}</div>
                   <div class="stat-v">${Math.round(wx.current.apparentTemp)}°C</div>
                 </div>
                 <div>
-                  <div class="stat-k">Wind</div>
+                  <div class="stat-k">${isEn ? "Wind" : "Wind"}</div>
                   <div class="stat-v">${Math.round(wx.current.windSpeed)} km/h</div>
                 </div>
                 <div>
-                  <div class="stat-k">Feuchte</div>
+                  <div class="stat-k">${isEn ? "Humidity" : "Feuchte"}</div>
                   <div class="stat-v">${Math.round(wx.current.humidity)}%</div>
                 </div>
                 <div>
-                  <div class="stat-k">Sonne</div>
+                  <div class="stat-k">${isEn ? "Sun" : "Sonne"}</div>
                   <div class="stat-v">${today ? `${today.sunrise}–${today.sunset}` : "—"}</div>
                 </div>
               </div>`
@@ -487,10 +492,10 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
         chartSvg
           ? `<section class="chart-card">
               <div class="section-head">
-                <span class="section-title">18-Stunden-Verlauf</span>
+                <span class="section-title">${isEn ? "18-Hour Outlook" : "18-Stunden-Verlauf"}</span>
                 <span class="legend">
-                  <span><i class="dot-red"></i>Temperatur</span>
-                  <span><i class="dot-blue"></i>Regen %</span>
+                  <span><i class="dot-red"></i>${isEn ? "Temperature" : "Temperatur"}</span>
+                  <span><i class="dot-blue"></i>${isEn ? "Rain %" : "Regen %"}</span>
                 </span>
               </div>
               <div>${chartSvg}</div>
@@ -501,7 +506,9 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
 
     <section>
       <div class="section-head">
-        <span class="section-title">${dailyItems.length}-Tage-Aussicht</span>
+        <span class="section-title">${
+          isEn ? `${dailyItems.length}-Day Forecast` : `${dailyItems.length}-Tage-Aussicht`
+        }</span>
       </div>
       <div class="daily-grid">
         ${dailyItems
@@ -511,6 +518,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
               14,
               Math.round(((d.tempMax - d.tempMin) / globalSpan) * 100)
             );
+            const rainWord = isEn ? "Rain" : "Regen";
             return `<div class="day-card ${idx === 0 ? "today" : ""}">
               <div>
                 <div class="day-name">${escapeHtml(d.weekdayShort)}</div>
@@ -519,8 +527,8 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
               ${renderSpectraWeatherIcon(d.code, isSmall ? 46 : 78, true)}
               ${
                 d.precipProbMax >= 15
-                  ? `<div class="rain-badge">${Math.round(d.precipProbMax)}% Regen</div>`
-                  : `<div class="rain-none">${Math.round(d.precipProbMax)}% Regen</div>`
+                  ? `<div class="rain-badge">${Math.round(d.precipProbMax)}% ${rainWord}</div>`
+                  : `<div class="rain-none">${Math.round(d.precipProbMax)}% ${rainWord}</div>`
               }
               <div class="range-bar-wrap">
                 <div class="range-bar-fill" style="left:${Math.min(
@@ -540,7 +548,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
 
     <footer class="footer">
       <span>OpenPaper Hub · ${escapeHtml(wx.locationName)}</span>
-      <span>Daten: Open-Meteo / DWD ICON</span>
+      <span>${isEn ? "Data: Open-Meteo" : "Daten: Open-Meteo / DWD ICON"}</span>
     </footer>
   </div>
 </body>

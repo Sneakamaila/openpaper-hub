@@ -42,10 +42,23 @@ export async function buildOpenPaperApp(
   const db = openDatabase(cfg.dbPath, overrides.seedDefaults ?? true);
   const secrets = new SecretManager(cfg.configDir, cfg.appSecretKey);
   const repo = new HubRepository(db, secrets);
+  repo.pruneSystemLogsOlderThanDays(7);
   const registry = new PluginRegistry();
   const htmlRenderer = new HtmlRenderer(cfg.chromePath);
   const renderService = new RenderService(cfg, repo, registry, secrets, htmlRenderer);
   const worker = new PreRenderWorker(repo, registry, renderService);
+
+  repo.addSystemLog({
+    level: "info",
+    category: "system",
+    message: `OpenPaper Hub v${cfg.version} started`,
+    details: {
+      timezone: cfg.timezone,
+      language: repo.getLanguage(),
+      chromeAvailable: htmlRenderer.isAvailable(),
+      chromePath: htmlRenderer.getChromePath(),
+    },
+  });
 
   const app = Fastify({ logger: false });
   await app.register(cors, { origin: true });
@@ -54,7 +67,7 @@ export async function buildOpenPaperApp(
   registerDeviceApiRoutes(app, cfg, repo, renderService);
   registerModuleApiRoutes(app, repo, registry, secrets, renderService);
   registerScheduleApiRoutes(app, repo);
-  registerSystemApiRoutes(app, cfg, registry, htmlRenderer, startedAtMs);
+  registerSystemApiRoutes(app, cfg, repo, registry, htmlRenderer, renderService, startedAtMs);
 
   // Serve built React frontend if present
   const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Download,
+  Frame,
+  Layers,
   Pin,
   PinOff,
   Play,
@@ -9,12 +11,21 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import type { DeviceDto, ModuleInstanceDto, TelemetryLogDto } from "@openpaper/shared";
+import {
+  resolveFrameColorForModel,
+  type DeviceDto,
+  type FrameColorId,
+  type ModuleInstanceDto,
+  type TelemetryLogDto,
+} from "@openpaper/shared";
 import { api, formatDurationSeconds } from "../api";
 import { BatteryChart } from "../components/BatteryChart";
 import { EInkPreview } from "../components/EInkPreview";
+import { FrameColorPicker } from "../components/FrameColorPicker";
+import { FrameMockup } from "../components/FrameMockup";
 import { Switch } from "../components/ui";
 import { WakeupSimulatorModal } from "../components/WakeupSimulatorModal";
+import { useI18n } from "../i18n";
 
 interface DeviceDetailPageProps {
   device: DeviceDto;
@@ -29,15 +40,18 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   onBack,
   onUpdated,
 }) => {
+  const { lang, tr } = useI18n();
   const [telemetry, setTelemetry] = useState<TelemetryLogDto[]>([]);
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [showSim, setShowSim] = useState(false);
+  const [previewKind, setPreviewKind] = useState<"frame" | "split">("frame");
 
   const [name, setName] = useState(device.name);
   const [slug, setSlug] = useState(device.slug);
   const [model, setModel] = useState(device.model);
+  const [frameColor, setFrameColor] = useState<FrameColorId>(device.frameColor);
   const [orientationMode, setOrientationMode] = useState(device.orientationMode);
   const [landscapeRotation, setLandscapeRotation] = useState<90 | 270>(device.landscapeRotation);
   const [batteryChemistry, setBatteryChemistry] = useState(device.batteryChemistry);
@@ -67,6 +81,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
     setName(device.name);
     setSlug(device.slug);
     setModel(device.model);
+    setFrameColor(device.frameColor);
     setOrientationMode(device.orientationMode);
     setLandscapeRotation(device.landscapeRotation);
     setBatteryChemistry(device.batteryChemistry);
@@ -83,6 +98,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
     setPinId(device.pinnedModuleInstanceId ?? "");
   }, [device]);
 
+  const handleModelChange = (nextModel: "epd13" | "epd7") => {
+    setModel(nextModel);
+    setFrameColor((prev) => resolveFrameColorForModel(nextModel, prev));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -92,6 +112,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         name,
         slug,
         model,
+        frameColor: resolveFrameColorForModel(model, frameColor),
         orientationMode,
         landscapeRotation,
         batteryChemistry,
@@ -108,10 +129,17 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         ...(httpAuthPassword !== "" ? { httpAuthPassword } : {}),
       });
       setHttpAuthPassword("");
-      setSaveMessage("Geräteeinstellungen gespeichert und neu gerendert.");
+      setSaveMessage(
+        tr(
+          "Geräteeinstellungen gespeichert und neu gerendert.",
+          "Frame settings saved and re-rendered."
+        )
+      );
       await onUpdated();
     } catch (err) {
-      setSaveMessage(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
+      setSaveMessage(
+        err instanceof Error ? err.message : tr("Speichern fehlgeschlagen", "Failed to save")
+      );
     } finally {
       setSaving(false);
     }
@@ -138,7 +166,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Gerät "${device.name}" wirklich löschen?`)) return;
+    if (
+      !window.confirm(
+        tr(`Rahmen "${device.name}" wirklich löschen?`, `Delete frame "${device.name}"?`)
+      )
+    ) {
+      return;
+    }
     await api.deleteDevice(device.id);
     await onUpdated();
     onBack();
@@ -157,7 +191,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         <div className="flex items-center gap-3">
           <button type="button" onClick={onBack} className="studio-btn-secondary">
             <ArrowLeft className="h-4 w-4" />
-            Übersicht
+            {tr("Übersicht", "Overview")}
           </button>
           <div>
             <h1 className="text-2xl font-bold text-stone-900 dark:text-white">{device.name}</h1>
@@ -176,14 +210,14 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             className="studio-btn-primary"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${rendering ? "animate-spin" : ""}`} />
-            Jetzt neu rendern
+            {tr("Jetzt neu rendern", "Render Now")}
           </button>
           <a
             href={`/api/devices/${device.id}/preview/image.bmp`}
             className="studio-btn-secondary"
           >
             <Download className="h-3.5 w-3.5" />
-            4-Bit BMP laden
+            {tr("4-Bit BMP laden", "Download 4-Bit BMP")}
           </a>
           <button
             type="button"
@@ -191,36 +225,84 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             className="studio-btn-secondary"
           >
             <Play className="h-3.5 w-3.5" />
-            Abruf simulieren
+            {tr("Abruf simulieren", "Simulate Wakeup")}
           </button>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
-          <div className="studio-card p-5">
-            <h2 className="mb-3 text-sm font-bold text-stone-900 dark:text-white">
-              Live-Display Vorschau
-            </h2>
-            <EInkPreview
-              simSrc={`/api/devices/${device.id}/preview/sim.png?t=${bust}`}
-              origSrc={`/api/devices/${device.id}/preview/orig.png?t=${bust}`}
-              orientation={orientation}
-              loading={rendering}
-              caption={
-                device.renderCache
-                  ? `${device.renderCache.logicalWidth}×${device.renderCache.logicalHeight} px`
-                  : undefined
-              }
-            />
+          <div className="studio-card space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-stone-900 dark:text-white">
+                {tr("paperlesspaper Rahmen-Vorschau", "paperlesspaper Frame Preview")}
+              </h2>
+
+              <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <button
+                  type="button"
+                  onClick={() => setPreviewKind("frame")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition ${
+                    previewKind === "frame"
+                      ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                      : "text-stone-600 dark:text-zinc-400"
+                  }`}
+                >
+                  <Frame className="h-3.5 w-3.5" />
+                  {tr("Rahmen", "Frame")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewKind("split")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition ${
+                    previewKind === "split"
+                      ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                      : "text-stone-600 dark:text-zinc-400"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  {tr("Display-Vergleich", "Panel Compare")}
+                </button>
+              </div>
+            </div>
+
+            {previewKind === "frame" ? (
+              <div className="gallery-stage flex flex-col items-center justify-center rounded-2xl border border-stone-200/80 p-6 dark:border-white/[0.08]">
+                <FrameMockup
+                  device={device}
+                  size="hero"
+                  modelOverride={model}
+                  frameColorOverride={frameColor}
+                  orientationOverride={
+                    orientationMode === "auto" ? orientation : orientationMode
+                  }
+                  cacheBust={bust}
+                />
+              </div>
+            ) : (
+              <EInkPreview
+                simSrc={`/api/devices/${device.id}/preview/sim.png?t=${bust}`}
+                origSrc={`/api/devices/${device.id}/preview/orig.png?t=${bust}`}
+                orientation={orientation}
+                loading={rendering}
+                caption={
+                  device.renderCache
+                    ? `${device.renderCache.logicalWidth}×${device.renderCache.logicalHeight} px`
+                    : undefined
+                }
+              />
+            )}
           </div>
 
           <div className="studio-card space-y-3 p-5">
             <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-              Schnell-Pin (Zeitplan übersteuern)
+              {tr("Schnell-Pin (Zeitplan übersteuern)", "Quick Pin (Override Schedule)")}
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400">
-              Zeigt ein Modul sofort dauerhaft an, bis der Pin wieder gelöst wird.
+              {tr(
+                "Zeigt ein Modul sofort dauerhaft an, bis der Pin wieder gelöst wird.",
+                "Continuously locks a chosen module onto this frame until unpinned."
+              )}
             </p>
             <div className="flex flex-wrap gap-2">
               <select
@@ -228,7 +310,9 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 onChange={(e) => setPinId(e.target.value)}
                 className="studio-input min-w-0 flex-1"
               >
-                <option value="">— Zeitplan folgt Automatik —</option>
+                <option value="">
+                  {tr("— Zeitplan folgt Automatik —", "— Follow active schedule —")}
+                </option>
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} ({m.pluginId})
@@ -242,7 +326,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 className="studio-btn-primary"
               >
                 <Pin className="h-3.5 w-3.5" />
-                Anpinnen
+                {tr("Anpinnen", "Pin")}
               </button>
               {device.pinnedModuleInstanceId && (
                 <button
@@ -251,7 +335,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   className="studio-btn-secondary"
                 >
                   <PinOff className="h-3.5 w-3.5" />
-                  Lösen
+                  {tr("Lösen", "Unpin")}
                 </button>
               )}
             </div>
@@ -264,7 +348,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         >
           <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
             <h2 className="text-base font-bold text-stone-900 dark:text-white">
-              Hardware, Batterie & Remote-Einstellungen
+              {tr("Hardware, Rahmenoptik & Remote-Einstellungen", "Hardware, Finish & Remote Settings")}
             </h2>
             <button
               type="button"
@@ -272,14 +356,14 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-500 dark:text-red-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Gerät löschen
+              {tr("Gerät löschen", "Delete Frame")}
             </button>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Gerätename
+                {tr("Gerätename", "Frame Name")}
               </label>
               <input
                 type="text"
@@ -306,21 +390,21 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Display-Modell
+                {tr("paperlesspaper Modell", "paperlesspaper Model")}
               </label>
               <select
                 value={model}
-                onChange={(e) => setModel(e.target.value as "epd13" | "epd7")}
+                onChange={(e) => handleModelChange(e.target.value as "epd13" | "epd7")}
                 className="studio-input mt-1"
               >
-                <option value="epd13">Open Paper L (13,3" · 1200×1600)</option>
-                <option value="epd7">Open Paper 7 (7,3" · 800×480)</option>
+                <option value="epd13">OpenPaper L (13.3" · 1200×1600)</option>
+                <option value="epd7">OpenPaper 7 (7.3" · 800×480)</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Ausrichtung
+                {tr("Ausrichtung", "Orientation")}
               </label>
               <select
                 value={orientationMode}
@@ -329,29 +413,29 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 }
                 className="studio-input mt-1"
               >
-                <option value="portrait">Hochformat (1200×1600)</option>
-                <option value="landscape">Querformat (1600×1200)</option>
-                <option value="auto">Automatisch (via Lagesensor)</option>
+                <option value="portrait">{tr("Hochformat", "Portrait")}</option>
+                <option value="landscape">{tr("Querformat", "Landscape")}</option>
+                <option value="auto">{tr("Automatisch (via Lagesensor)", "Automatic (Sensor)")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Querformat-Drehung
+                {tr("Querformat-Drehung", "Landscape Rotation")}
               </label>
               <select
                 value={landscapeRotation}
                 onChange={(e) => setLandscapeRotation(Number(e.target.value) as 90 | 270)}
                 className="studio-input mt-1"
               >
-                <option value={90}>90° im Uhrzeigersinn</option>
-                <option value={270}>270° im Uhrzeigersinn</option>
+                <option value={90}>{tr("90° im Uhrzeigersinn", "90° Clockwise")}</option>
+                <option value={270}>{tr("270° im Uhrzeigersinn", "270° Clockwise")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Standard-Intervall (Sekunden)
+                {tr("Standard-Intervall (Sekunden)", "Default Interval (Seconds)")}
               </label>
               <input
                 type="number"
@@ -364,27 +448,31 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
           </div>
 
+          <div className="studio-subcard p-4">
+            <FrameColorPicker model={model} value={frameColor} onChange={setFrameColor} />
+          </div>
+
           <div className="studio-subcard space-y-4 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              Batterie-Intelligenz & Nachtruhe
+              {tr("Batterie-Intelligenz & Nachtruhe", "Battery Intelligence & Quiet Hours")}
             </h3>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  Zelltyp (4×AA)
+                  {tr("Zelltyp (AA / AAA)", "Cell Chemistry")}
                 </label>
                 <select
                   value={batteryChemistry}
                   onChange={(e) => setBatteryChemistry(e.target.value as "nimh" | "alkaline")}
                   className="studio-input mt-1"
                 >
-                  <option value="nimh">NiMH Akkus (Eneloop)</option>
-                  <option value="alkaline">Alkaline Batterien</option>
+                  <option value="nimh">{tr("NiMH Akkus (Eneloop)", "NiMH Rechargeable (Eneloop)")}</option>
+                  <option value="alkaline">{tr("Alkaline Batterien", "Alkaline Batteries")}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  Eco-Schwelle (mV)
+                  {tr("Eco-Schwelle (mV)", "Eco Threshold (mV)")}
                 </label>
                 <input
                   type="number"
@@ -398,7 +486,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  Eco-Faktor (Intervall ×)
+                  {tr("Eco-Faktor (Intervall ×)", "Eco Multiplier (Interval ×)")}
                 </label>
                 <input
                   type="number"
@@ -415,22 +503,28 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <Switch
               checked={ecoModeEnabled}
               onChange={setEcoModeEnabled}
-              label="Eco-Modus aktiv"
-              description={`Streckt Schlafintervalle automatisch ab ${ecoVoltageMv} mV um Faktor ${ecoMultiplier}×.`}
+              label={tr("Eco-Modus aktiv", "Eco Mode Enabled")}
+              description={tr(
+                `Streckt Schlafintervalle automatisch ab ${ecoVoltageMv} mV um Faktor ${ecoMultiplier}×.`,
+                `Automatically extends sleep intervals below ${ecoVoltageMv} mV by ${ecoMultiplier}×.`
+              )}
             />
 
             <div className="border-t border-stone-200/80 pt-3 dark:border-white/[0.08]">
               <Switch
                 checked={quietHoursEnabled}
                 onChange={setQuietHoursEnabled}
-                label="Nachtruhe aktivieren"
-                description="Überspringt geplante Wakeups in der Nacht komplett für maximale Akkulaufzeit."
+                label={tr("Nachtruhe aktivieren", "Enable Quiet Hours")}
+                description={tr(
+                  "Überspringt geplante Wakeups in der Nacht komplett für maximale Akkulaufzeit.",
+                  "Skips overnight scheduled wakeups completely to maximize battery runtime."
+                )}
               />
               {quietHoursEnabled && (
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      Start
+                      {tr("Start", "Start")}
                     </label>
                     <input
                       type="time"
@@ -441,7 +535,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      Ende
+                      {tr("Ende", "End")}
                     </label>
                     <input
                       type="time"
@@ -462,36 +556,40 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <Switch
               checked={autoRotation}
               onChange={setAutoRotation}
-              label="Auto-Rotation (180°)"
+              label={tr("Auto-Rotation (Lagesensor)", "Auto-Rotation (Sensor)")}
             />
             <Switch
               checked={motionWakeup}
               onChange={setMotionWakeup}
-              label="Bewegungs-Wakeup"
-              description="Weckt den Rahmen bei Bewegung (höherer Stromverbrauch)."
+              label={tr("Bewegungs-Wakeup", "Motion Wakeup")}
+              description={tr(
+                "Weckt den Rahmen bei Bewegung (höherer Stromverbrauch).",
+                "Wakes the frame on motion detection (higher battery drain)."
+              )}
             />
             <div className="grid gap-3 pt-2 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  HTTP Basic Auth Benutzer (optional)
+                  {tr("HTTP Basic Auth Benutzer (optional)", "HTTP Basic Auth User (optional)")}
                 </label>
                 <input
                   type="text"
                   value={httpAuthUser}
                   onChange={(e) => setHttpAuthUser(e.target.value)}
-                  placeholder="Leer = offen im LAN"
+                  placeholder={tr("Leer = offen im LAN", "Empty = open on LAN")}
                   className="studio-input mt-1"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  HTTP Basic Auth Passwort {device.hasHttpAuthPassword ? "(gesetzt)" : ""}
+                  {tr("HTTP Basic Auth Passwort", "HTTP Basic Auth Password")}{" "}
+                  {device.hasHttpAuthPassword ? tr("(gesetzt)", "(set)") : ""}
                 </label>
                 <input
                   type="password"
                   value={httpAuthPassword}
                   onChange={(e) => setHttpAuthPassword(e.target.value)}
-                  placeholder={device.hasHttpAuthPassword ? "••••••••" : "Passwort"}
+                  placeholder={device.hasHttpAuthPassword ? "••••••••" : tr("Passwort", "Password")}
                   className="studio-input mt-1"
                 />
               </div>
@@ -507,7 +605,9 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           <div className="flex justify-end">
             <button type="submit" disabled={saving} className="studio-btn-primary">
               <Save className="h-4 w-4" />
-              {saving ? "Speichere…" : "Einstellungen speichern"}
+              {saving
+                ? tr("Speichere…", "Saving…")
+                : tr("Einstellungen speichern", "Save Settings")}
             </button>
           </div>
         </form>
@@ -516,10 +616,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
       <div className="studio-card space-y-5 p-6">
         <div>
           <h2 className="text-base font-bold text-stone-900 dark:text-white">
-            Batterie- & Telemetrie-Verlauf
+            {tr("Batterie- & Telemetrie-Verlauf", "Battery & Telemetry History")}
           </h2>
           <p className="text-xs text-stone-500 dark:text-zinc-400">
-            Spannungswerte vor WLAN-Aktivierung und Antwortzeiten des Gateways.
+            {tr(
+              "Spannungswerte vor WLAN-Aktivierung und Antwortzeiten des Gateways.",
+              "Voltage readings measured before Wi-Fi radio activation and gateway response latency."
+            )}
           </p>
         </div>
 
@@ -530,20 +633,20 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-stone-200 text-stone-500 dark:border-white/[0.08] dark:text-zinc-400">
-                  <th className="py-2 pr-4">Zeitpunkt</th>
-                  <th className="py-2 pr-4">Grund</th>
-                  <th className="py-2 pr-4">Batterie</th>
-                  <th className="py-2 pr-4">WLAN</th>
+                  <th className="py-2 pr-4">{tr("Zeitpunkt", "Timestamp")}</th>
+                  <th className="py-2 pr-4">{tr("Grund", "Reason")}</th>
+                  <th className="py-2 pr-4">{tr("Batterie", "Battery")}</th>
+                  <th className="py-2 pr-4">{tr("WLAN", "Wi-Fi")}</th>
                   <th className="py-2 pr-4">HTTP</th>
-                  <th className="py-2 pr-4">Nächster Schlaf</th>
-                  <th className="py-2">Antwortzeit</th>
+                  <th className="py-2 pr-4">{tr("Nächster Schlaf", "Next Sleep")}</th>
+                  <th className="py-2">{tr("Antwortzeit", "Response")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-white/[0.06]">
                 {telemetry.slice(0, 20).map((t) => (
                   <tr key={t.id}>
                     <td className="py-2.5 pr-4 font-medium text-stone-800 dark:text-zinc-200">
-                      {new Date(t.timestamp).toLocaleString("de-DE")}
+                      {new Date(t.timestamp).toLocaleString(lang === "en" ? "en-US" : "de-DE")}
                       {t.isSimulated && (
                         <span className="ml-1.5 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
                           Sim
@@ -570,7 +673,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                         {t.httpStatus}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-4">{formatDurationSeconds(t.sleepSecondsSent)}</td>
+                    <td className="py-2.5 pr-4">{formatDurationSeconds(t.sleepSecondsSent, lang)}</td>
                     <td className="py-2.5 font-mono tabular-nums text-stone-500 dark:text-zinc-400">
                       {t.responseMs} ms
                     </td>

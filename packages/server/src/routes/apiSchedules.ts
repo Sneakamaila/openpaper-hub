@@ -24,6 +24,13 @@ export function registerScheduleApiRoutes(app: FastifyInstance, repo: HubReposit
 
     const created = repo.createScheduleRule(parsed.data);
     repo.invalidateDeviceRenderCache(dev.id);
+    repo.addSystemLog({
+      level: "info",
+      category: "schedule",
+      deviceId: dev.id,
+      message: `Schedule rule created: ${created.name} (${created.startTime}-${created.endTime}, Prio ${created.priority})`,
+      details: { ruleId: created.id },
+    });
     return reply.code(201).send(created);
   });
 
@@ -39,6 +46,13 @@ export function registerScheduleApiRoutes(app: FastifyInstance, repo: HubReposit
     const updated = repo.updateScheduleRule(req.params.id, parsed.data);
     if (!updated) return reply.code(404).send({ error: "Regel nicht gefunden" });
     repo.invalidateDeviceRenderCache(updated.deviceId);
+    repo.addSystemLog({
+      level: "info",
+      category: "schedule",
+      deviceId: updated.deviceId,
+      message: `Schedule rule updated: ${updated.name} (${updated.enabled ? "active" : "paused"})`,
+      details: { ruleId: updated.id },
+    });
     return updated;
   });
 
@@ -47,6 +61,13 @@ export function registerScheduleApiRoutes(app: FastifyInstance, repo: HubReposit
     if (!existing) return reply.code(404).send({ error: "Regel nicht gefunden" });
     repo.deleteScheduleRule(existing.id);
     repo.invalidateDeviceRenderCache(existing.deviceId);
+    repo.addSystemLog({
+      level: "info",
+      category: "schedule",
+      deviceId: existing.deviceId,
+      message: `Schedule rule deleted: ${existing.name}`,
+      details: { ruleId: existing.id },
+    });
     return { deleted: true };
   });
 }

@@ -1,7 +1,7 @@
 {
   "name": "OpenPaper Hub",
   "short_name": "OpenPaper",
-  "description": "Modulare Unraid E-Paper Zentrale für Open Paper L",
+  "description": "Modular battery-first Unraid control hub for paperlesspaper OpenPaper frames",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0c10",

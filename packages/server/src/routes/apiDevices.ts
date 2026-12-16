@@ -56,6 +56,12 @@ export function registerDeviceApiRoutes(
       return reply.code(409).send({ error: `Slug '${parsed.data.slug}' existiert bereits.` });
     }
     const created = repo.createDevice(parsed.data);
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      deviceId: created.id,
+      message: `Device created: ${created.name} (/${created.slug}, ${created.model}, ${created.frame_color})`,
+    });
     await renderService.ensureDeviceRendered(created.id, true).catch(() => undefined);
     return reply.code(201).send(renderService.buildEnrichedDeviceDto(created));
   });
@@ -74,14 +80,26 @@ export function registerDeviceApiRoutes(
     const updated = repo.updateDevice(req.params.id, parsed.data);
     if (!updated) return reply.code(404).send({ error: "Gerät nicht gefunden" });
 
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      deviceId: updated.id,
+      message: `Device updated: ${updated.name} (/${updated.slug}, ${updated.model}, ${updated.frame_color}, ${updated.orientation_mode})`,
+    });
     repo.invalidateDeviceRenderCache(updated.id);
     await renderService.ensureDeviceRendered(updated.id, true).catch(() => undefined);
     return renderService.buildEnrichedDeviceDto(updated);
   });
 
   app.delete<{ Params: { id: string } }>("/api/devices/:id", async (req, reply) => {
+    const existing = repo.getDeviceRowById(req.params.id);
     const ok = repo.deleteDevice(req.params.id);
     if (!ok) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      message: `Device deleted: ${existing?.name ?? req.params.id} (/${existing?.slug ?? "?"})`,
+    });
     return { deleted: true };
   });
 
@@ -121,6 +139,14 @@ export function registerDeviceApiRoutes(
       parsed.data.durationMinutes
     );
     if (!updated) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      deviceId: updated.id,
+      message: parsed.data.moduleInstanceId
+        ? `Pinned module ${parsed.data.moduleInstanceId} on /${updated.slug}`
+        : `Unpinned module override on /${updated.slug}`,
+    });
     repo.invalidateDeviceRenderCache(updated.id);
     await renderService.ensureDeviceRendered(updated.id, true).catch(() => undefined);
     return renderService.buildEnrichedDeviceDto(updated);

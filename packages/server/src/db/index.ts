@@ -8,11 +8,25 @@ export function openDatabase(dbPath: string, seedDefaults = true): Database.Data
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA_SQL);
+  migrateDatabase(db);
 
   if (seedDefaults) {
     seedInitialData(db);
   }
   return db;
+}
+
+function migrateDatabase(db: Database.Database): void {
+  const deviceCols = db.prepare("PRAGMA table_info(devices)").all() as Array<{ name: string }>;
+  const colNames = new Set(deviceCols.map((c) => c.name));
+  if (!colNames.has("frame_color")) {
+    db.exec("ALTER TABLE devices ADD COLUMN frame_color TEXT NOT NULL DEFAULT 'natural-ash'");
+  }
+
+  const now = new Date().toISOString();
+  db.prepare(
+    "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('language', 'de', ?)"
+  ).run(now);
 }
 
 function seedInitialData(db: Database.Database): void {
@@ -38,7 +52,7 @@ function seedInitialData(db: Database.Database): void {
     ).run(
       deviceId,
       "1",
-      "Open Paper L",
+      "paperlesspaper OpenPaper L",
       "epd13",
       "portrait",
       90,

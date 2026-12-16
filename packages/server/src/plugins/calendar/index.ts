@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AppLanguage } from "@openpaper/shared";
 import type { OpenPaperPlugin } from "../types.js";
 import { escapeHtml, getIsoWeekNumber, truncateText } from "../utils/htmlHelpers.js";
 import { getGermanHolidaysForYear, type BundeslandCode } from "./holidays.js";
@@ -96,14 +97,18 @@ function addDaysUtcStr(baseYmd: string, delta: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-function formatDayHeading(ymd: string): { weekday: string; dayNum: string; monthShort: string } {
+function formatDayHeading(
+  ymd: string,
+  lang: AppLanguage = "de"
+): { weekday: string; dayNum: string; monthShort: string } {
   const dt = new Date(`${ymd}T12:00:00Z`);
+  const locale = lang === "en" ? "en-US" : "de-DE";
   return {
-    weekday: new Intl.DateTimeFormat("de-DE", { weekday: "short", timeZone: "UTC" })
+    weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" })
       .format(dt)
       .replace(/\.$/, ""),
     dayNum: String(dt.getUTCDate()).padStart(2, "0"),
-    monthShort: new Intl.DateTimeFormat("de-DE", { month: "short", timeZone: "UTC" })
+    monthShort: new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" })
       .format(dt)
       .replace(/\.$/, ""),
   };
@@ -172,17 +177,45 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
   defaultConfig: CalendarConfigSchema.parse({}),
 
   async render(ctx) {
+    const lang = ctx.language;
+    const isEn = lang === "en";
+    const locale = isEn ? "en-US" : "de-DE";
     const now = new Date();
     const today = getTodayPartsInTz(now, ctx.timezone);
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 20 : 48;
 
+    const mapCalName = (val: string | undefined, deDefault: string, enDefault: string, fallback: string) => {
+      if (!val) return fallback;
+      if (isEn && val === deDefault) return enDefault;
+      return val;
+    };
+
+    const effectiveTitle =
+      isEn && ctx.config.title === "Familienkalender" ? "Family Calendar" : ctx.config.title;
+
     const sources: CalendarSourceConfig[] = [
-      { name: ctx.config.cal1Name || "Kalender 1", url: ctx.config.cal1Url, color: "blue" },
-      { name: ctx.config.cal2Name || "Kalender 2", url: ctx.config.cal2Url, color: "red" },
-      { name: ctx.config.cal3Name || "Kalender 3", url: ctx.config.cal3Url, color: "green" },
-      { name: ctx.config.cal4Name || "Kalender 4", url: ctx.config.cal4Url, color: "yellow" },
+      {
+        name: mapCalName(ctx.config.cal1Name, "Privat", "Personal", isEn ? "Calendar 1" : "Kalender 1"),
+        url: ctx.config.cal1Url,
+        color: "blue",
+      },
+      {
+        name: mapCalName(ctx.config.cal2Name, "Arbeit", "Work", isEn ? "Calendar 2" : "Kalender 2"),
+        url: ctx.config.cal2Url,
+        color: "red",
+      },
+      {
+        name: mapCalName(ctx.config.cal3Name, "Müllabfuhr", "Waste / Home", isEn ? "Calendar 3" : "Kalender 3"),
+        url: ctx.config.cal3Url,
+        color: "green",
+      },
+      {
+        name: mapCalName(ctx.config.cal4Name, "Familie", "Family", isEn ? "Calendar 4" : "Kalender 4"),
+        url: ctx.config.cal4Url,
+        color: "yellow",
+      },
     ];
 
     // Window spans entire month + daysAhead so all 3 viewModes have complete data
@@ -196,14 +229,15 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
       winStart,
       winEnd,
       ctx.timezone,
-      ctx.pluginCacheDir
+      ctx.pluginCacheDir,
+      lang
     );
 
     const holidayMap = new Map<string, string>();
     if (ctx.config.showGermanHolidays) {
       const years = [today.year, today.year + 1];
       for (const y of years) {
-        for (const h of getGermanHolidaysForYear(y, ctx.config.bundesland as BundeslandCode)) {
+        for (const h of getGermanHolidaysForYear(y, ctx.config.bundesland as BundeslandCode, lang)) {
           holidayMap.set(h.dateStr, h.name);
         }
       }
@@ -214,16 +248,17 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
         .filter((e) => e.startDateStr <= ymd && e.endDateStr >= ymd)
         .sort((a, b) => a.sortKey - b.sortKey);
 
-    const weekdayLong = new Intl.DateTimeFormat("de-DE", {
+    const weekdayLong = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       weekday: "long",
     }).format(now);
-    const monthYearStr = new Intl.DateTimeFormat("de-DE", {
+    const monthYearStr = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       month: "long",
       year: "numeric",
     }).format(now);
     const kw = getIsoWeekNumber(now, ctx.timezone);
+    const weekPill = isEn ? `WK ${kw}` : `KW ${kw}`;
 
     const activeSources = sources.filter((s) => s.url.trim().length > 0);
 
@@ -267,9 +302,13 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
         `);
       }
 
+      const monthWeekdays = isEn
+        ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        : ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
       bodyHtml = `
         <div class="month-grid" style="grid-template-rows: auto repeat(${numRows}, 1fr);">
-          ${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+          ${monthWeekdays
             .map(
               (wd, idx) =>
                 `<div class="m-head ${idx === 6 ? "red" : ""}">${wd}</div>`
@@ -288,7 +327,7 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
         <div class="week-grid">
           ${weekDays
             .map((ymd) => {
-              const info = formatDayHeading(ymd);
+              const info = formatDayHeading(ymd, lang);
               const isToday = ymd === today.dateStr;
               const holiday = holidayMap.get(ymd);
               const dayEvents = eventsOnDay(ymd).slice(0, 7);
@@ -296,13 +335,15 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
                 <div class="w-col ${isToday ? "today" : ""}">
                   <div class="w-head">
                     <span class="w-wd">${info.weekday}</span>
-                    <span class="w-num ${holiday ? "red" : ""}">${info.dayNum}.${info.monthShort}</span>
+                    <span class="w-num ${holiday ? "red" : ""}">${
+                      isEn ? `${info.monthShort} ${info.dayNum}` : `${info.dayNum}.${info.monthShort}`
+                    }</span>
                   </div>
                   ${holiday ? `<div class="hol-tag">${escapeHtml(holiday)}</div>` : ""}
                   <div class="w-events">
                     ${
                       dayEvents.length === 0
-                        ? `<div class="empty-day">Keine Termine</div>`
+                        ? `<div class="empty-day">${isEn ? "No events" : "Keine Termine"}</div>`
                         : dayEvents
                             .map((ev) => {
                               const col = CALENDAR_HEX[ev.color];
@@ -358,16 +399,20 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
           })
           .join("");
 
+      const todayHeadingDate = isEn
+        ? `${weekdayLong}, ${monthYearStr} ${today.day}`
+        : `${weekdayLong}, ${today.day}. ${monthYearStr}`;
+
       bodyHtml = `
         <div class="agenda-layout">
           <section class="today-card">
             <div class="today-top">
-              <span class="today-badge">HEUTE</span>
-              <span class="today-sub">${escapeHtml(weekdayLong)}, ${today.day}. ${escapeHtml(monthYearStr)}</span>
+              <span class="today-badge">${isEn ? "TODAY" : "HEUTE"}</span>
+              <span class="today-sub">${escapeHtml(todayHeadingDate)}</span>
             </div>
             ${
               todayBlock.holiday
-                ? `<div class="hol-banner">Feiertag: ${escapeHtml(todayBlock.holiday)}</div>`
+                ? `<div class="hol-banner">${isEn ? "Public Holiday" : "Feiertag"}: ${escapeHtml(todayBlock.holiday)}</div>`
                 : ""
             }
             <div class="today-list">
@@ -375,8 +420,10 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
                 todayBlock.items.length > 0
                   ? renderEventRows(todayBlock.items, 5)
                   : activeSources.length === 0
-                    ? `<div class="setup-hint">Noch keine iCal-URL hinterlegt — trage in der OpenPaper Hub Web-GUI unter <strong>Module</strong> bis zu 4 ICS-Kalender ein. Feiertage werden bereits automatisch angezeigt.</div>`
-                    : `<div class="empty-today">Heute stehen keine Termine an.</div>`
+                    ? isEn
+                      ? `<div class="setup-hint">No iCal URLs configured yet — add up to 4 ICS calendars under <strong>Modules &amp; Studio</strong> in OpenPaper Hub.</div>`
+                      : `<div class="setup-hint">Noch keine iCal-URL hinterlegt — trage in der OpenPaper Hub Web-GUI unter <strong>Module</strong> bis zu 4 ICS-Kalender ein. Feiertage werden bereits automatisch angezeigt.</div>`
+                    : `<div class="empty-today">${isEn ? "No scheduled events today." : "Heute stehen keine Termine an."}</div>`
               }
             </div>
           </section>
@@ -384,10 +431,14 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
           <section class="upcoming-grid">
             ${
               upcoming.length === 0
-                ? `<div class="empty-upcoming">Keine weiteren Termine oder Feiertage in den nächsten ${horizon} Tagen.</div>`
+                ? `<div class="empty-upcoming">${
+                    isEn
+                      ? `No upcoming events or holidays in the next ${horizon} days.`
+                      : `Keine weiteren Termine oder Feiertage in den nächsten ${horizon} Tagen.`
+                  }</div>`
                 : upcoming
                     .map((day) => {
-                      const info = formatDayHeading(day.ymd);
+                      const info = formatDayHeading(day.ymd, lang);
                       return `<div class="up-day">
                         <div class="up-date">
                           <span class="up-wd">${escapeHtml(info.weekday)}</span>
@@ -412,7 +463,7 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
     }
 
     const html = `<!DOCTYPE html>
-<html lang="de">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8"/>
 <style>
@@ -658,11 +709,11 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
       <div class="header-left">
         <div class="big-day">${today.day}</div>
         <div>
-          <div class="h-title">${escapeHtml(ctx.config.title)}</div>
+          <div class="h-title">${escapeHtml(effectiveTitle)}</div>
           <div class="h-sub">${escapeHtml(weekdayLong)} · ${escapeHtml(monthYearStr)}</div>
         </div>
       </div>
-      <div class="kw-pill">KW ${kw}</div>
+      <div class="kw-pill">${weekPill}</div>
     </header>
 
     <main class="main">${bodyHtml}</main>
@@ -677,7 +728,9 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
           .join("")}
         ${
           ctx.config.showGermanHolidays
-            ? `<span class="leg-item"><i class="leg-dot" style="background:#FF0000;"></i>Feiertage (${escapeHtml(ctx.config.bundesland)})</span>`
+            ? `<span class="leg-item"><i class="leg-dot" style="background:#FF0000;"></i>${
+                isEn ? "Holidays" : "Feiertage"
+              } (${escapeHtml(ctx.config.bundesland)})</span>`
             : ""
         }
       </div>

@@ -1,9 +1,12 @@
 import crypto from "node:crypto";
 import type Database from "better-sqlite3";
 import {
+  AppLanguageSchema,
   DitherSettingsSchema,
   estimateBatteryStatus,
   resolveDitherSettings,
+  resolveFrameColorForModel,
+  type AppLanguage,
   type DeviceCreateInput,
   type DeviceDto,
   type DeviceRenderInfo,
@@ -14,6 +17,10 @@ import {
   type ScheduleRuleCreateInput,
   type ScheduleRuleDto,
   type ScheduleRuleUpdateInput,
+  type SystemLogCategory,
+  type SystemLogEntryDto,
+  type SystemLogLevel,
+  type SystemLogsResponseDto,
   type TelemetryLogDto,
 } from "@openpaper/shared";
 import type { SecretManager } from "../security/secrets.js";
@@ -23,6 +30,7 @@ export interface DeviceRow {
   slug: string;
   name: string;
   model: "epd13" | "epd7";
+  frame_color: string;
   orientation_mode: "portrait" | "landscape" | "auto";
   landscape_rotation: 90 | 270;
   battery_chemistry: "nimh" | "alkaline";
@@ -162,6 +170,7 @@ export class HubRepository {
       slug: row.slug,
       name: row.name,
       model: row.model,
+      frameColor: resolveFrameColorForModel(row.model, row.frame_color),
       orientationMode: row.orientation_mode,
       landscapeRotation: row.landscape_rotation,
       batteryChemistry: row.battery_chemistry,
@@ -203,21 +212,23 @@ export class HubRepository {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const passEnc = input.httpAuthPassword ? this.secrets.encrypt(input.httpAuthPassword) : "";
+    const resolvedColor = resolveFrameColorForModel(input.model, input.frameColor);
     this.db
       .prepare(
         `INSERT INTO devices (
-          id, slug, name, model, orientation_mode, landscape_rotation,
+          id, slug, name, model, frame_color, orientation_mode, landscape_rotation,
           battery_chemistry, eco_mode_enabled, eco_voltage_mv, eco_multiplier,
           quiet_hours_enabled, quiet_start, quiet_end, default_interval_sec,
           motion_wakeup, auto_rotation, http_auth_user, http_auth_password_enc,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
         input.slug.toLowerCase(),
         input.name,
         input.model,
+        resolvedColor,
         input.orientationMode,
         input.landscapeRotation,
         input.batteryChemistry,
@@ -248,11 +259,16 @@ export class HubRepository {
           ? ""
           : this.secrets.encrypt(input.httpAuthPassword)
         : existing.http_auth_password_enc;
+    const nextModel = input.model ?? existing.model;
+    const nextColor = resolveFrameColorForModel(
+      nextModel,
+      input.frameColor ?? existing.frame_color
+    );
 
     this.db
       .prepare(
         `UPDATE devices SET
-          slug = ?, name = ?, model = ?, orientation_mode = ?, landscape_rotation = ?,
+          slug = ?, name = ?, model = ?, frame_color = ?, orientation_mode = ?, landscape_rotation = ?,
           battery_chemistry = ?, eco_mode_enabled = ?, eco_voltage_mv = ?, eco_multiplier = ?,
           quiet_hours_enabled = ?, quiet_start = ?, quiet_end = ?, default_interval_sec = ?,
           motion_wakeup = ?, auto_rotation = ?, http_auth_user = ?, http_auth_password_enc = ?,
@@ -262,7 +278,8 @@ export class HubRepository {
       .run(
         (input.slug ?? existing.slug).toLowerCase(),
         input.name ?? existing.name,
-        input.model ?? existing.model,
+        nextModel,
+        nextColor,
         input.orientationMode ?? existing.orientation_mode,
         input.landscapeRotation ?? existing.landscape_rotation,
         input.batteryChemistry ?? existing.battery_chemistry,
@@ -726,6 +743,148 @@ export class HubRepository {
     this.db
       .prepare("DELETE FROM render_cache WHERE module_instance_id = ?")
       .run(moduleInstanceId);
+  }
+
+  invalidateAllRenderCaches(): void {
+    this.db.prepare("DELETE FROM render_cache").run();
+  }
+
+  // --- App Settings ---
+
+  getLanguage(): AppLanguage {
+    const row = this.db
+      .prepare("SELECT value FROM app_settings WHERE key = 'language'")
+      .get() as { value: string } | undefined;
+    const parsed = AppLanguageSchema.safeParse(row?.value);
+    return parsed.success ? parsed.data : "de";
+  }
+
+  setLanguage(lang: AppLanguage): AppLanguage {
+    const valid = AppLanguageSchema.parse(lang);
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ('language', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .run(valid, now);
+    return valid;
+  }
+
+  // --- System Logs (7-day rolling retention) ---
+
+  addSystemLog(params: {
+    level: SystemLogLevel;
+    category: SystemLogCategory;
+    message: string;
+    deviceId?: string | null;
+    details?: Record<string, unknown> | null;
+    timestamp?: string;
+  }): void {
+    if (!this.db.open) return;
+    const ts = params.timestamp ?? new Date().toISOString();
+    const detailsJson = params.details ? JSON.stringify(params.details) : null;
+    this.db
+      .prepare(
+        `INSERT INTO system_logs (timestamp, level, category, device_id, message, details_json)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        ts,
+        params.level,
+        params.category,
+        params.deviceId ?? null,
+        params.message,
+        detailsJson
+      );
+  }
+
+  pruneSystemLogsOlderThanDays(days = 7): number {
+    const cutoffIso = new Date(Date.now() - days * 86_400_000).toISOString();
+    const res = this.db
+      .prepare("DELETE FROM system_logs WHERE timestamp < ?")
+      .run(cutoffIso);
+    return res.changes;
+  }
+
+  querySystemLogs(params?: {
+    level?: string;
+    category?: string;
+    search?: string;
+    limit?: number;
+  }): SystemLogsResponseDto {
+    const retentionDays = 7;
+    this.pruneSystemLogsOlderThanDays(retentionDays);
+
+    const countRows = this.db
+      .prepare("SELECT level, COUNT(*) as cnt FROM system_logs GROUP BY level")
+      .all() as Array<{ level: string; cnt: number }>;
+
+    const counts = { total: 0, info: 0, warn: 0, error: 0 };
+    for (const r of countRows) {
+      if (r.level === "info") counts.info = r.cnt;
+      else if (r.level === "warn") counts.warn = r.cnt;
+      else if (r.level === "error") counts.error = r.cnt;
+      counts.total += r.cnt;
+    }
+
+    const where: string[] = [];
+    const args: unknown[] = [];
+
+    const levelFilter = params?.level?.trim().toLowerCase();
+    if (levelFilter === "issues") {
+      where.push("level IN ('warn', 'error')");
+    } else if (levelFilter === "info" || levelFilter === "warn" || levelFilter === "error") {
+      where.push("level = ?");
+      args.push(levelFilter);
+    }
+
+    const categoryFilter = params?.category?.trim().toLowerCase();
+    if (categoryFilter && categoryFilter !== "all") {
+      where.push("category = ?");
+      args.push(categoryFilter);
+    }
+
+    const search = params?.search?.trim();
+    if (search) {
+      where.push("(LOWER(message) LIKE ? OR LOWER(COALESCE(details_json, '')) LIKE ?)");
+      const pattern = `%${search.toLowerCase()}%`;
+      args.push(pattern, pattern);
+    }
+
+    const rawLimit = params?.limit ?? 250;
+    const limit = Math.max(1, Math.min(500, Math.floor(rawLimit)));
+    const whereClause = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM system_logs ${whereClause} ORDER BY timestamp DESC, id DESC LIMIT ?`
+      )
+      .all(...args, limit) as Array<{
+      id: number;
+      timestamp: string;
+      level: SystemLogLevel;
+      category: SystemLogCategory;
+      device_id: string | null;
+      message: string;
+      details_json: string | null;
+    }>;
+
+    const entries: SystemLogEntryDto[] = rows.map((r) => ({
+      id: r.id,
+      timestamp: r.timestamp,
+      level: r.level,
+      category: r.category,
+      deviceId: r.device_id,
+      message: r.message,
+      details: r.details_json ? safeJsonParse<Record<string, unknown> | null>(r.details_json, null) : null,
+    }));
+
+    return {
+      entries,
+      counts,
+      retentionDays,
+    };
   }
 }
 

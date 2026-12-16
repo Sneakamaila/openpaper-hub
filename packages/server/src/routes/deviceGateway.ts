@@ -74,6 +74,13 @@ function checkBasicAuth(
   const expectedPass = repo.getDeviceHttpPassword(device);
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith("Basic ")) {
+    repo.addSystemLog({
+      level: "warn",
+      category: "gateway",
+      deviceId: device.id,
+      message: `Unauthorized gateway request (missing Basic Auth) for /${device.slug}`,
+      details: { ip: req.ip, url: req.url },
+    });
     reply
       .code(401)
       .header("WWW-Authenticate", 'Basic realm="OpenPaper Hub"')
@@ -83,12 +90,26 @@ function checkBasicAuth(
   const decoded = Buffer.from(auth.slice(6), "base64").toString("utf8");
   const sep = decoded.indexOf(":");
   if (sep < 0) {
+    repo.addSystemLog({
+      level: "warn",
+      category: "gateway",
+      deviceId: device.id,
+      message: `Malformed Basic Auth header for /${device.slug}`,
+      details: { ip: req.ip, url: req.url },
+    });
     reply.code(401).send({ error: "Invalid credentials" });
     return false;
   }
   const user = decoded.slice(0, sep);
   const pass = decoded.slice(sep + 1);
   if (user !== device.http_auth_user || pass !== expectedPass) {
+    repo.addSystemLog({
+      level: "warn",
+      category: "gateway",
+      deviceId: device.id,
+      message: `Rejected gateway request (wrong Basic Auth credentials) for /${device.slug}`,
+      details: { ip: req.ip, url: req.url, user },
+    });
     reply
       .code(401)
       .header("WWW-Authenticate", 'Basic realm="OpenPaper Hub"')
@@ -188,6 +209,31 @@ export async function executeDeviceImageRequest(params: {
     isSimulated,
   });
 
+  if (!isSimulated) {
+    const lowBattery =
+      device.eco_mode_enabled &&
+      telemetry.voltageMv !== null &&
+      telemetry.voltageMv <= device.eco_voltage_mv;
+    const slowGateway = responseMs > 2000;
+    const level = lowBattery || slowGateway ? "warn" : "info";
+    repo.addSystemLog({
+      level,
+      category: "gateway",
+      deviceId: device.id,
+      message: `Frame /${device.slug} served HTTP ${status} (${plan.selection.moduleName ?? "—"}) in ${responseMs} ms`,
+      details: {
+        httpStatus: status,
+        responseMs,
+        sleepSeconds: plan.sleepSeconds,
+        voltageMv: telemetry.voltageMv,
+        rssi: telemetry.rssi,
+        wakeupReason: telemetry.wakeupReason,
+        lowBattery,
+        slowGateway,
+      },
+    });
+  }
+
   if (!isSimulated && device.last_seen_at === null) {
     setImmediate(() => {
       void renderService.ensureDeviceRendered(device.id, true).catch(() => undefined);
@@ -276,30 +322,41 @@ export function registerDeviceGatewayRoutes(
         ? req.headers["if-none-match"]
         : undefined;
 
-    const res = await executeDeviceImageRequest({
-      device,
-      telemetry,
-      ifNoneMatch,
-      isSimulated: false,
-      cfg,
-      repo,
-      renderService,
-    });
+    try {
+      const res = await executeDeviceImageRequest({
+        device,
+        telemetry,
+        ifNoneMatch,
+        isSimulated: false,
+        cfg,
+        repo,
+        renderService,
+      });
 
-    reply
-      .header("ETag", res.quotedEtag)
-      .header("X-OpenPaper-Sleep-Seconds", String(res.sleepSeconds))
-      .header("Cache-Control", "no-cache");
+      reply
+        .header("ETag", res.quotedEtag)
+        .header("X-OpenPaper-Sleep-Seconds", String(res.sleepSeconds))
+        .header("Cache-Control", "no-cache");
 
-    if (res.status === 304) {
-      return reply.code(304).send();
+      if (res.status === 304) {
+        return reply.code(304).send();
+      }
+
+      return reply
+        .code(200)
+        .header("Content-Type", "image/bmp")
+        .header("Content-Length", String(res.bmpBuffer!.length))
+        .send(res.bmpBuffer!);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      repo.addSystemLog({
+        level: "error",
+        category: "gateway",
+        deviceId: device.id,
+        message: `Gateway failure for /${device.slug}: ${msg}`,
+      });
+      return reply.code(500).send({ error: msg });
     }
-
-    return reply
-      .code(200)
-      .header("Content-Type", "image/bmp")
-      .header("Content-Length", String(res.bmpBuffer!.length))
-      .send(res.bmpBuffer!);
   };
 
   app.get("/d/:slug/i.bmp", imageHandler);

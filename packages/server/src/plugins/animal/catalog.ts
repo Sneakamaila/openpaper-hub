@@ -1,3 +1,5 @@
+import type { AppLanguage } from "@openpaper/shared";
+
 export type IucnStatus = "LC" | "NT" | "VU" | "EN" | "CR";
 
 export interface AnimalEntry {
@@ -14,14 +16,19 @@ export interface AnimalEntry {
 
 export const IUCN_META: Record<
   IucnStatus,
-  { label: string; bg: string; fg: string }
+  { label: string; labelEn: string; bg: string; fg: string }
 > = {
-  LC: { label: "Nicht gefährdet (LC)", bg: "#00FF00", fg: "#000000" },
-  NT: { label: "Potenziell gefährdet (NT)", bg: "#FFFF00", fg: "#000000" },
-  VU: { label: "Gefährdet (VU)", bg: "#FFFF00", fg: "#000000" },
-  EN: { label: "Stark gefährdet (EN)", bg: "#FF0000", fg: "#FFFFFF" },
-  CR: { label: "Vom Aussterben bedroht (CR)", bg: "#FF0000", fg: "#FFFFFF" },
+  LC: { label: "Nicht gefährdet (LC)", labelEn: "Least Concern (LC)", bg: "#00FF00", fg: "#000000" },
+  NT: { label: "Potenziell gefährdet (NT)", labelEn: "Near Threatened (NT)", bg: "#FFFF00", fg: "#000000" },
+  VU: { label: "Gefährdet (VU)", labelEn: "Vulnerable (VU)", bg: "#FFFF00", fg: "#000000" },
+  EN: { label: "Stark gefährdet (EN)", labelEn: "Endangered (EN)", bg: "#FF0000", fg: "#FFFFFF" },
+  CR: { label: "Vom Aussterben bedroht (CR)", labelEn: "Critically Endangered (CR)", bg: "#FF0000", fg: "#FFFFFF" },
 };
+
+export function getIucnMeta(status: IucnStatus, lang: AppLanguage = "de"): { label: string; bg: string; fg: string } {
+  const m = IUCN_META[status];
+  return { label: lang === "en" ? m.labelEn : m.label, bg: m.bg, fg: m.fg };
+}
 
 export const ANIMAL_CATALOG: ReadonlyArray<AnimalEntry> = [
   {

@@ -1,5 +1,6 @@
 import React from "react";
 import type { TelemetryLogDto } from "@openpaper/shared";
+import { useI18n } from "../i18n";
 
 interface BatteryChartProps {
   logs: TelemetryLogDto[];
@@ -7,6 +8,7 @@ interface BatteryChartProps {
 }
 
 export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }) => {
+  const { lang, tr } = useI18n();
   const points = logs
     .filter((l) => l.voltageMv !== null && l.voltageMv > 500)
     .slice(0, 60)
@@ -15,7 +17,10 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
   if (points.length === 0) {
     return (
       <div className="studio-subcard flex h-44 items-center justify-center border-dashed p-6 text-center text-xs text-stone-500 dark:text-zinc-400">
-        Noch keine Spannungsdaten erfasst. Sobald sich dein Rahmen meldet (oder im Simulator), erscheint hier die Ladekurve.
+        {tr(
+          "Noch keine Spannungsdaten erfasst. Sobald sich dein paperlesspaper Rahmen meldet (oder im Simulator), erscheint hier die Spannungskurve.",
+          "No voltage readings recorded yet. Once your paperlesspaper frame checks in (or in the simulator), the discharge curve appears here."
+        )}
       </div>
     );
   }
@@ -76,7 +81,7 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
           strokeDasharray="3 3"
         />
         <text x={4} y={cutoffY + 3} fontSize="10" fill="#ef4444" fontFamily="monospace">
-          4.00V Aus
+          4.00V {tr("Aus", "Off")}
         </text>
 
         {points.length > 1 && (
@@ -107,7 +112,7 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
             stroke="#0a0c10"
             strokeWidth="1.5"
           >
-            <title>{`${new Date(p.timestamp).toLocaleString("de-DE")}: ${(
+            <title>{`${new Date(p.timestamp).toLocaleString(lang === "en" ? "en-US" : "de-DE")}: ${(
               p.voltageMv! / 1000
             ).toFixed(2)} V`}</title>
           </circle>

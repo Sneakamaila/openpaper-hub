@@ -160,73 +160,108 @@ export class RenderService {
 
     let mutableState = { ...moduleDto.state };
     const deviceDto = this.buildEnrichedDeviceDto(row, now);
+    const language = this.repo.getLanguage();
 
-    const renderRes = await plugin.render({
-      instanceId: moduleRow.id,
-      instanceName: moduleRow.name,
-      config: parsedConfig,
-      state: mutableState,
-      updateState: (patch) => {
-        mutableState = { ...mutableState, ...patch };
-      },
-      logicalWidth: dims.logicalWidth,
-      logicalHeight: dims.logicalHeight,
-      orientation: dims.orientation,
-      device: deviceDto,
-      mediaDir: this.cfg.mediaDir,
-      gphotosCacheDir: this.cfg.gphotosCacheDir,
-      pluginCacheDir: this.cfg.pluginCacheDir,
-      timezone: this.cfg.timezone,
-      htmlRenderer: this.htmlRenderer,
-    });
+    try {
+      const renderRes = await plugin.render({
+        instanceId: moduleRow.id,
+        instanceName: moduleRow.name,
+        config: parsedConfig,
+        state: mutableState,
+        updateState: (patch) => {
+          mutableState = { ...mutableState, ...patch };
+        },
+        logicalWidth: dims.logicalWidth,
+        logicalHeight: dims.logicalHeight,
+        orientation: dims.orientation,
+        device: deviceDto,
+        mediaDir: this.cfg.mediaDir,
+        gphotosCacheDir: this.cfg.gphotosCacheDir,
+        pluginCacheDir: this.cfg.pluginCacheDir,
+        timezone: this.cfg.timezone,
+        language,
+        htmlRenderer: this.htmlRenderer,
+      });
 
-    this.repo.updateModuleState(moduleRow.id, mutableState);
+      this.repo.updateModuleState(moduleRow.id, mutableState);
 
-    const rawBuffer =
-      renderRes.kind === "html"
-        ? await this.htmlRenderer.renderHtmlToPng(
-            renderRes.html,
-            dims.logicalWidth,
-            dims.logicalHeight
-          )
-        : renderRes.buffer;
+      const rawBuffer =
+        renderRes.kind === "html"
+          ? await this.htmlRenderer.renderHtmlToPng(
+              renderRes.html,
+              dims.logicalWidth,
+              dims.logicalHeight
+            )
+          : renderRes.buffer;
 
-    const processed = await processImageToSpectra6(rawBuffer, {
-      logicalWidth: dims.logicalWidth,
-      logicalHeight: dims.logicalHeight,
-      physicalRotation: dims.needsRotation,
-      ditherSettings,
-      fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
-    });
+      const processed = await processImageToSpectra6(rawBuffer, {
+        logicalWidth: dims.logicalWidth,
+        logicalHeight: dims.logicalHeight,
+        physicalRotation: dims.needsRotation,
+        ditherSettings,
+        fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
+      });
 
-    const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
-    const bmpPath = path.join(deviceRenderDir, "image.bmp");
-    const simPath = path.join(deviceRenderDir, "sim.png");
-    const origPath = path.join(deviceRenderDir, "orig.png");
+      const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
+      const bmpPath = path.join(deviceRenderDir, "image.bmp");
+      const simPath = path.join(deviceRenderDir, "sim.png");
+      const origPath = path.join(deviceRenderDir, "orig.png");
 
-    writeFileAtomic(bmpPath, processed.bmpBuffer);
-    writeFileAtomic(simPath, processed.simPngBuffer);
-    writeFileAtomic(origPath, processed.origPngBuffer);
+      writeFileAtomic(bmpPath, processed.bmpBuffer);
+      writeFileAtomic(simPath, processed.simPngBuffer);
+      writeFileAtomic(origPath, processed.origPngBuffer);
 
-    const cacheRow: RenderCacheRow = {
-      device_id: deviceId,
-      module_instance_id: moduleRow.id,
-      logical_width: dims.logicalWidth,
-      logical_height: dims.logicalHeight,
-      physical_width: dims.physicalWidth,
-      physical_height: dims.physicalHeight,
-      orientation: dims.orientation,
-      etag: processed.etag,
-      bmp_path: bmpPath,
-      preview_sim_path: simPath,
-      preview_orig_path: origPath,
-      rendered_at: new Date().toISOString(),
-      render_duration_ms: Date.now() - startMs,
-      meta_json: JSON.stringify(renderRes.meta ?? {}),
-    };
+      const durationMs = Date.now() - startMs;
+      const cacheRow: RenderCacheRow = {
+        device_id: deviceId,
+        module_instance_id: moduleRow.id,
+        logical_width: dims.logicalWidth,
+        logical_height: dims.logicalHeight,
+        physical_width: dims.physicalWidth,
+        physical_height: dims.physicalHeight,
+        orientation: dims.orientation,
+        etag: processed.etag,
+        bmp_path: bmpPath,
+        preview_sim_path: simPath,
+        preview_orig_path: origPath,
+        rendered_at: new Date().toISOString(),
+        render_duration_ms: durationMs,
+        meta_json: JSON.stringify(renderRes.meta ?? {}),
+      };
 
-    this.repo.upsertRenderCache(cacheRow);
-    return cacheRow;
+      this.repo.upsertRenderCache(cacheRow);
+      this.repo.addSystemLog({
+        level: "info",
+        category: "render",
+        deviceId,
+        message: `Rendered ${row.name} (${moduleRow.name}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${durationMs} ms`,
+        details: {
+          moduleInstanceId: moduleRow.id,
+          pluginId: moduleRow.plugin_id,
+          orientation: dims.orientation,
+          language,
+          durationMs,
+          etag: processed.etag,
+        },
+      });
+      return cacheRow;
+    } catch (err) {
+      this.repo.addSystemLog({
+        level: "error",
+        category: "render",
+        deviceId,
+        message: `Render failed for ${row.name} (${moduleRow.name}): ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+        details: {
+          moduleInstanceId: moduleRow.id,
+          pluginId: moduleRow.plugin_id,
+          orientation: dims.orientation,
+          language,
+        },
+      });
+      throw err;
+    }
   }
 
   async renderAdHocModulePreview(params: {
@@ -312,6 +347,7 @@ export class RenderService {
       gphotosCacheDir: this.cfg.gphotosCacheDir,
       pluginCacheDir: this.cfg.pluginCacheDir,
       timezone: this.cfg.timezone,
+      language: this.repo.getLanguage(),
       htmlRenderer: this.htmlRenderer,
     });
 
@@ -356,20 +392,38 @@ export class RenderService {
     const parsed = plugin.configSchema.parse(decrypted);
     let mutableState = { ...dto.state };
 
-    const result = await plugin.sync({
-      instanceId: row.id,
-      instanceName: row.name,
-      config: parsed,
-      state: mutableState,
-      updateState: (patch) => {
-        mutableState = { ...mutableState, ...patch };
-      },
-      gphotosCacheDir: this.cfg.gphotosCacheDir,
-      htmlRenderer: this.htmlRenderer,
-    });
+    try {
+      const result = await plugin.sync({
+        instanceId: row.id,
+        instanceName: row.name,
+        config: parsed,
+        state: mutableState,
+        updateState: (patch) => {
+          mutableState = { ...mutableState, ...patch };
+        },
+        gphotosCacheDir: this.cfg.gphotosCacheDir,
+        htmlRenderer: this.htmlRenderer,
+      });
 
-    this.repo.updateModuleState(row.id, mutableState);
-    this.repo.invalidateRenderCachesUsingModule(row.id);
-    return result;
+      this.repo.updateModuleState(row.id, mutableState);
+      this.repo.invalidateRenderCachesUsingModule(row.id);
+      this.repo.addSystemLog({
+        level: "info",
+        category: "module",
+        message: `Synced module "${row.name}": ${result.message}`,
+        details: { moduleInstanceId: row.id, pluginId: row.plugin_id, syncedCount: result.syncedCount },
+      });
+      return result;
+    } catch (err) {
+      this.repo.addSystemLog({
+        level: "error",
+        category: "module",
+        message: `Sync failed for module "${row.name}": ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+        details: { moduleInstanceId: row.id, pluginId: row.plugin_id },
+      });
+      throw err;
+    }
   }
 }

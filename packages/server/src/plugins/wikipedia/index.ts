@@ -5,7 +5,7 @@ import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 
 export const WikipediaConfigSchema = z.object({
-  language: z.enum(["de", "en"]).default("de"),
+  language: z.enum(["auto", "de", "en"]).default("auto"),
   showImage: z.boolean().default(true),
   showOnThisDay: z.boolean().default(true),
   showQrCode: z.boolean().default(true),
@@ -61,8 +61,9 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
         key: "language",
         label: "Wikipedia-Sprache",
         type: "select",
-        defaultValue: "de",
+        defaultValue: "auto",
         options: [
+          { value: "auto", label: "Systemsprache folgen (DE / EN)" },
           { value: "de", label: "Deutsch (de.wikipedia.org)" },
           { value: "en", label: "Englisch (en.wikipedia.org)" },
         ],
@@ -93,7 +94,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
   async render(ctx) {
     const now = new Date();
     const { y, m, d } = getDatePartsInTz(now, ctx.timezone);
-    const lang = ctx.config.language;
+    const lang = ctx.config.language === "auto" ? ctx.language : ctx.config.language;
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 22 : 52;
@@ -109,9 +110,15 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     );
 
     const tfa = featured.tfa;
-    const title = tfa?.titles?.normalized || "Wikipedia Artikel des Tages";
+    const title =
+      tfa?.titles?.normalized ||
+      (lang === "de" ? "Wikipedia Artikel des Tages" : "Wikipedia Featured Article");
     const description = tfa?.description || "";
-    const extract = tfa?.extract || "Heute liegt leider kein Featured-Artikeltext vor.";
+    const extract =
+      tfa?.extract ||
+      (lang === "de"
+        ? "Heute liegt leider kein Featured-Artikeltext vor."
+        : "No Featured Article summary is available for today.");
     const pageUrl =
       tfa?.content_urls?.desktop?.page ||
       `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
@@ -352,7 +359,11 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
               ${
                 ctx.config.showOnThisDay && onThisDayItems.length > 0
                   ? `<section class="otd-box">
-                      <div class="otd-title">Was geschah am ${escapeHtml(dayMonthOnly)}?</div>
+                      <div class="otd-title">${
+                        lang === "de"
+                          ? `Was geschah am ${escapeHtml(dayMonthOnly)}?`
+                          : `On This Day · ${escapeHtml(dayMonthOnly)}`
+                      }</div>
                       ${onThisDayItems
                         .map(
                           (item) => `<div class="otd-row">
@@ -385,7 +396,11 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
             ${
               ctx.config.showOnThisDay && !isSmall && onThisDayItems.length > 0
                 ? `<section class="otd-box">
-                    <div class="otd-title">Was geschah am ${escapeHtml(dayMonthOnly)}?</div>
+                    <div class="otd-title">${
+                      lang === "de"
+                        ? `Was geschah am ${escapeHtml(dayMonthOnly)}?`
+                        : `On This Day · ${escapeHtml(dayMonthOnly)}`
+                    }</div>
                     ${onThisDayItems
                       .map(
                         (item) => `<div class="otd-row">
@@ -408,7 +423,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
       ${
         qrSvg
           ? `<div class="qr-wrap">
-              <div class="qr-hint">Artikel<br/>lesen →</div>
+              <div class="qr-hint">${lang === "de" ? "Artikel<br/>lesen →" : "Read<br/>article →"}</div>
               ${qrSvg}
             </div>`
           : ""

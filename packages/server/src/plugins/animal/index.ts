@@ -8,7 +8,8 @@ import {
 } from "../utils/htmlHelpers.js";
 import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
-import { ANIMAL_CATALOG, IUCN_META, type AnimalEntry } from "./catalog.js";
+import { ANIMAL_CATALOG, getIucnMeta, type AnimalEntry } from "./catalog.js";
+import { ANIMAL_CATALOG_EN } from "./catalogEn.js";
 
 export const AnimalConfigSchema = z.object({
   selectionMode: z.enum(["daily", "random"]).default("daily"),
@@ -86,25 +87,38 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   defaultConfig: AnimalConfigSchema.parse({}),
 
   async render(ctx) {
+    const lang = ctx.language;
+    const isEn = lang === "en";
     const now = new Date();
     const { entry, plateNumber } = selectAnimal(
       ctx.config.selectionMode,
       now,
       ctx.timezone
     );
+    const enInfo = ANIMAL_CATALOG_EN[entry.slug];
+    const displayName = isEn && enInfo ? enInfo.name : entry.germanName;
+    const displayGroup = isEn && enInfo ? enInfo.group : entry.group;
+    const displayHabitat = isEn && enInfo ? enInfo.habitat : entry.habitat;
+    const displayFunFact = isEn && enInfo ? enInfo.funFact : entry.funFact;
+    const displayFallbackSummary = isEn && enInfo ? enInfo.fallbackSummary : entry.fallbackSummary;
+    const displaySizeWeight = isEn ? entry.sizeWeight.replace(/(\d),(\d)/g, "$1.$2") : entry.sizeWeight;
+
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 18 : 44;
+
+    const wikiLookupTitle = isEn ? entry.latinName.replace(/ /g, "_") : entry.slug;
+    const wikiHost = isEn ? "en.wikipedia.org" : "de.wikipedia.org";
 
     let summaryData: WikiSummaryResponse | null = null;
     try {
       const { data } = await cachedPluginData<WikiSummaryResponse>(
         ctx.pluginCacheDir,
-        `animal-wiki-${entry.slug}`,
+        `animal-wiki-${lang}-${entry.slug}`,
         7 * 24 * 60 * 60 * 1000,
         () =>
           fetchJsonWithTimeout<WikiSummaryResponse>(
-            `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(entry.slug)}`
+            `https://${wikiHost}/api/rest_v1/page/summary/${encodeURIComponent(wikiLookupTitle)}`
           )
       );
       summaryData = data;
@@ -112,13 +126,31 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
       summaryData = null;
     }
 
-    const wikiUrl =
-      summaryData?.content_urls?.desktop?.page ||
-      `https://de.wikipedia.org/wiki/${encodeURIComponent(entry.slug)}`;
-    const imgUrl =
+    let imgUrl =
       !isSmall
         ? summaryData?.originalimage?.source || summaryData?.thumbnail?.source || null
         : null;
+
+    if (isEn && !isSmall && !imgUrl) {
+      try {
+        const { data: deSummary } = await cachedPluginData<WikiSummaryResponse>(
+          ctx.pluginCacheDir,
+          `animal-wiki-de-${entry.slug}`,
+          7 * 24 * 60 * 60 * 1000,
+          () =>
+            fetchJsonWithTimeout<WikiSummaryResponse>(
+              `https://de.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(entry.slug)}`
+            )
+        );
+        imgUrl = deSummary?.originalimage?.source || deSummary?.thumbnail?.source || null;
+      } catch {
+        // ignore fallback image failure
+      }
+    }
+
+    const wikiUrl =
+      summaryData?.content_urls?.desktop?.page ||
+      `https://${wikiHost}/wiki/${encodeURIComponent(wikiLookupTitle)}`;
 
     const [photoUri, qrSvg] = await Promise.all([
       imgUrl
@@ -135,14 +167,14 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     ]);
 
     const bodyText = truncateText(
-      summaryData?.extract || entry.fallbackSummary,
+      summaryData?.extract || displayFallbackSummary,
       isSmall ? 200 : isLandscape ? 430 : 460
     );
-    const iucn = IUCN_META[entry.iucnStatus];
+    const iucn = getIucnMeta(entry.iucnStatus, lang);
     const plateStr = String(plateNumber).padStart(3, "0");
 
     const html = `<!DOCTYPE html>
-<html lang="de">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8"/>
 <style>
@@ -295,41 +327,41 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   <div class="outer">
     <div class="plate-border">
       <header class="top-bar">
-        <span>Tafel Nr. ${plateStr} · Naturkunde-Archiv</span>
+        <span>${isEn ? `Plate No. ${plateStr} · Natural History Archive` : `Tafel Nr. ${plateStr} · Naturkunde-Archiv`}</span>
         ${
           ctx.config.showConservationStatus
             ? `<span class="iucn-badge" style="background:${iucn.bg};color:${iucn.fg};">${escapeHtml(
                 iucn.label
               )}</span>`
-            : `<span>Tier des Tages</span>`
+            : `<span>${isEn ? "Animal of the Day" : "Tier des Tages"}</span>`
         }
       </header>
 
       <div class="content">
         ${
           photoUri
-            ? `<div class="photo-wrap"><img src="${photoUri}" alt="${escapeHtml(entry.germanName)}"/></div>`
+            ? `<div class="photo-wrap"><img src="${photoUri}" alt="${escapeHtml(displayName)}"/></div>`
             : ""
         }
 
         <div class="info-col">
           <div class="title-block">
-            <h1>${escapeHtml(entry.germanName)}</h1>
+            <h1>${escapeHtml(displayName)}</h1>
             <div class="latin">${escapeHtml(entry.latinName)}</div>
           </div>
 
           <div class="facts-strip">
             <div>
-              <div class="fact-k">Klasse / Gruppe</div>
-              <div class="fact-v">${escapeHtml(entry.group)}</div>
+              <div class="fact-k">${isEn ? "Class / Group" : "Klasse / Gruppe"}</div>
+              <div class="fact-v">${escapeHtml(displayGroup)}</div>
             </div>
             <div>
-              <div class="fact-k">Lebensraum</div>
-              <div class="fact-v">${escapeHtml(entry.habitat)}</div>
+              <div class="fact-k">${isEn ? "Habitat" : "Lebensraum"}</div>
+              <div class="fact-v">${escapeHtml(displayHabitat)}</div>
             </div>
             <div>
-              <div class="fact-k">Größe & Gewicht</div>
-              <div class="fact-v">${escapeHtml(entry.sizeWeight)}</div>
+              <div class="fact-k">${isEn ? "Size & Weight" : "Größe & Gewicht"}</div>
+              <div class="fact-v">${escapeHtml(displaySizeWeight)}</div>
             </div>
           </div>
 
@@ -338,8 +370,8 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
           ${
             ctx.config.showFunFact
               ? `<div class="fun-box">
-                  <div class="fun-k">Wusstest du schon?</div>
-                  <div class="fun-v">${escapeHtml(entry.funFact)}</div>
+                  <div class="fun-k">${isEn ? "Did you know?" : "Wusstest du schon?"}</div>
+                  <div class="fun-v">${escapeHtml(displayFunFact)}</div>
                 </div>`
               : ""
           }
@@ -347,8 +379,8 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
       </div>
 
       <footer class="footer">
-        <span>OpenPaper Hub · Tierporträt Nr. ${plateStr}</span>
-        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>Quelle: Wikipedia / Naturarchiv</span>`}
+        <span>${isEn ? `OpenPaper Hub · Wildlife Plate No. ${plateStr}` : `OpenPaper Hub · Tierporträt Nr. ${plateStr}`}</span>
+        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>${isEn ? "Source: Wikipedia / Nature Archive" : "Quelle: Wikipedia / Naturarchiv"}</span>`}
       </footer>
     </div>
   </div>

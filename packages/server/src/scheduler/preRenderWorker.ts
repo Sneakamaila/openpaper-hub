@@ -4,10 +4,12 @@ import type { RenderService } from "./renderService.js";
 
 const TICK_INTERVAL_MS = 30_000;
 const PREDICTIVE_LEAD_MS = 180_000; // pre-render 3 minutes before expected device wakeup
+const LOG_PRUNE_INTERVAL_MS = 3_600_000; // prune >7d system logs hourly
 
 export class PreRenderWorker {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private lastPruneMs = 0;
 
   constructor(
     private readonly repo: HubRepository,
@@ -40,10 +42,20 @@ export class PreRenderWorker {
     if (this.running) return;
     this.running = true;
     try {
+      const nowMs = Date.now();
+      if (nowMs - this.lastPruneMs >= LOG_PRUNE_INTERVAL_MS) {
+        this.repo.pruneSystemLogsOlderThanDays(7);
+        this.lastPruneMs = nowMs;
+      }
       await this.syncDueModules();
       await this.preRenderDevices();
     } catch (err) {
       console.error("[PreRenderWorker] Tick failed:", err);
+      this.repo.addSystemLog({
+        level: "error",
+        category: "worker",
+        message: `PreRenderWorker tick failed: ${err instanceof Error ? err.message : String(err)}`,
+      });
     } finally {
       this.running = false;
     }
@@ -73,6 +85,14 @@ export class PreRenderWorker {
           await this.renderService.syncModuleInstance(row.id);
         } catch (err) {
           console.warn(`[PreRenderWorker] Sync failed for module ${row.name}:`, err);
+          this.repo.addSystemLog({
+            level: "error",
+            category: "worker",
+            message: `Background sync failed for "${row.name}": ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+            details: { moduleInstanceId: row.id },
+          });
         }
       }
     }
@@ -115,6 +135,14 @@ export class PreRenderWorker {
         }
       } catch (err) {
         console.warn(`[PreRenderWorker] Render failed for device ${device.slug}:`, err);
+        this.repo.addSystemLog({
+          level: "error",
+          category: "worker",
+          deviceId: device.id,
+          message: `Background pre-render failed for /${device.slug}: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        });
       }
     }
   }

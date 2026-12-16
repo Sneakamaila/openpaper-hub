@@ -13,12 +13,20 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import type { DeviceDto, DeviceTimelineDto, SystemInfoDto } from "@openpaper/shared";
+import {
+  resolveFrameColorForModel,
+  type DeviceDto,
+  type DeviceTimelineDto,
+  type FrameColorId,
+  type SystemInfoDto,
+} from "@openpaper/shared";
 import { api, formatDurationSeconds, formatRelativeTime } from "../api";
+import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
 import { CopyPill } from "../components/ui";
 import { WakeupSimulatorModal } from "../components/WakeupSimulatorModal";
 import { WakeupTimeline } from "../components/WakeupTimeline";
+import { useI18n } from "../i18n";
 
 interface DashboardPageProps {
   devices: DeviceDto[];
@@ -60,6 +68,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onRefresh,
   onOpenDevice,
 }) => {
+  const { lang, tr } = useI18n();
   const [renderingId, setRenderingId] = useState<string | null>(null);
   const [simDevice, setSimDevice] = useState<DeviceDto | null>(null);
   const [previewMode, setPreviewMode] = useState<"sim" | "orig">("sim");
@@ -71,6 +80,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
   const [newModel, setNewModel] = useState<"epd13" | "epd7">("epd13");
+  const [newFrameColor, setNewFrameColor] = useState<FrameColorId>("natural-ash");
   const [newOrient, setNewOrient] = useState<"portrait" | "landscape" | "auto">("landscape");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -119,6 +129,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     }
   };
 
+  const handleModelChange = (model: "epd13" | "epd7") => {
+    setNewModel(model);
+    setNewFrameColor((prev) => resolveFrameColorForModel(model, prev));
+  };
+
   const handleCreateDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
@@ -128,6 +143,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         name: newName.trim(),
         slug: newSlug.trim().toLowerCase(),
         model: newModel,
+        frameColor: resolveFrameColorForModel(newModel, newFrameColor),
         orientationMode: newOrient,
         landscapeRotation: 90,
         batteryChemistry: "nimh",
@@ -145,9 +161,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       setShowAddModal(false);
       setNewName("");
       setNewSlug("");
+      setNewFrameColor("natural-ash");
       await onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Fehler beim Anlegen");
+      setCreateError(
+        err instanceof Error ? err.message : tr("Fehler beim Anlegen", "Failed to create frame")
+      );
     } finally {
       setCreating(false);
     }
@@ -167,11 +186,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           ? "bg-amber-500"
           : "bg-emerald-500";
 
+    const dayUnit = tr("T.", "d");
+
     return (
       <div className="studio-subcard min-w-0 p-3.5 space-y-2">
         <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
           <span className="truncate">
-            Batterie · {dev.batteryChemistry === "alkaline" ? "Alkaline" : "NiMH"}
+            {tr("Batterie", "Battery")} · {dev.batteryChemistry === "alkaline" ? "Alkaline" : "NiMH"}
           </span>
           <Battery className="h-3.5 w-3.5 shrink-0" />
         </div>
@@ -186,7 +207,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span className="font-mono text-xs font-semibold tabular-nums text-stone-600 dark:text-zinc-300">
               {pct}%
               {dev.battery.estimatedDaysRemaining !== null
-                ? ` · ~${dev.battery.estimatedDaysRemaining} T.`
+                ? ` · ~${dev.battery.estimatedDaysRemaining} ${dayUnit}`
                 : ""}
             </span>
           )}
@@ -209,7 +230,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-500/25 dark:text-amber-300"
           >
             <Zap className="h-3 w-3 shrink-0" />
-            {(dev.lastVoltageMv! / 1000).toFixed(2)} V erkannt → Auf Alkaline umstellen
+            {(dev.lastVoltageMv! / 1000).toFixed(2)} V{" "}
+            {tr("erkannt → Auf Alkaline umstellen", "detected -> Switch to Alkaline")}
           </button>
         )}
       </div>
@@ -222,10 +244,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
-            Deine E-Paper Rahmen
+            {tr("Deine paperlesspaper OpenPaper Rahmen", "Your paperlesspaper OpenPaper Frames")}
           </h1>
           <p className="text-sm text-stone-500 dark:text-zinc-400">
-            Echtzeit-Vorschau, Batterie-Telemetrie und prädiktive Zeitsteuerung.
+            {tr(
+              "Realistische Rahmenvorschau, Batterie-Telemetrie und prädiktive Zeitsteuerung für OpenPaper L & 7.",
+              "True-to-life frame preview, battery telemetry, and predictive scheduling for OpenPaper L & 7."
+            )}
           </p>
         </div>
 
@@ -235,7 +260,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           className="studio-btn-primary"
         >
           <Plus className="h-4 w-4" />
-          Neues Gerät
+          {tr("Neuer OpenPaper Rahmen", "Add OpenPaper Frame")}
         </button>
       </div>
 
@@ -259,8 +284,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         }`}
                       />
                       {dev.lastSeenAt
-                        ? `Aktiv · ${formatRelativeTime(dev.lastSeenAt)}`
-                        : "Wartet auf ersten Abruf"}
+                        ? `${tr("Aktiv", "Online")} · ${formatRelativeTime(dev.lastSeenAt, lang)}`
+                        : tr("Wartet auf ersten Abruf", "Waiting for first wakeup")}
                     </span>
 
                     <div className="inline-flex rounded-lg border border-stone-300/80 bg-white/80 p-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.05]">
@@ -309,7 +334,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
                       />
-                      {renderingId === dev.id ? "Rendere…" : "Jetzt neu rendern"}
+                      {renderingId === dev.id
+                        ? tr("Rendere…", "Rendering…")
+                        : tr("Jetzt neu rendern", "Render Now")}
                     </button>
                     <a
                       href={`/api/devices/${dev.id}/preview/image.bmp`}
@@ -335,14 +362,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         </span>
                         {dev.pinnedModuleInstanceId && (
                           <span className="rounded-md bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:text-blue-300">
-                            ANGEPINNT
+                            {tr("ANGEPINNT", "PINNED")}
                           </span>
                         )}
                       </div>
                       <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
-                        Aktives Motiv:{" "}
+                        {tr("Aktives Motiv:", "Active Module:")}{" "}
                         <strong className="text-stone-900 dark:text-zinc-100">
-                          {dev.activeModuleName ?? "Kein Modul zugewiesen"}
+                          {dev.activeModuleName ?? tr("Kein Modul zugewiesen", "No module assigned")}
                         </strong>
                         {dev.renderCache?.renderDurationMs != null && (
                           <span className="ml-2 font-mono text-[11px] text-stone-400 dark:text-zinc-500">
@@ -359,7 +386,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         className="studio-btn-secondary"
                       >
                         <Play className="h-3.5 w-3.5" />
-                        Abruf simulieren
+                        {tr("Abruf simulieren", "Simulate Wakeup")}
                       </button>
                       <button
                         type="button"
@@ -367,7 +394,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         className="studio-btn-primary"
                       >
                         <Settings2 className="h-3.5 w-3.5" />
-                        Konfigurieren
+                        {tr("Konfigurieren", "Configure")}
                       </button>
                     </div>
                   </div>
@@ -379,7 +406,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     {/* Wi-Fi & Firmware */}
                     <div className="studio-subcard min-w-0 p-3.5 space-y-2">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                        <span>WLAN & Firmware</span>
+                        <span>{tr("WLAN & Firmware", "Wi-Fi & Firmware")}</span>
                         <Wifi className="h-3.5 w-3.5 shrink-0" />
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -396,7 +423,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         )}
                       </div>
                       <div className="text-[11px] text-stone-500 dark:text-zinc-400">
-                        Letzter Wakeup-Grund:{" "}
+                        {tr("Letzter Wakeup-Grund:", "Last wakeup reason:")}{" "}
                         <span className="font-semibold text-stone-800 dark:text-zinc-200">
                           {dev.lastWakeupReason ?? "—"}
                         </span>
@@ -406,31 +433,31 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     {/* Next Wakeup */}
                     <div className="studio-subcard min-w-0 p-3.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                        <span>Nächstes Aufwachen</span>
+                        <span>{tr("Nächstes Aufwachen", "Next Wakeup")}</span>
                         <Clock className="h-3.5 w-3.5 shrink-0" />
                       </div>
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <span className="text-base font-bold text-stone-900 dark:text-white">
                           {dev.nextExpectedWakeAt
-                            ? formatRelativeTime(dev.nextExpectedWakeAt)
-                            : "Beim nächsten Takt"}
+                            ? formatRelativeTime(dev.nextExpectedWakeAt, lang)
+                            : tr("Beim nächsten Takt", "On next tick")}
                         </span>
                         {dev.nextExpectedWakeAt && (
                           <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-zinc-400">
-                            {new Date(dev.nextExpectedWakeAt).toLocaleTimeString("de-DE", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}{" "}
-                            Uhr
+                            {new Date(dev.nextExpectedWakeAt).toLocaleTimeString(
+                              lang === "en" ? "en-US" : "de-DE",
+                              { hour: "2-digit", minute: "2-digit" }
+                            )}
+                            {lang === "de" ? " Uhr" : ""}
                           </span>
                         )}
                       </div>
                       <div className="text-[11px] text-stone-500 dark:text-zinc-400">
-                        Schlafintervall:{" "}
+                        {tr("Schlafintervall:", "Sleep interval:")}{" "}
                         <strong className="text-stone-800 dark:text-zinc-200">
                           {dev.lastSleepSeconds
-                            ? formatDurationSeconds(dev.lastSleepSeconds)
-                            : formatDurationSeconds(dev.defaultIntervalSec)}
+                            ? formatDurationSeconds(dev.lastSleepSeconds, lang)
+                            : formatDurationSeconds(dev.defaultIntervalSec, lang)}
                         </strong>
                       </div>
                     </div>
@@ -438,19 +465,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     {/* Daily Budget & Quiet Hours */}
                     <div className="studio-subcard min-w-0 p-3.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                        <span>Tages-Budget & Nachtruhe</span>
+                        <span>{tr("Tages-Budget & Nachtruhe", "Daily Budget & Quiet Hours")}</span>
                         <span className="rounded bg-stone-200/80 px-1.5 py-0.5 font-mono text-[10px] text-stone-700 dark:bg-white/[0.08] dark:text-zinc-300">
                           {dev.quietHoursEnabled
                             ? `${dev.quietStart}–${dev.quietEnd}`
-                            : "Aus"}
+                            : tr("Aus", "Off")}
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="font-mono text-lg font-bold tabular-nums text-stone-900 dark:text-white">
-                          {dev.dailyWakeups}× / Tag
+                          {dev.dailyWakeups}× / {tr("Tag", "day")}
                         </span>
                         <span className="text-[11px] text-stone-500 dark:text-zinc-400">
-                          Eco ab {(dev.ecoVoltageMv / 1000).toFixed(2)} V
+                          {tr("Eco ab", "Eco below")} {(dev.ecoVoltageMv / 1000).toFixed(2)} V
                         </span>
                       </div>
                       <div className="text-[11px] text-stone-500 dark:text-zinc-400">
@@ -469,15 +496,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <div className="studio-subcard min-w-0 p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-stone-800 dark:text-zinc-200">
-                        Firmware-Endpunkte
+                        {tr("Offline-Firmware-Endpunkte", "Offline Firmware Endpoints")}
                       </span>
                       <span className="font-mono text-[11px] text-stone-500 dark:text-zinc-400">
-                        Max. 128 Zeichen Limit
+                        {tr("Max. 128 Zeichen Limit", "128 char limit")}
                       </span>
                     </div>
                     {[
-                      { label: "Download-URL", val: imgUrl },
-                      { label: "Settings-JSON", val: settingsUrl },
+                      { label: tr("Download-URL", "Download URL"), val: imgUrl },
+                      { label: tr("Settings-JSON", "Settings JSON"), val: settingsUrl },
                     ].map((row) => (
                       <div
                         key={row.label}
@@ -502,7 +529,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           );
         })()
       ) : (
-        /* MULTI-DEVICE GRID (Zero overflow, min-w-0 everywhere) */
+        /* MULTI-DEVICE GRID */
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {devices.map((dev) => {
             const imgUrl = `${baseUrl}/d/${dev.slug}/i.bmp`;
@@ -534,7 +561,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         </div>
                         <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
-                          {dev.activeModuleName ?? "Kein Modul"}
+                          {dev.activeModuleName ?? tr("Kein Modul", "No module")}
                         </p>
                       </div>
 
@@ -553,26 +580,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
                       <div className="studio-subcard min-w-0 p-3.5 space-y-1.5 text-xs">
                         <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                          <span>WLAN & Takt</span>
+                          <span>{tr("WLAN & Takt", "Wi-Fi & Cadence")}</span>
                           <WifiSignalMeter rssi={dev.lastRssi} />
                         </div>
                         <div className="font-mono font-bold tabular-nums text-stone-900 dark:text-white">
                           {dev.lastRssi !== null ? `${dev.lastRssi} dBm` : "—"} ·{" "}
-                          {dev.dailyWakeups}×/T
+                          {dev.dailyWakeups}×/{tr("T", "d")}
                         </div>
                         <div className="truncate text-[11px] text-stone-500 dark:text-zinc-400">
-                          Kontakt: {formatRelativeTime(dev.lastSeenAt)}
+                          {tr("Kontakt:", "Seen:")} {formatRelativeTime(dev.lastSeenAt, lang)}
                         </div>
                       </div>
                     </div>
 
                     <div className="studio-subcard min-w-0 p-3 space-y-2">
                       {[
-                        { label: "Bild", val: imgUrl },
+                        { label: tr("Bild", "Image"), val: imgUrl },
                         { label: "JSON", val: settingsUrl },
                       ].map((row) => (
                         <div key={row.label} className="flex min-w-0 items-center gap-2">
-                          <span className="w-10 shrink-0 text-[11px] text-stone-500 dark:text-zinc-400">
+                          <span className="w-12 shrink-0 text-[11px] text-stone-500 dark:text-zinc-400">
                             {row.label}
                           </span>
                           <code className="min-w-0 flex-1 truncate rounded bg-white px-2 py-1 font-mono text-[11px] text-stone-800 ring-1 ring-stone-200 dark:bg-[#0b0e14] dark:text-zinc-200 dark:ring-white/[0.08]">
@@ -594,7 +621,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
                       />
-                      {renderingId === dev.id ? "Rendere…" : "Neu rendern"}
+                      {renderingId === dev.id
+                        ? tr("Rendere…", "Rendering…")
+                        : tr("Neu rendern", "Re-render")}
                     </button>
                     <button
                       type="button"
@@ -602,7 +631,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       className="studio-btn-secondary"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      Simulieren
+                      {tr("Simulieren", "Simulate")}
                     </button>
                   </div>
                 </div>
@@ -624,11 +653,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <form
             onSubmit={(e) => void handleCreateDevice(e)}
-            className="studio-card w-full max-w-md p-6 shadow-2xl"
+            className="studio-card w-full max-w-lg p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
               <h2 className="text-base font-bold text-stone-900 dark:text-white">
-                Neuen E-Paper Rahmen anlegen
+                {tr("Neuen paperlesspaper OpenPaper Rahmen anlegen", "Add paperlesspaper OpenPaper Frame")}
               </h2>
               <button
                 type="button"
@@ -660,14 +689,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       );
                     }
                   }}
-                  placeholder="z. B. Arbeitszimmer Querformat"
+                  placeholder={tr("z. B. Wohnzimmer Querformat", "e.g. Living Room Landscape")}
                   className="studio-input mt-1"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  Kurzer URL-Slug (z. B. 2 oder buero)
+                  {tr("Kurzer URL-Slug (z. B. 2 oder buero)", "Short URL Slug (e.g. 2 or office)")}
                 </label>
                 <input
                   required
@@ -683,21 +712,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                    Display
+                    {tr("paperlesspaper Modell", "paperlesspaper Model")}
                   </label>
                   <select
                     value={newModel}
-                    onChange={(e) => setNewModel(e.target.value as "epd13" | "epd7")}
+                    onChange={(e) => handleModelChange(e.target.value as "epd13" | "epd7")}
                     className="studio-input mt-1"
                   >
-                    <option value="epd13">Open Paper L (13,3")</option>
-                    <option value="epd7">Open Paper 7 (7,3")</option>
+                    <option value="epd13">OpenPaper L (13.3")</option>
+                    <option value="epd7">OpenPaper 7 (7.3")</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                    Ausrichtung
+                    {tr("Ausrichtung", "Orientation")}
                   </label>
                   <select
                     value={newOrient}
@@ -706,11 +735,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     }
                     className="studio-input mt-1"
                   >
-                    <option value="portrait">Hochformat</option>
-                    <option value="landscape">Querformat</option>
-                    <option value="auto">Auto (Sensor)</option>
+                    <option value="portrait">{tr("Hochformat", "Portrait")}</option>
+                    <option value="landscape">{tr("Querformat", "Landscape")}</option>
+                    <option value="auto">{tr("Auto (Sensor)", "Auto (Sensor)")}</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="studio-subcard p-3.5">
+                <FrameColorPicker
+                  model={newModel}
+                  value={newFrameColor}
+                  onChange={setNewFrameColor}
+                />
               </div>
 
               {createError && (
@@ -725,10 +762,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   onClick={() => setShowAddModal(false)}
                   className="studio-btn-secondary"
                 >
-                  Abbrechen
+                  {tr("Abbrechen", "Cancel")}
                 </button>
                 <button type="submit" disabled={creating} className="studio-btn-primary">
-                  {creating ? "Lege an…" : "Anlegen"}
+                  {creating ? tr("Lege an…", "Creating…") : tr("Anlegen", "Create")}
                 </button>
               </div>
             </div>

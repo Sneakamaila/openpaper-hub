@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS devices (
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   model TEXT NOT NULL DEFAULT 'epd13',
+  frame_color TEXT NOT NULL DEFAULT 'natural-ash',
   orientation_mode TEXT NOT NULL DEFAULT 'portrait',
   landscape_rotation INTEGER NOT NULL DEFAULT 90,
   battery_chemistry TEXT NOT NULL DEFAULT 'nimh',
@@ -99,4 +100,23 @@ CREATE TABLE IF NOT EXISTS render_cache (
   render_duration_ms INTEGER NOT NULL,
   meta_json TEXT NOT NULL DEFAULT '{}'
 );
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS system_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  timestamp TEXT NOT NULL,
+  level TEXT NOT NULL,
+  category TEXT NOT NULL,
+  device_id TEXT,
+  message TEXT NOT NULL,
+  details_json TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_system_logs_ts ON system_logs(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_system_logs_level_ts ON system_logs(level, timestamp DESC);
 `;

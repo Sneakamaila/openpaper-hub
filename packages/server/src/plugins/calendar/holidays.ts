@@ -1,3 +1,5 @@
+import type { AppLanguage } from "@openpaper/shared";
+
 export type BundeslandCode =
   | "DE-ALL"
   | "BW"
@@ -52,9 +54,30 @@ function fmtDate(year: number, month: number, day: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+const HOLIDAY_EN: Record<string, string> = {
+  Neujahr: "New Year's Day",
+  Karfreitag: "Good Friday",
+  Ostermontag: "Easter Monday",
+  "Tag der Arbeit": "Labour Day",
+  "Christi Himmelfahrt": "Ascension Day",
+  Pfingstmontag: "Whit Monday",
+  "Tag der Deutschen Einheit": "German Unity Day",
+  "1. Weihnachtstag": "Christmas Day",
+  "2. Weihnachtstag": "Boxing Day",
+  "Heilige Drei Könige": "Epiphany",
+  "Internationaler Frauentag": "International Women's Day",
+  Fronleichnam: "Corpus Christi",
+  "Mariä Himmelfahrt": "Assumption Day",
+  Weltkindertag: "World Children's Day",
+  Reformationstag: "Reformation Day",
+  Allerheiligen: "All Saints' Day",
+  "Buß- und Bettag": "Repentance & Prayer Day",
+};
+
 export function getGermanHolidaysForYear(
   year: number,
-  bundesland: BundeslandCode = "DE-ALL"
+  bundesland: BundeslandCode = "DE-ALL",
+  lang: AppLanguage = "de"
 ): GermanHoliday[] {
   const easter = computeEasterSunday(year);
   const holidays: GermanHoliday[] = [
@@ -121,5 +144,10 @@ export function getGermanHolidaysForYear(
     holidays.push({ dateStr: addDaysStr(nov23, -daysBack), name: "Buß- und Bettag" });
   }
 
-  return holidays.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+  return holidays
+    .map((h) => ({
+      dateStr: h.dateStr,
+      name: lang === "en" ? HOLIDAY_EN[h.name] ?? h.name : h.name,
+    }))
+    .sort((a, b) => a.dateStr.localeCompare(b.dateStr));
 }

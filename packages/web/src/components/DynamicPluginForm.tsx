@@ -1,5 +1,6 @@
 import React from "react";
 import type { PluginFieldSchema } from "@openpaper/shared";
+import { useI18n } from "../i18n";
 import { Switch } from "./ui";
 
 interface DynamicPluginFormProps {
@@ -15,6 +16,7 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
   onChange,
   mediaFolders = [],
 }) => {
+  const { tr } = useI18n();
   return (
     <div className="space-y-4">
       {fields.map((field) => {
@@ -77,15 +79,15 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
                   <select
                     value=""
                     onChange={(e) => onChange(field.key, e.target.value)}
-                    aria-label="Ordner aus /media wählen"
+                    aria-label={tr("Ordner aus /media wählen", "Choose folder from /media")}
                     className="studio-input max-w-[180px]"
                   >
                     <option value="" disabled>
-                      Ordner wählen…
+                      {tr("Ordner wählen…", "Select folder…")}
                     </option>
                     {mediaFolders.map((f) => (
                       <option key={f} value={f}>
-                        {f === "" ? "/media (Alle)" : `/media/${f}`}
+                        {f === "" ? tr("/media (Alle)", "/media (All)") : `/media/${f}`}
                       </option>
                     ))}
                   </select>

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Play, X } from "lucide-react";
 import type { DeviceDto, SimulateWakeupResult } from "@openpaper/shared";
 import { api, formatDurationSeconds } from "../api";
+import { useI18n } from "../i18n";
 
 interface WakeupSimulatorModalProps {
   device: DeviceDto;
@@ -14,6 +15,7 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
   onClose,
   onCompleted,
 }) => {
+  const { lang, tr } = useI18n();
   const [voltageMv, setVoltageMv] = useState(device.lastVoltageMv ?? 5080);
   const [wakeupReason, setWakeupReason] = useState<"timer" | "button" | "motion" | "reset">(
     "timer"
@@ -43,7 +45,11 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
       setResult(res);
       onCompleted?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Simulation fehlgeschlagen");
+      setError(
+        err instanceof Error
+          ? err.message
+          : tr("Simulation fehlgeschlagen", "Simulation failed")
+      );
     } finally {
       setLoading(false);
     }
@@ -55,10 +61,14 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
         <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-white/[0.08]">
           <div>
             <h2 className="text-base font-bold text-stone-900 dark:text-white">
-              Virtuellen Frame-Abruf simulieren
+              {tr("Virtuellen paperlesspaper Abruf simulieren", "Simulate paperlesspaper Frame Wakeup")}
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400">
-              Testet einen echten ESP32-Wakeup gegen <code>/d/{device.slug}/i.bmp</code>
+              {tr(
+                "Testet einen echten ESP32-Wakeup gegen",
+                "Tests a real ESP32 offline-firmware fetch against"
+              )}{" "}
+              <code>/d/{device.slug}/i.bmp</code>
             </p>
           </div>
           <button
@@ -74,7 +84,7 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Batterie-Spannung (mV)
+                {tr("Batterie-Spannung (mV)", "Battery Voltage (mV)")}
               </label>
               <input
                 type="number"
@@ -89,7 +99,7 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Wakeup-Grund
+                {tr("Wakeup-Grund", "Wakeup Reason")}
               </label>
               <select
                 value={wakeupReason}
@@ -98,16 +108,16 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
                 }
                 className="studio-input mt-1"
               >
-                <option value="timer">timer (Zeitplan)</option>
-                <option value="button">button (Reset-Taste)</option>
-                <option value="motion">motion (Bewegung)</option>
-                <option value="reset">reset (Neustart)</option>
+                <option value="timer">{tr("timer (Zeitplan)", "timer (Schedule)")}</option>
+                <option value="button">{tr("button (Reset-Taste)", "button (Reset button)")}</option>
+                <option value="motion">{tr("motion (Bewegung)", "motion (Motion sensor)")}</option>
+                <option value="reset">{tr("reset (Neustart)", "reset (Reboot)")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                WLAN-RSSI (dBm)
+                {tr("WLAN-RSSI (dBm)", "Wi-Fi RSSI (dBm)")}
               </label>
               <input
                 type="number"
@@ -121,30 +131,33 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                Orientierungs-Sensor (0–3)
+                {tr("Orientierungs-Sensor (0–3)", "Orientation Sensor (0–3)")}
               </label>
               <select
                 value={orientation}
                 onChange={(e) => setOrientation(Number(e.target.value))}
                 className="studio-input mt-1"
               >
-                <option value={0}>0 (Nativ)</option>
-                <option value={1}>1 (90° gedreht)</option>
-                <option value={2}>2 (180° gedreht)</option>
-                <option value={3}>3 (270° gedreht)</option>
+                <option value={0}>{tr("0 (Nativ)", "0 (Native)")}</option>
+                <option value={1}>{tr("1 (90° gedreht)", "1 (90° rotated)")}</option>
+                <option value={2}>{tr("2 (180° gedreht)", "2 (180° rotated)")}</option>
+                <option value={3}>{tr("3 (270° gedreht)", "3 (270° rotated)")}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              If-None-Match Header (optional für 304-Cache-Test)
+              {tr(
+                "If-None-Match Header (optional für 304-Cache-Test)",
+                "If-None-Match Header (optional for 304 cache test)"
+              )}
             </label>
             <input
               type="text"
               value={ifNoneMatch}
               onChange={(e) => setIfNoneMatch(e.target.value)}
-              placeholder='z. B. "0123456789abcdef"'
+              placeholder={tr('z. B. "0123456789abcdef"', 'e.g. "0123456789abcdef"')}
               className="studio-input mt-1 font-mono text-xs"
             />
           </div>
@@ -157,7 +170,9 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
               className="studio-btn-primary"
             >
               <Play className="h-3.5 w-3.5" />
-              {loading ? "Simuliere…" : "Abruf ausführen"}
+              {loading
+                ? tr("Simuliere…", "Simulating…")
+                : tr("Abruf ausführen", "Run Wakeup Simulation")}
             </button>
             {result?.etag && (
               <button
@@ -166,7 +181,7 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
                 onClick={() => void runSim(true)}
                 className="studio-btn-secondary"
               >
-                Mit diesem ETag wiederholen (304 testen)
+                {tr("Mit diesem ETag wiederholen (304 testen)", "Retry with this ETag (test 304)")}
               </button>
             )}
           </div>
@@ -189,8 +204,8 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
                 >
                   HTTP {result.httpStatus}{" "}
                   {result.httpStatus === 304
-                    ? "Not Modified (Batterie gespart!)"
-                    : "OK (Bild gesendet)"}
+                    ? tr("Not Modified (Batterie gespart!)", "Not Modified (Battery saved!)")
+                    : tr("OK (Bild gesendet)", "OK (Image served)")}
                 </span>
                 <span className="font-mono text-stone-500 dark:text-zinc-400">
                   {result.responseMs} ms
@@ -199,17 +214,21 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
 
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
                 <div>
-                  <dt className="text-stone-500 dark:text-zinc-400">Aktives Modul</dt>
+                  <dt className="text-stone-500 dark:text-zinc-400">
+                    {tr("Aktives Modul", "Active Module")}
+                  </dt>
                   <dd className="font-semibold text-stone-900 dark:text-white">
                     {result.moduleName ?? "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-stone-500 dark:text-zinc-400">Payload-Größe</dt>
+                  <dt className="text-stone-500 dark:text-zinc-400">
+                    {tr("Payload-Größe", "Payload Size")}
+                  </dt>
                   <dd className="font-mono font-semibold text-stone-900 dark:text-white">
                     {result.bodyBytes > 0
-                      ? `${result.bodyBytes.toLocaleString("de-DE")} Bytes`
-                      : "0 Bytes (Cache-Hit)"}
+                      ? `${result.bodyBytes.toLocaleString(lang === "en" ? "en-US" : "de-DE")} Bytes`
+                      : tr("0 Bytes (Cache-Hit)", "0 Bytes (Cache hit)")}
                   </dd>
                 </div>
                 <div>
@@ -217,13 +236,15 @@ export const WakeupSimulatorModal: React.FC<WakeupSimulatorModalProps> = ({
                     X-OpenPaper-Sleep-Seconds
                   </dt>
                   <dd className="font-semibold text-stone-900 dark:text-white">
-                    {result.sleepSeconds} s ({formatDurationSeconds(result.sleepSeconds)})
+                    {result.sleepSeconds} s ({formatDurationSeconds(result.sleepSeconds, lang)})
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-stone-500 dark:text-zinc-400">Nächstes Aufwachen</dt>
+                  <dt className="text-stone-500 dark:text-zinc-400">
+                    {tr("Nächstes Aufwachen", "Next Wakeup")}
+                  </dt>
                   <dd className="font-semibold text-stone-900 dark:text-white">
-                    {new Date(result.nextWakeAt).toLocaleString("de-DE")}
+                    {new Date(result.nextWakeAt).toLocaleString(lang === "en" ? "en-US" : "de-DE")}
                   </dd>
                 </div>
               </dl>

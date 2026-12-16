@@ -96,7 +96,8 @@ async function getOrientedDimensions(
 async function extractCaption(
   filePath: string,
   mode: SlideshowConfig["captionMode"],
-  timezone: string
+  timezone: string,
+  lang: "de" | "en" = "de"
 ): Promise<{ left: string; right: string }> {
   const baseName = path.basename(filePath, path.extname(filePath)).replace(/[_-]+/g, " ");
   const looksLikeHash = /^[0-9a-f]{12,}$/i.test(baseName.trim());
@@ -112,7 +113,7 @@ async function extractCaption(
 
     const dt = exif?.DateTimeOriginal ?? exif?.CreateDate;
     if (dt instanceof Date && !Number.isNaN(dt.getTime())) {
-      dateStr = new Intl.DateTimeFormat("de-DE", {
+      dateStr = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "de-DE", {
         timeZone: timezone,
         day: "numeric",
         month: "long",
@@ -127,13 +128,13 @@ async function extractCaption(
   }
 
   if (mode === "filename-only") {
-    return { left: looksLikeHash ? "Galerie" : baseName, right: "" };
+    return { left: looksLikeHash ? (lang === "en" ? "Gallery" : "Galerie") : baseName, right: "" };
   }
   if (mode === "date-only") {
     return { left: dateStr || (looksLikeHash ? "" : baseName), right: "" };
   }
 
-  const left = dateStr || (looksLikeHash ? "OpenPaper Galerie" : baseName);
+  const left = dateStr || (looksLikeHash ? (lang === "en" ? "OpenPaper Gallery" : "OpenPaper Galerie") : baseName);
   const right = dateStr && !looksLikeHash ? baseName : cameraStr;
   return { left, right };
 }
@@ -141,16 +142,18 @@ async function extractCaption(
 async function buildEmptyStateImage(
   width: number,
   height: number,
-  message: string
+  message: string,
+  lang: "de" | "en" = "de"
 ): Promise<Buffer> {
   const pad = Math.round(Math.min(width, height) * 0.08);
   const titleSize = Math.round(Math.min(width, height) * 0.042);
   const bodySize = Math.round(Math.min(width, height) * 0.024);
+  const heading = lang === "en" ? "Slideshow ready" : "Slideshow bereit";
 
   const svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect width="100%" height="100%" fill="#FFFFFF"/>
     <rect x="${pad}" y="${pad}" width="${width - pad * 2}" height="${height - pad * 2}" fill="none" stroke="#000000" stroke-width="4"/>
-    <text x="50%" y="44%" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${titleSize}" font-weight="bold" fill="#000000">Slideshow bereit</text>
+    <text x="50%" y="44%" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${titleSize}" font-weight="bold" fill="#000000">${heading}</text>
     <text x="50%" y="52%" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="${bodySize}" fill="#000000">${escapeXml(message)}</text>
   </svg>`;
 
@@ -287,10 +290,19 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
 
     if (candidates.length === 0) {
       const msg =
-        cfg.source === "google-photos"
-          ? "Bitte Google-Fotos-Link eintragen und Album synchronisieren."
-          : "Keine Bilder im konfigurierten /media Ordner gefunden.";
-      const fallbackBuf = await buildEmptyStateImage(ctx.logicalWidth, ctx.logicalHeight, msg);
+        ctx.language === "en"
+          ? cfg.source === "google-photos"
+            ? "Add a Google Photos album link and run Sync."
+            : "No photos found in configured /media folder."
+          : cfg.source === "google-photos"
+            ? "Bitte Google-Fotos-Link eintragen und Album synchronisieren."
+            : "Keine Bilder im konfigurierten /media Ordner gefunden.";
+      const fallbackBuf = await buildEmptyStateImage(
+        ctx.logicalWidth,
+        ctx.logicalHeight,
+        msg,
+        ctx.language
+      );
       return {
         kind: "image",
         buffer: fallbackBuf,
@@ -315,10 +327,15 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
       if (matching.length > 0) {
         pool = matching;
       } else if (cfg.orientationFilter === "only-matching") {
+        const noMatchMsg =
+          ctx.language === "en"
+            ? `No matching ${frameIsPortrait ? "portrait" : "landscape"} photos found.`
+            : `Keine passenden ${frameIsPortrait ? "Hochformat" : "Querformat"}-Fotos vorhanden.`;
         const fallbackBuf = await buildEmptyStateImage(
           ctx.logicalWidth,
           ctx.logicalHeight,
-          `Keine passenden ${frameIsPortrait ? "Hochformat" : "Querformat"}-Fotos vorhanden.`
+          noMatchMsg,
+          ctx.language
         );
         return {
           kind: "image",
@@ -416,7 +433,7 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
     }
 
     if (cfg.showCaption) {
-      const cap = await extractCaption(selectedPath, cfg.captionMode, ctx.timezone);
+      const cap = await extractCaption(selectedPath, cfg.captionMode, ctx.timezone, ctx.language);
       const fontSize = Math.max(14, Math.round(Math.min(ctx.logicalWidth, ctx.logicalHeight) * 0.02));
       const textY = ctx.logicalHeight - Math.round((bottomPad - captionBand * 0.25) / 2);
       const textXLeft = isPassepartout ? imgLeft : Math.round(ctx.logicalWidth * 0.04);

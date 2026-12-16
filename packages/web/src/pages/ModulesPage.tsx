@@ -19,6 +19,7 @@ import { api, type ModulePreviewResult } from "../api";
 import { DynamicPluginForm } from "../components/DynamicPluginForm";
 import { EInkPreview } from "../components/EInkPreview";
 import { Switch } from "../components/ui";
+import { useI18n } from "../i18n";
 
 interface ModulesPageProps {
   modules: ModuleInstanceDto[];
@@ -31,6 +32,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   plugins,
   onRefresh,
 }) => {
+  const { lang, tr } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(modules[0]?.id ?? null);
   const [mediaFolders, setMediaFolders] = useState<string[]>([]);
 
@@ -74,7 +76,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       selectedModule.ditherSettings,
       previewOrientation
     );
-  }, [selectedModule?.id]);
+  }, [selectedModule?.id, lang]);
 
   const runPreview = async (
     pluginId: string,
@@ -97,7 +99,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       });
       setPreviewData(res);
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Vorschau fehlgeschlagen");
+      setStatusMsg(
+        err instanceof Error ? err.message : tr("Vorschau fehlgeschlagen", "Preview failed")
+      );
     } finally {
       setPreviewLoading(false);
     }
@@ -130,7 +134,12 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         ditherSettings: dither,
       });
       await onRefresh();
-      setStatusMsg("Modul-Konfiguration & Dithering gespeichert.");
+      setStatusMsg(
+        tr(
+          "Modul-Konfiguration & Spectra-6 Dithering gespeichert.",
+          "Module configuration & Spectra-6 dithering saved."
+        )
+      );
       await runPreview(
         selectedModule.pluginId,
         selectedModule.id,
@@ -140,7 +149,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         previewOrientation
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Fehler beim Speichern");
+      setStatusMsg(
+        err instanceof Error ? err.message : tr("Fehler beim Speichern", "Failed to save")
+      );
     } finally {
       setSaving(false);
     }
@@ -164,7 +175,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         previewOrientation
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Synchronisation fehlgeschlagen");
+      setStatusMsg(
+        err instanceof Error ? err.message : tr("Synchronisation fehlgeschlagen", "Sync failed")
+      );
     } finally {
       setSyncing(false);
     }
@@ -173,7 +186,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   const handleDelete = async (id: string) => {
     if (
       !window.confirm(
-        "Dieses Modul wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt."
+        tr(
+          "Dieses Modul wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt.",
+          "Delete this module instance? Linked schedules will also be removed."
+        )
       )
     ) {
       return;
@@ -191,10 +207,13 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
-          Module & Dithering-Studio
+          {tr("Module & Spectra-6 Dithering", "Modules & Spectra-6 Dithering")}
         </h1>
         <p className="text-sm text-stone-500 dark:text-zinc-400">
-          Konfiguriere Inhalts-Module, synchronisiere Fotoalben und optimiere das Spectra-6 Dithering.
+          {tr(
+            "Konfiguriere deine paperlesspaper OpenPaper Module, synchronisiere Fotoalben und optimiere die Farbwiedergabe.",
+            "Configure your paperlesspaper OpenPaper modules, sync photo albums, and fine-tune Spectra-6 ink dithering."
+          )}
         </p>
       </div>
 
@@ -202,7 +221,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         <div className="space-y-5 lg:col-span-4">
           <div className="studio-card space-y-3 p-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              Konfigurierte Instanzen ({modules.length})
+              {tr("Konfigurierte Instanzen", "Configured Instances")} ({modules.length})
             </h2>
             <div className="space-y-2">
               {modules.map((mod) => {
@@ -238,7 +257,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
           <div className="studio-card space-y-3 p-4">
             <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              Verfügbare Plugins
+              {tr("Verfügbare Plugins", "Available Plugins")}
             </h2>
             <div className="space-y-2.5">
               {plugins.map((plugin) => (
@@ -257,7 +276,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     className="studio-btn-secondary !py-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Instanz hinzufügen
+                    {tr("Instanz hinzufügen", "Add Instance")}
                   </button>
                 </div>
               ))}
@@ -286,7 +305,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 dark:border-blue-400/30 dark:text-blue-300"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-                      {syncing ? "Synchronisiere…" : "Album jetzt synchronisieren"}
+                      {syncing
+                        ? tr("Synchronisiere…", "Syncing…")
+                        : tr("Album jetzt synchronisieren", "Sync Album Now")}
                     </button>
                   )}
                   <button
@@ -295,14 +316,14 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-500/10 dark:border-red-500/30 dark:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Löschen
+                    {tr("Löschen", "Delete")}
                   </button>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  Instanz-Name
+                  {tr("Instanz-Name", "Instance Name")}
                 </label>
                 <input
                   type="text"
@@ -323,12 +344,12 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 <div className="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    Gecachte Google-Fotos-Bilder:{" "}
+                    {tr("Gecachte Google-Fotos-Bilder:", "Cached Google Photos items:")}{" "}
                     <strong>{selectedModule.state.gphotosCount}</strong>
                     {typeof selectedModule.state.lastGPhotosSyncAt === "string" &&
-                      ` (Stand: ${new Date(
+                      ` (${tr("Stand:", "Updated:")} ${new Date(
                         selectedModule.state.lastGPhotosSyncAt
-                      ).toLocaleString("de-DE")})`}
+                      ).toLocaleString(lang === "en" ? "en-US" : "de-DE")})`}
                   </span>
                 </div>
               )}
@@ -339,18 +360,18 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-500" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-zinc-300">
-                      Spectra-6 Dithering & Farboptimierung
+                      {tr("Spectra-6 Dithering & Farboptimierung", "Spectra-6 Dithering & Color Tuning")}
                     </h3>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
-                        { id: "photo-calibrated", label: "Foto (Kalibriert)" },
-                        { id: "photo-vivid", label: "Foto (Kräftig)" },
+                        { id: "photo-calibrated", label: tr("Foto (Kalibriert)", "Photo (Calibrated)") },
+                        { id: "photo-vivid", label: tr("Foto (Kräftig)", "Photo (Vivid)") },
                         { id: "editorial-hybrid", label: "Editorial (Hybrid)" },
-                        { id: "editorial-crisp", label: "Text / Grafik" },
-                        { id: "poster-art", label: "Poster / Kunst" },
+                        { id: "editorial-crisp", label: tr("Text / Grafik", "Text / Crisp") },
+                        { id: "poster-art", label: tr("Poster / Kunst", "Poster / Art") },
                       ] as const
                     ).map((p) => (
                       <button
@@ -372,7 +393,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      Algorithmus
+                      {tr("Algorithmus", "Algorithm")}
                     </label>
                     <select
                       value={dither.algorithm}
@@ -384,16 +405,24 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       }
                       className="studio-input mt-1"
                     >
-                      <option value="floyd-steinberg">Floyd-Steinberg (Standard Foto)</option>
-                      <option value="atkinson">Atkinson (Kontrastreich, Poster)</option>
-                      <option value="stucki">Stucki (Weiche Verläufe)</option>
-                      <option value="nearest">Ohne Dithering (Scharfe Typo)</option>
+                      <option value="floyd-steinberg">
+                        {tr("Floyd-Steinberg (Standard Foto)", "Floyd-Steinberg (Default Photo)")}
+                      </option>
+                      <option value="atkinson">
+                        {tr("Atkinson (Kontrastreich, Poster)", "Atkinson (High Contrast, Poster)")}
+                      </option>
+                      <option value="stucki">
+                        {tr("Stucki (Weiche Verläufe)", "Stucki (Smooth Gradients)")}
+                      </option>
+                      <option value="nearest">
+                        {tr("Ohne Dithering (Scharfe Typo)", "No Dithering (Sharp Typography)")}
+                      </option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      Farbpalette
+                      {tr("Farbpalette", "Color Palette")}
                     </label>
                     <select
                       value={dither.paletteMode}
@@ -405,14 +434,18 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       }
                       className="studio-input mt-1"
                     >
-                      <option value="calibrated">Kalibriert (paperlesspaper Profil)</option>
-                      <option value="vivid">Kräftig (Pure Vollfarben)</option>
+                      <option value="calibrated">
+                        {tr("Kalibriert (paperlesspaper Profil)", "Calibrated (paperlesspaper Profile)")}
+                      </option>
+                      <option value="vivid">
+                        {tr("Kräftig (Pure Vollfarben)", "Vivid (Pure Ink Primaries)")}
+                      </option>
                     </select>
                   </div>
 
                   <div>
                     <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>Belichtung</span>
+                      <span>{tr("Belichtung", "Exposure")}</span>
                       <span className="font-mono">{dither.exposure.toFixed(2)}</span>
                     </label>
                     <input
@@ -430,7 +463,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
                   <div>
                     <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>Kontrast</span>
+                      <span>{tr("Kontrast", "Contrast")}</span>
                       <span className="font-mono">{dither.contrast.toFixed(2)}</span>
                     </label>
                     <input
@@ -448,7 +481,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
                   <div>
                     <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>Sättigung</span>
+                      <span>{tr("Sättigung", "Saturation")}</span>
                       <span className="font-mono">{dither.saturation.toFixed(2)}</span>
                     </label>
                     <input
@@ -470,21 +503,21 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       onChange={(checked) =>
                         setDither((d) => ({ ...d, dynamicRangeCompression: checked }))
                       }
-                      label="Dynamikumfang-Optimierung"
+                      label={tr("Dynamikumfang-Optimierung", "Dynamic Range Compression")}
                     />
                     <Switch
                       checked={dither.serpentine}
                       onChange={(checked) =>
                         setDither((d) => ({ ...d, serpentine: checked }))
                       }
-                      label="Serpentin-Scan"
+                      label={tr("Serpentin-Scan", "Serpentine Scan")}
                     />
                     <Switch
                       checked={dither.snapPureColors}
                       onChange={(checked) =>
                         setDither((d) => ({ ...d, snapPureColors: checked }))
                       }
-                      label="Reine Akzentfarben schützen"
+                      label={tr("Reine Akzentfarben schützen", "Protect Pure Accent Colors")}
                     />
                   </div>
                 </div>
@@ -513,7 +546,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   className="studio-btn-secondary"
                 >
                   <Eye className="h-4 w-4" />
-                  {previewLoading ? "Rendere Vorschau…" : "Vorschau aktualisieren"}
+                  {previewLoading
+                    ? tr("Rendere Vorschau…", "Rendering Preview…")
+                    : tr("Vorschau aktualisieren", "Refresh Preview")}
                 </button>
 
                 <button
@@ -523,7 +558,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   className="studio-btn-primary"
                 >
                   <Save className="h-4 w-4" />
-                  {saving ? "Speichere…" : "Speichern"}
+                  {saving ? tr("Speichere…", "Saving…") : tr("Speichern", "Save")}
                 </button>
               </div>
             </div>
@@ -531,7 +566,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
             <div className="studio-card space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  E-Ink Modul-Vorschau {previewData ? `(${previewData.durationMs} ms)` : ""}
+                  {tr("E-Ink Modul-Vorschau", "E-Ink Module Preview")}{" "}
+                  {previewData ? `(${previewData.durationMs} ms)` : ""}
                 </h3>
                 <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                   {(["portrait", "landscape"] as const).map((o) => (
@@ -555,7 +591,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           : "text-stone-600 dark:text-zinc-400"
                       }`}
                     >
-                      {o === "portrait" ? "Hochformat" : "Querformat"}
+                      {o === "portrait"
+                        ? tr("Hochformat", "Portrait")
+                        : tr("Querformat", "Landscape")}
                     </button>
                   ))}
                 </div>
@@ -574,7 +612,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
           </div>
         ) : (
           <div className="studio-card flex items-center justify-center border-dashed p-12 text-sm text-stone-500 dark:text-zinc-400 lg:col-span-8">
-            Wähle links ein Modul aus oder erstelle eine neue Instanz.
+            {tr(
+              "Wähle links ein Modul aus oder erstelle eine neue Instanz.",
+              "Select a module instance on the left or add a new plugin."
+            )}
           </div>
         )}
       </div>

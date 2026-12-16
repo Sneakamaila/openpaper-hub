@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AppLanguage } from "@openpaper/shared";
 import type { OpenPaperPlugin } from "../types.js";
 import { escapeHtml, getIsoWeekNumber, truncateText } from "../utils/htmlHelpers.js";
 import { cachedPluginData, fetchTextWithTimeout } from "../utils/httpCache.js";
@@ -69,9 +70,9 @@ async function loadMergedFeeds(feedUrlsRaw: string, cacheRoot: string): Promise<
   return merged;
 }
 
-function formatPubTime(item: RssItem, timeZone: string): string {
+function formatPubTime(item: RssItem, timeZone: string, lang: AppLanguage = "de"): string {
   if (!item.timestampMs) return "";
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "de-DE", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -142,19 +143,38 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
   defaultConfig: NewspaperConfigSchema.parse({}),
 
   async render(ctx) {
+    const lang = ctx.language;
+    const isEn = lang === "en";
+    const locale = isEn ? "en-US" : "de-DE";
     const now = new Date();
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 22 : 48;
 
+    const effectiveMastheadTitle =
+      isEn && ctx.config.mastheadTitle === "DER MORGENKURIER"
+        ? "THE MORNING DISPATCH"
+        : ctx.config.mastheadTitle;
+    const effectiveMastheadSubtitle =
+      isEn &&
+      ctx.config.mastheadSubtitle ===
+        "Unabhängige Tagesübersicht für Politik, Wirtschaft & Weltgeschehen"
+        ? "Independent Daily Briefing · World, Business & Tech"
+        : ctx.config.mastheadSubtitle;
+    const effectiveFeeds =
+      isEn && ctx.config.feedUrls === DEFAULT_FEEDS
+        ? "https://feeds.bbci.co.uk/news/world/rss.xml"
+        : ctx.config.feedUrls;
+
     const [items, weather] = await Promise.all([
-      loadMergedFeeds(ctx.config.feedUrls, ctx.pluginCacheDir),
+      loadMergedFeeds(effectiveFeeds, ctx.pluginCacheDir),
       ctx.config.showWeatherBox && !isSmall
         ? fetchWeatherBundle({
             location: ctx.config.weatherLocation,
             forecastDays: 3,
             timezone: ctx.timezone,
             cacheRoot: ctx.pluginCacheDir,
+            lang,
           }).catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -178,7 +198,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
         })
       : null;
 
-    const dateFull = new Intl.DateTimeFormat("de-DE", {
+    const dateFull = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       weekday: "long",
       day: "numeric",
@@ -186,6 +206,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
       year: "numeric",
     }).format(now);
     const kw = getIsoWeekNumber(now, ctx.timezone);
+    const weekLabel = isEn ? `WK ${kw}` : `KW ${kw}`;
 
     const weatherEarHtml = weather
       ? `<div class="ear-right">
@@ -194,13 +215,15 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
             <div class="ear-wx-temp">${Math.round(weather.current.temp)}°C · ${escapeHtml(
           weather.locationName
         )}</div>
-            <div class="ear-wx-sub">${escapeHtml(describeWmoCode(weather.current.code).label)}</div>
+            <div class="ear-wx-sub">${escapeHtml(describeWmoCode(weather.current.code, lang).label)}</div>
           </div>
         </div>`
-      : `<div class="ear-right"><div class="ear-wx-temp">KW ${kw}</div><div class="ear-wx-sub">Tagesausgabe</div></div>`;
+      : `<div class="ear-right"><div class="ear-wx-temp">${weekLabel}</div><div class="ear-wx-sub">${
+          isEn ? "Daily Edition" : "Tagesausgabe"
+        }</div></div>`;
 
     const html = `<!DOCTYPE html>
-<html lang="de">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8"/>
 <style>
@@ -422,16 +445,16 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
         ${
           !isSmall
             ? `<div class="ear-left">
-                <strong>Ausgabe · KW ${kw}</strong>
+                <strong>${isEn ? `Edition · ${weekLabel}` : `Ausgabe · ${weekLabel}`}</strong>
                 <div>${escapeHtml(dateFull)}</div>
               </div>`
             : ""
         }
         <div class="title-wrap">
-          <div class="title">${escapeHtml(ctx.config.mastheadTitle)}</div>
+          <div class="title">${escapeHtml(effectiveMastheadTitle)}</div>
           ${
-            ctx.config.mastheadSubtitle && !isSmall
-              ? `<div class="subtitle">${escapeHtml(ctx.config.mastheadSubtitle)}</div>`
+            effectiveMastheadSubtitle && !isSmall
+              ? `<div class="subtitle">${escapeHtml(effectiveMastheadSubtitle)}</div>`
               : ""
           }
         </div>
@@ -439,7 +462,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
       </div>
       <div class="dateline">
         <span>${escapeHtml(dateFull)}</span>
-        <span>${selected.length} Meldungen</span>
+        <span>${selected.length} ${isEn ? "Stories" : "Meldungen"}</span>
       </div>
     </header>
 
@@ -447,22 +470,28 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
       lead
         ? `<section class="lead">
             <div>
-              <div class="kicker">Titelthema · ${escapeHtml(lead.source)}</div>
+              <div class="kicker">${isEn ? "Top Story" : "Titelthema"} · ${escapeHtml(lead.source)}</div>
               <h1>${escapeHtml(truncateText(lead.title, 110))}</h1>
               <p>${escapeHtml(truncateText(lead.description || lead.title, isLandscape ? 300 : 340))}</p>
               <div class="lead-meta">${
-                formatPubTime(lead, ctx.timezone)
-                  ? `Veröffentlicht um ${formatPubTime(lead, ctx.timezone)} Uhr`
-                  : "Aktuelle Eilmeldung"
+                formatPubTime(lead, ctx.timezone, lang)
+                  ? isEn
+                    ? `Published at ${formatPubTime(lead, ctx.timezone, lang)}`
+                    : `Veröffentlicht um ${formatPubTime(lead, ctx.timezone, lang)} Uhr`
+                  : isEn
+                    ? "Latest Breaking Report"
+                    : "Aktuelle Eilmeldung"
               }</div>
             </div>
             ${
               leadPhotoDataUri
-                ? `<div class="lead-photo-frame"><img src="${leadPhotoDataUri}" alt="Titelbild"/></div>`
+                ? `<div class="lead-photo-frame"><img src="${leadPhotoDataUri}" alt="Lead photo"/></div>`
                 : ""
             }
           </section>`
-        : `<section class="lead"><div><h1>Keine Feed-Einträge geladen</h1><p>Bitte überprüfe deine RSS-Feed-URLs in den Modul-Einstellungen.</p></div></section>`
+        : isEn
+          ? `<section class="lead"><div><h1>No feed entries loaded</h1><p>Please check your RSS/Atom feed URLs in module settings.</p></div></section>`
+          : `<section class="lead"><div><h1>Keine Feed-Einträge geladen</h1><p>Bitte überprüfe deine RSS-Feed-URLs in den Modul-Einstellungen.</p></div></section>`
     }
 
     <section class="lower">
@@ -470,8 +499,8 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
         .map(
           (item) => `<article class="col-article">
             <div class="art-tag">${escapeHtml(item.source)}${
-              formatPubTime(item, ctx.timezone)
-                ? ` · ${formatPubTime(item, ctx.timezone)}`
+              formatPubTime(item, ctx.timezone, lang)
+                ? ` · ${formatPubTime(item, ctx.timezone, lang)}`
                 : ""
             }</div>
             <h2>${escapeHtml(truncateText(item.title, 95))}</h2>
@@ -483,15 +512,17 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
       ${
         ticker.length > 0 && !isSmall
           ? `<aside class="ticker-box">
-              <div class="ticker-head">Kurz gemeldet</div>
+              <div class="ticker-head">${isEn ? "In Brief" : "Kurz gemeldet"}</div>
               <div class="ticker-list">
                 ${ticker
                   .map(
                     (t) => `<div class="ticker-item">
                       <strong>${escapeHtml(truncateText(t.title, 85))}</strong>
                       <span>${escapeHtml(t.source)}${
-                      formatPubTime(t, ctx.timezone)
-                        ? ` · ${formatPubTime(t, ctx.timezone)} Uhr`
+                      formatPubTime(t, ctx.timezone, lang)
+                        ? isEn
+                          ? ` · ${formatPubTime(t, ctx.timezone, lang)}`
+                          : ` · ${formatPubTime(t, ctx.timezone, lang)} Uhr`
                         : ""
                     }</span>
                     </div>`
@@ -504,7 +535,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     </section>
 
     <footer class="footer">
-      <span>OpenPaper Hub · Druckfrisch gerendert</span>
+      <span>OpenPaper Hub · ${isEn ? "Freshly typeset" : "Druckfrisch gerendert"}</span>
       <span>${escapeHtml(ctx.timezone)}</span>
     </footer>
   </div>

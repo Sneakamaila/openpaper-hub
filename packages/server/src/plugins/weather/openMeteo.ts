@@ -1,3 +1,4 @@
+import type { AppLanguage } from "@openpaper/shared";
 import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
 
 export interface ResolvedLocation {
@@ -44,22 +45,26 @@ export interface WeatherBundle {
   fetchedAt: string;
 }
 
-export function describeWmoCode(code: number): {
+export function describeWmoCode(
+  code: number,
+  lang: AppLanguage = "de"
+): {
   label: string;
   kind: "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "storm";
 } {
-  if (code === 0) return { label: "Klar & Sonnig", kind: "clear" };
-  if (code === 1) return { label: "Überwiegend klar", kind: "partly" };
-  if (code === 2) return { label: "Leicht bewölkt", kind: "partly" };
-  if (code === 3) return { label: "Bedeckt", kind: "cloudy" };
-  if (code === 45 || code === 48) return { label: "Nebel", kind: "fog" };
-  if (code >= 51 && code <= 57) return { label: "Nieselregen", kind: "drizzle" };
+  const isEn = lang === "en";
+  if (code === 0) return { label: isEn ? "Clear & Sunny" : "Klar & Sonnig", kind: "clear" };
+  if (code === 1) return { label: isEn ? "Mostly Clear" : "Überwiegend klar", kind: "partly" };
+  if (code === 2) return { label: isEn ? "Partly Cloudy" : "Leicht bewölkt", kind: "partly" };
+  if (code === 3) return { label: isEn ? "Overcast" : "Bedeckt", kind: "cloudy" };
+  if (code === 45 || code === 48) return { label: isEn ? "Fog" : "Nebel", kind: "fog" };
+  if (code >= 51 && code <= 57) return { label: isEn ? "Drizzle" : "Nieselregen", kind: "drizzle" };
   if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82))
-    return { label: "Regen", kind: "rain" };
+    return { label: isEn ? "Rain" : "Regen", kind: "rain" };
   if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-    return { label: "Schneefall", kind: "snow" };
-  if (code >= 95) return { label: "Gewitter", kind: "storm" };
-  return { label: "Wechselhaft", kind: "cloudy" };
+    return { label: isEn ? "Snowfall" : "Schneefall", kind: "snow" };
+  if (code >= 95) return { label: isEn ? "Thunderstorm" : "Gewitter", kind: "storm" };
+  return { label: isEn ? "Variable" : "Wechselhaft", kind: "cloudy" };
 }
 
 export function renderSpectraWeatherIcon(code: number, sizePx: number, isDay = true): string {
@@ -145,7 +150,8 @@ export async function resolveLocation(
   locationName: string,
   latOverride: number | undefined,
   lonOverride: number | undefined,
-  cacheRoot: string
+  cacheRoot: string,
+  lang: AppLanguage = "de"
 ): Promise<ResolvedLocation> {
   if (
     typeof latOverride === "number" &&
@@ -164,12 +170,12 @@ export async function resolveLocation(
   const query = locationName.trim() || "Berlin";
   const { data } = await cachedPluginData<ResolvedLocation>(
     cacheRoot,
-    `geo-${query.toLowerCase()}`,
+    `geo-${lang}-${query.toLowerCase()}`,
     7 * 24 * 60 * 60 * 1000,
     async () => {
       const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
         query
-      )}&count=1&language=de&format=json`;
+      )}&count=1&language=${lang}&format=json`;
       const res = await fetchJsonWithTimeout<{
         results?: Array<{
           name: string;
@@ -181,7 +187,9 @@ export async function resolveLocation(
       }>(url);
       const first = res.results?.[0];
       if (!first) {
-        throw new Error(`Ort "${query}" nicht gefunden.`);
+        throw new Error(
+          lang === "en" ? `Location "${query}" not found.` : `Ort "${query}" nicht gefunden.`
+        );
       }
       return {
         name: first.name,
@@ -229,18 +237,22 @@ export async function fetchWeatherBundle(params: {
   forecastDays?: number;
   timezone: string;
   cacheRoot: string;
+  lang?: AppLanguage;
 }): Promise<WeatherBundle> {
+  const lang = params.lang ?? "de";
+  const locale = lang === "en" ? "en-US" : "de-DE";
   const loc = await resolveLocation(
     params.location,
     params.latitude,
     params.longitude,
-    params.cacheRoot
+    params.cacheRoot,
+    lang
   );
   const days = Math.max(3, Math.min(7, params.forecastDays ?? 5));
 
   const { data } = await cachedPluginData<WeatherBundle>(
     params.cacheRoot,
-    `wx-${loc.latitude.toFixed(3)}-${loc.longitude.toFixed(3)}-${days}`,
+    `wx-${lang}-${loc.latitude.toFixed(3)}-${loc.longitude.toFixed(3)}-${days}`,
     20 * 60 * 1000,
     async () => {
       const url =
@@ -276,14 +288,16 @@ export async function fetchWeatherBundle(params: {
         const d = new Date(`${dateIso}T12:00:00Z`);
         const weekdayShort =
           idx === 0
-            ? "Heute"
-            : new Intl.DateTimeFormat("de-DE", {
+            ? lang === "en"
+              ? "Today"
+              : "Heute"
+            : new Intl.DateTimeFormat(locale, {
                 weekday: "short",
                 timeZone: "UTC",
               })
                 .format(d)
                 .replace(/\.$/, "");
-        const dateShort = new Intl.DateTimeFormat("de-DE", {
+        const dateShort = new Intl.DateTimeFormat(locale, {
           day: "2-digit",
           month: "2-digit",
           timeZone: "UTC",

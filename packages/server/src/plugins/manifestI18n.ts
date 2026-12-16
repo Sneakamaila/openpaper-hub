@@ -1,0 +1,244 @@
+import type { AppLanguage, PluginFieldSchema, PluginManifest } from "@openpaper/shared";
+
+interface FieldI18n {
+  label?: string;
+  description?: string;
+  placeholder?: string;
+  defaultValue?: unknown;
+  options?: Record<string, string>;
+}
+
+interface PluginI18n {
+  name: string;
+  description: string;
+  fields: Record<string, FieldI18n>;
+}
+
+const EN_MANIFESTS: Record<string, PluginI18n> = {
+  testcard: {
+    name: "Spectra-6 Calibration Card",
+    description:
+      "High-contrast welcome and calibration test card featuring solid Spectra-6 ink bars, gradient strip, and live frame telemetry.",
+    fields: {
+      headline: { label: "Headline" },
+      subtitle: {
+        label: "Subtitle",
+        defaultValue: "paperlesspaper OpenPaper Control Hub",
+      },
+      showColorBars: { label: "Show Spectra-6 color bars & gradient strip" },
+      showDeviceTelemetry: { label: "Show frame status & battery telemetry" },
+    },
+  },
+  slideshow: {
+    name: "Photo Slideshow",
+    description:
+      "High-resolution photo gallery from your Unraid share (/media) or a shared Google Photos album with museum mat and orientation filtering.",
+    fields: {
+      source: {
+        label: "Photo Source",
+        options: {
+          local: "Local Unraid folder (/media)",
+          "google-photos": "Shared Google Photos album",
+          combined: "Combined (Unraid + Google Photos)",
+        },
+      },
+      localSubfolder: {
+        label: "Subfolder in /media",
+        placeholder: "e.g. Vacation/2026 (empty = entire /media share)",
+      },
+      googlePhotosUrl: {
+        label: "Google Photos Album Link",
+        description:
+          "Public link-shared Google Photos album. Periodically synced and cached in the background.",
+      },
+      syncIntervalMinutes: { label: "Album Sync Interval (minutes)" },
+      order: {
+        label: "Playback Order",
+        options: {
+          shuffle: "Shuffle (no repeats until full cycle completes)",
+          sequential: "Sequential / alphabetical",
+        },
+      },
+      orientationFilter: {
+        label: "Orientation Filter",
+        options: {
+          "prefer-matching": "Prefer matching orientation (Portrait/Landscape)",
+          "only-matching": "Only show matching orientation",
+          all: "Show all photos",
+        },
+      },
+      fitMode: {
+        label: "Framing & Layout",
+        options: {
+          "contain-passepartout": "Museum Mat (white border + hairline frame)",
+          cover: "Full-bleed fill (Cover / Crop)",
+          "contain-clean": "Fit completely (no border line)",
+        },
+      },
+      showCaption: { label: "Show subtle photo title / EXIF date caption" },
+      captionMode: {
+        label: "Caption Content",
+        options: {
+          "date-and-name": "Capture date & title",
+          "date-only": "Date only",
+          "filename-only": "Filename only",
+        },
+      },
+    },
+  },
+  weather: {
+    name: "Weather (Open-Meteo)",
+    description:
+      "Accurate local forecast without API keys, featuring an 18-hour temperature/rain curve and multi-day outlook.",
+    fields: {
+      location: {
+        label: "Location / City",
+        placeholder: "e.g. Berlin, Munich, London",
+      },
+      latitude: { label: "Latitude Override (optional, 0 = automatic)" },
+      longitude: { label: "Longitude Override (optional, 0 = automatic)" },
+      forecastDays: { label: "Forecast Days" },
+      showHourlyChart: { label: "Show 18-hour temperature & rain chart" },
+      showDetails: { label: "Feels-like temp, wind speed, humidity & sun times" },
+    },
+  },
+  newspaper: {
+    name: "Newspaper (Front Page / RSS)",
+    description:
+      "Classic broadsheet front page built from any RSS/Atom feeds with lead photo, summaries, and weather ear box.",
+    fields: {
+      mastheadTitle: {
+        label: "Masthead Title",
+        defaultValue: "THE MORNING DISPATCH",
+      },
+      mastheadSubtitle: {
+        label: "Subtitle",
+        defaultValue: "Independent Daily Briefing · World, Business & Tech",
+      },
+      feedUrls: {
+        label: "RSS / Atom Feed URLs (one per line)",
+        defaultValue: "https://feeds.bbci.co.uk/news/world/rss.xml",
+        description: "Supports multiple feeds merged chronologically.",
+      },
+      maxArticles: { label: "Number of Articles on Front Page" },
+      showLeadPhoto: { label: "Show lead article photo" },
+      showWeatherBox: { label: "Show top-right weather box" },
+      weatherLocation: { label: "Weather Location" },
+    },
+  },
+  calendar: {
+    name: "Calendar (iCal / ICS)",
+    description:
+      "Multi-calendar agenda, weekly, or monthly wall view for Google, Apple iCloud, Nextcloud, or custom ICS feeds with optional German public holidays.",
+    fields: {
+      title: { label: "Calendar Title", defaultValue: "Family Calendar" },
+      viewMode: {
+        label: "View Mode",
+        options: {
+          agenda: "Agenda (Upcoming Events)",
+          month: "Monthly Wall Calendar",
+          week: "7-Day Weekly Planner",
+        },
+      },
+      daysAhead: { label: "Agenda Lookahead (days)" },
+      showGermanHolidays: { label: "Show German public holidays" },
+      bundesland: {
+        label: "German Federal State (regional holidays)",
+        options: {
+          "DE-ALL": "Nationwide holidays only",
+          BW: "Baden-Württemberg",
+          BY: "Bavaria",
+          BE: "Berlin",
+          BB: "Brandenburg",
+          HB: "Bremen",
+          HH: "Hamburg",
+          HE: "Hesse",
+          MV: "Mecklenburg-Vorpommern",
+          NI: "Lower Saxony",
+          NW: "North Rhine-Westphalia",
+          RP: "Rhineland-Palatinate",
+          SL: "Saarland",
+          SN: "Saxony",
+          ST: "Saxony-Anhalt",
+          SH: "Schleswig-Holstein",
+          TH: "Thuringia",
+        },
+      },
+      cal1Name: { label: "Calendar 1 Name (Blue)", defaultValue: "Personal" },
+      cal1Url: {
+        label: "Calendar 1 ICS URL (encrypted)",
+        placeholder: "https://... or webcal://...",
+      },
+      cal2Name: { label: "Calendar 2 Name (Red)", defaultValue: "Work" },
+      cal2Url: { label: "Calendar 2 ICS URL (encrypted)" },
+      cal3Name: { label: "Calendar 3 Name (Green)", defaultValue: "Waste / Home" },
+      cal3Url: { label: "Calendar 3 ICS URL (encrypted)" },
+      cal4Name: { label: "Calendar 4 Name (Yellow)", defaultValue: "Family" },
+      cal4Url: { label: "Calendar 4 ICS URL (encrypted)" },
+    },
+  },
+  wikipedia: {
+    name: "Wikipedia · Featured Article",
+    description:
+      "Daily Wikipedia Featured Article in an editorial encyclopedia layout with photo, 'On This Day' history, and QR code.",
+    fields: {
+      language: {
+        label: "Wikipedia Edition",
+        options: {
+          auto: "Follow system language (DE / EN)",
+          de: "German (de.wikipedia.org)",
+          en: "English (en.wikipedia.org)",
+        },
+      },
+      showImage: { label: "Include article photograph" },
+      showOnThisDay: { label: "Show historical 'On This Day' events" },
+      showQrCode: { label: "Show QR code to full article" },
+    },
+  },
+  animal: {
+    name: "Animal of the Day (Encyclopedia)",
+    description:
+      "Natural history plate featuring 60 curated species with live Wikipedia photograph, profile stats, IUCN status & fun fact.",
+    fields: {
+      selectionMode: {
+        label: "Selection Mode",
+        options: {
+          daily: "Rotates daily (Animal of the Day)",
+          random: "Random on every render",
+        },
+      },
+      showFunFact: { label: "Show 'Did You Know?' box" },
+      showConservationStatus: { label: "Show IUCN conservation status badge" },
+      showQrCode: { label: "Show QR code to Wikipedia entry" },
+    },
+  },
+};
+
+export function localizeManifest(manifest: PluginManifest, lang: AppLanguage): PluginManifest {
+  if (lang === "de") return manifest;
+  const spec = EN_MANIFESTS[manifest.id];
+  if (!spec) return manifest;
+
+  const localizedFields: PluginFieldSchema[] = manifest.fields.map((field) => {
+    const fSpec = spec.fields[field.key];
+    if (!fSpec) return field;
+    return {
+      ...field,
+      label: fSpec.label ?? field.label,
+      description: fSpec.description ?? field.description,
+      placeholder: fSpec.placeholder ?? field.placeholder,
+      defaultValue: fSpec.defaultValue !== undefined ? fSpec.defaultValue : field.defaultValue,
+      options: field.options?.map((opt) => ({
+        ...opt,
+        label: fSpec.options?.[opt.value] ?? opt.label,
+      })),
+    };
+  });
+
+  return {
+    ...manifest,
+    name: spec.name,
+    description: spec.description,
+    fields: localizedFields,
+  };
+}

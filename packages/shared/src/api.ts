@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { BatteryChemistrySchema, type BatteryEstimate } from "./battery.js";
-import { DisplayModelSchema, LandscapeRotationSchema, OrientationModeSchema } from "./displays.js";
+import type { ChangelogEntry } from "./changelog.js";
+import {
+  AppLanguageSchema,
+  DisplayModelSchema,
+  FrameColorIdSchema,
+  LandscapeRotationSchema,
+  OrientationModeSchema,
+  type AppLanguage,
+  type FrameColorId,
+} from "./displays.js";
 import type { PluginManifest } from "./plugin.js";
 import { DitherSettingsSchema, type DitherSettings } from "./spectra6.js";
 
@@ -9,9 +18,10 @@ export const DeviceCreateSchema = z.object({
     .string()
     .min(1)
     .max(24)
-    .regex(/^[a-z0-9-]+$/i, "Nur Buchstaben, Zahlen und Bindestrich erlaubt"),
+    .regex(/^[a-z0-9-]+$/i, "Only letters, numbers, and hyphens allowed"),
   name: z.string().min(1).max(64),
   model: DisplayModelSchema.default("epd13"),
+  frameColor: FrameColorIdSchema.default("natural-ash"),
   orientationMode: OrientationModeSchema.default("portrait"),
   landscapeRotation: LandscapeRotationSchema.default(90),
   batteryChemistry: BatteryChemistrySchema.default("nimh"),
@@ -48,6 +58,7 @@ export interface DeviceDto {
   slug: string;
   name: string;
   model: "epd13" | "epd7";
+  frameColor: FrameColorId;
   orientationMode: "portrait" | "landscape" | "auto";
   landscapeRotation: 90 | 270;
   batteryChemistry: "nimh" | "alkaline";
@@ -212,8 +223,49 @@ export interface SimulateWakeupResult {
   moduleName: string | null;
 }
 
+export const SystemLogLevelSchema = z.enum(["info", "warn", "error"]);
+export type SystemLogLevel = z.infer<typeof SystemLogLevelSchema>;
+
+export const SystemLogCategorySchema = z.enum([
+  "system",
+  "gateway",
+  "render",
+  "worker",
+  "device",
+  "module",
+  "schedule",
+]);
+export type SystemLogCategory = z.infer<typeof SystemLogCategorySchema>;
+
+export interface SystemLogEntryDto {
+  id: number;
+  timestamp: string;
+  level: SystemLogLevel;
+  category: SystemLogCategory;
+  deviceId: string | null;
+  message: string;
+  details: Record<string, unknown> | null;
+}
+
+export interface SystemLogsResponseDto {
+  entries: SystemLogEntryDto[];
+  counts: {
+    total: number;
+    info: number;
+    warn: number;
+    error: number;
+  };
+  retentionDays: number;
+}
+
+export const SystemSettingsUpdateSchema = z.object({
+  language: AppLanguageSchema,
+});
+export type SystemSettingsUpdateInput = z.infer<typeof SystemSettingsUpdateSchema>;
+
 export interface SystemInfoDto {
   version: string;
+  language: AppLanguage;
   timezone: string;
   port: number;
   publicBaseUrl: string;
@@ -223,4 +275,5 @@ export interface SystemInfoDto {
   chromePath: string | null;
   uptimeSeconds: number;
   plugins: PluginManifest[];
+  changelog: ChangelogEntry[];
 }

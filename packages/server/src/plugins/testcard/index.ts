@@ -58,10 +58,12 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
   configSchema: TestcardConfigSchema,
   defaultConfig: TestcardConfigSchema.parse({}),
   async render(ctx) {
+    const lang = ctx.language;
+    const locale = lang === "en" ? "en-US" : "de-DE";
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
     const pad = isSmall ? 24 : 56;
-    const nowText = new Intl.DateTimeFormat("de-DE", {
+    const nowText = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
       dateStyle: "medium",
       timeStyle: "short",
@@ -70,21 +72,40 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
     const dev = ctx.device;
     const batteryLine = dev?.lastVoltageMv
       ? `${(dev.lastVoltageMv / 1000).toFixed(2)} V (${dev.battery.percent ?? "?"}%)`
-      : "Noch kein Wakeup erfasst";
+      : lang === "en"
+        ? "No wakeup recorded yet"
+        : "Noch kein Wakeup erfasst";
     const rssiLine = dev?.lastRssi !== null && dev?.lastRssi !== undefined ? `${dev.lastRssi} dBm` : "—";
     const fwLine = dev?.lastFirmwareVersion ? `v${dev.lastFirmwareVersion}` : "Offline Firmware";
 
-    const colorSwatches = [
-      { label: "SCHWARZ", hex: "#000000", fg: "#FFFFFF" },
-      { label: "WEISS", hex: "#FFFFFF", fg: "#000000", border: true },
-      { label: "ROT", hex: "#FF0000", fg: "#FFFFFF" },
-      { label: "GELB", hex: "#FFFF00", fg: "#000000" },
-      { label: "BLAU", hex: "#0000FF", fg: "#FFFFFF" },
-      { label: "GRÜN", hex: "#00FF00", fg: "#000000" },
-    ];
+    const subtitle =
+      lang === "en" &&
+      (ctx.config.subtitle === "Lokale Unraid E-Paper Zentrale" ||
+        ctx.config.subtitle === "Bereit für deinen Open Paper L")
+        ? "paperlesspaper OpenPaper Control Hub"
+        : ctx.config.subtitle;
+
+    const colorSwatches =
+      lang === "en"
+        ? [
+            { label: "BLACK", hex: "#000000", fg: "#FFFFFF" },
+            { label: "WHITE", hex: "#FFFFFF", fg: "#000000", border: true },
+            { label: "RED", hex: "#FF0000", fg: "#FFFFFF" },
+            { label: "YELLOW", hex: "#FFFF00", fg: "#000000" },
+            { label: "BLUE", hex: "#0000FF", fg: "#FFFFFF" },
+            { label: "GREEN", hex: "#00FF00", fg: "#000000" },
+          ]
+        : [
+            { label: "SCHWARZ", hex: "#000000", fg: "#FFFFFF" },
+            { label: "WEISS", hex: "#FFFFFF", fg: "#000000", border: true },
+            { label: "ROT", hex: "#FF0000", fg: "#FFFFFF" },
+            { label: "GELB", hex: "#FFFF00", fg: "#000000" },
+            { label: "BLAU", hex: "#0000FF", fg: "#FFFFFF" },
+            { label: "GRÜN", hex: "#00FF00", fg: "#000000" },
+          ];
 
     const html = `<!DOCTYPE html>
-<html lang="de">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8" />
 <style>
@@ -227,13 +248,21 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
   <div class="frame">
     <div class="header">
       <div>
-        <div class="kicker">Spectra 6 · E-Paper Testbild</div>
+        <div class="kicker">${lang === "en" ? "Spectra 6 · E-Paper Test Card" : "Spectra 6 · E-Paper Testbild"}</div>
         <h1>${escapeHtml(ctx.config.headline)}</h1>
-        <div class="subtitle">${escapeHtml(ctx.config.subtitle)}</div>
+        <div class="subtitle">${escapeHtml(subtitle)}</div>
       </div>
       <div class="badge-dim">
         ${ctx.logicalWidth} × ${ctx.logicalHeight}
-        <span>${ctx.orientation === "portrait" ? "HOCHFORMAT" : "QUERFORMAT"} · ${escapeHtml(dev?.model ?? "epd13")}</span>
+        <span>${
+          lang === "en"
+            ? ctx.orientation === "portrait"
+              ? "PORTRAIT"
+              : "LANDSCAPE"
+            : ctx.orientation === "portrait"
+              ? "HOCHFORMAT"
+              : "QUERFORMAT"
+        } · ${escapeHtml(dev?.model ?? "epd13")}</span>
       </div>
     </div>
 
@@ -241,7 +270,9 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
       ${
         ctx.config.showColorBars
           ? `<div>
-              <div class="section-label">6 Native Spectra-6 Tintenfarben</div>
+              <div class="section-label">${
+                lang === "en" ? "6 Native Spectra-6 Ink Colors" : "6 Native Spectra-6 Tintenfarben"
+              }</div>
               <div class="swatches">
                 ${colorSwatches
                   .map(
@@ -260,23 +291,27 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
       ${
         ctx.config.showDeviceTelemetry
           ? `<div>
-              <div class="section-label">Gerätestatus & Batterie-Telemetrie</div>
+              <div class="section-label">${
+                lang === "en" ? "Frame Status & Battery Telemetry" : "Gerätestatus & Batterie-Telemetrie"
+              }</div>
               <div class="typo-card">
                 <div>
-                  <div class="stat-label">Gerät & Kanal</div>
-                  <div class="stat-val accent-blue">${escapeHtml(dev?.name ?? "Open Paper L")}</div>
+                  <div class="stat-label">${lang === "en" ? "Frame & Channel" : "Gerät & Kanal"}</div>
+                  <div class="stat-val accent-blue">${escapeHtml(dev?.name ?? "OpenPaper L")}</div>
                 </div>
                 <div>
-                  <div class="stat-label">Batterie</div>
+                  <div class="stat-label">${lang === "en" ? "Battery" : "Batterie"}</div>
                   <div class="stat-val accent-red">${escapeHtml(batteryLine)}</div>
                 </div>
                 <div>
-                  <div class="stat-label">WLAN / Firmware</div>
+                  <div class="stat-label">${lang === "en" ? "Wi-Fi / Firmware" : "WLAN / Firmware"}</div>
                   <div class="stat-val">${escapeHtml(rssiLine)} · ${escapeHtml(fwLine)}</div>
                 </div>
                 <div>
-                  <div class="stat-label">Betriebsart</div>
-                  <div class="stat-val"><span class="accent-green">100% BATTERIE</span></div>
+                  <div class="stat-label">${lang === "en" ? "Power Mode" : "Betriebsart"}</div>
+                  <div class="stat-val"><span class="accent-green">${
+                    lang === "en" ? "100% BATTERY" : "100% BATTERIE"
+                  }</span></div>
                 </div>
               </div>
             </div>`
@@ -285,7 +320,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
     </div>
 
     <div class="footer">
-      <div>Gerendert: ${escapeHtml(nowText)} (${escapeHtml(ctx.timezone)})</div>
+      <div>${lang === "en" ? "Rendered" : "Gerendert"}: ${escapeHtml(nowText)} (${escapeHtml(ctx.timezone)})</div>
       <div class="pill">/d/${escapeHtml(dev?.slug ?? "1")}/i.bmp</div>
     </div>
   </div>

@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   DeviceCreateInput,
   DeviceDto,
   DeviceTimelineDto,
@@ -15,6 +16,7 @@ import type {
   SimulateWakeupInput,
   SimulateWakeupResult,
   SystemInfoDto,
+  SystemLogsResponseDto,
   TelemetryLogDto,
 } from "@openpaper/shared";
 
@@ -50,7 +52,22 @@ export interface ModulePreviewResult {
 }
 
 export const api = {
-  getSystemInfo: () => request<SystemInfoDto>("/api/system/info"),
+  getSystemInfo: (lang?: AppLanguage) =>
+    request<SystemInfoDto>(lang ? `/api/system/info?lang=${encodeURIComponent(lang)}` : "/api/system/info"),
+  updateSystemSettings: (input: { language: AppLanguage }) =>
+    request<{ language: AppLanguage; updated: boolean }>("/api/system/settings", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  getSystemLogs: (params?: { level?: string; category?: string; search?: string; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.level) qs.set("level", params.level);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const q = qs.toString();
+    return request<SystemLogsResponseDto>(`/api/system/logs${q ? `?${q}` : ""}`);
+  },
   getMediaDirs: () =>
     request<{ mediaDir: string; exists: boolean; folders: string[] }>(
       "/api/system/media-dirs"
@@ -122,18 +139,28 @@ export const api = {
     request<{ deleted: boolean }>(`/api/schedules/${id}`, { method: "DELETE" }),
 };
 
-export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso) return "Noch nie";
+export function formatRelativeTime(
+  iso: string | null | undefined,
+  lang: AppLanguage = "de"
+): string {
+  if (!iso) return lang === "en" ? "Never" : "Noch nie";
   const diffSec = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
   const abs = Math.abs(diffSec);
-  const rtf = new Intl.RelativeTimeFormat("de-DE", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(lang === "en" ? "en-US" : "de-DE", { numeric: "auto" });
   if (abs < 60) return rtf.format(diffSec, "second");
   if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
   return rtf.format(Math.round(diffSec / 86400), "day");
 }
 
-export function formatDurationSeconds(sec: number): string {
+export function formatDurationSeconds(sec: number, lang: AppLanguage = "de"): string {
+  if (lang === "en") {
+    if (sec < 60) return `${sec} s`;
+    if (sec < 3600) return `${Math.round(sec / 60)} min`;
+    const h = Math.floor(sec / 3600);
+    const m = Math.round((sec % 3600) / 60);
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
   if (sec < 60) return `${sec} s`;
   if (sec < 3600) return `${Math.round(sec / 60)} Min.`;
   const h = Math.floor(sec / 3600);
