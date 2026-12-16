@@ -10,7 +10,7 @@
 [![GHCR Image](https://img.shields.io/badge/ghcr.io-openpaper--hub-blue?logo=docker)](https://github.com/Sneakamaila/openpaper-hub/pkgs/container/openpaper-hub)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2020-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Monorepo-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange.svg)](./LICENSE)
 
 </div>
 
@@ -253,6 +253,12 @@ Each plugin lives in `packages/server/src/plugins/<plugin-id>/index.ts` and impl
 
 ## License
 
-Licensed under the [MIT License](./LICENSE).
+Licensed under the [**PolyForm Noncommercial License 1.0.0**](./LICENSE) (`PolyForm-Noncommercial-1.0.0`).
+
+OpenPaper Hub is free to use, modify, and share for **personal, hobby, educational, and other noncommercial purposes**. **Selling, reselling, or any commercial use** of this software or derivative works is prohibited without explicit written permission from the copyright holder.
+
+```text
+Required Notice: Copyright (c) 2026 Sneakamaila — OpenPaper Hub (https://github.com/Sneakamaila/openpaper-hub)
+```
 
 *Built for **paperlesspaper** OpenPaper hardware — independent community project, not affiliated with or endorsed by paperlesspaper.*

@@ -2,7 +2,7 @@
   "name": "openpaper-hub",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Modular, battery-first Docker control hub with studio Web UI for paperlesspaper OpenPaper E-Ink frames",
   "workspaces": [
     "packages/shared",
