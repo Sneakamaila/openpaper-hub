@@ -81,7 +81,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
           {loading && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-sm">
               <div className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/15 shadow-xl">
-                {tr("Rendere Spectra-6 Vorschau…", "Rendering Spectra-6 preview…")}
+                {tr("Aktualisiere Vorschau…", "Updating preview…")}
               </div>
             </div>
           )}

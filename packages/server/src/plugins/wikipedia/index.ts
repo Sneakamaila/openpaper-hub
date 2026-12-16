@@ -51,7 +51,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     id: "wikipedia",
     name: "Wikipedia · Artikel des Tages",
     description:
-      "Täglicher Wikipedia-Featured-Artikel im hochwertigen Enzyklopädie-Layout inkl. Foto, 'Was geschah heute?' und QR-Code.",
+      "Täglicher Wikipedia-Artikel des Tages im hochwertigen Enzyklopädie-Layout inkl. Foto, 'Was geschah heute?' und QR-Code.",
     category: "info",
     icon: "BookOpen",
     recommendedPreset: "editorial-hybrid",

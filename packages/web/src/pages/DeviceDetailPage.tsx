@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  DISPLAY_PROFILES,
   resolveFrameColorForModel,
   type DeviceDto,
   type FrameColorId,
@@ -24,7 +25,12 @@ import { BatteryChart } from "../components/BatteryChart";
 import { EInkPreview } from "../components/EInkPreview";
 import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
-import { Switch } from "../components/ui";
+import {
+  formatVoltageVolts,
+  formatWakeupReason,
+  Switch,
+  Time24Input,
+} from "../components/ui";
 import { useI18n } from "../i18n";
 
 interface DeviceDetailPageProps {
@@ -67,6 +73,25 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const [httpAuthUser, setHttpAuthUser] = useState(device.httpAuthUser);
   const [httpAuthPassword, setHttpAuthPassword] = useState("");
   const [pinId, setPinId] = useState(device.pinnedModuleInstanceId ?? "");
+
+  const intervalPresets =
+    lang === "en"
+      ? [
+          { sec: 900, label: "15m" },
+          { sec: 1800, label: "30m" },
+          { sec: 3600, label: "1h" },
+          { sec: 10800, label: "3h" },
+          { sec: 21600, label: "6h" },
+          { sec: 86400, label: "24h" },
+        ]
+      : [
+          { sec: 900, label: "15 Min." },
+          { sec: 1800, label: "30 Min." },
+          { sec: 3600, label: "1 Std." },
+          { sec: 10800, label: "3 Std." },
+          { sec: 21600, label: "6 Std." },
+          { sec: 86400, label: "24 Std." },
+        ];
 
   const loadTelemetry = async () => {
     const rows = await api.getDeviceTelemetry(device.id);
@@ -131,8 +156,8 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
       setHttpAuthPassword("");
       setSaveMessage(
         tr(
-          "Geräteeinstellungen gespeichert und neu gerendert.",
-          "Frame settings saved and re-rendered."
+          "Einstellungen gespeichert und Anzeige aktualisiert.",
+          "Frame settings saved and screen updated."
         )
       );
       await onUpdated();
@@ -178,7 +203,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const handleDelete = async () => {
     if (
       !window.confirm(
-        tr(`Rahmen "${device.name}" wirklich löschen?`, `Delete frame "${device.name}"?`)
+        tr(`Rahmen „${device.name}“ wirklich entfernen?`, `Remove frame "${device.name}"?`)
       )
     ) {
       return;
@@ -197,21 +222,23 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={onBack} className="studio-btn-secondary">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <button type="button" onClick={onBack} className="studio-btn-secondary shrink-0">
             <ArrowLeft className="h-4 w-4" />
             {tr("Übersicht", "Overview")}
           </button>
-          <div>
-            <h1 className="text-2xl font-bold text-stone-900 dark:text-white">{device.name}</h1>
-            <p className="font-mono text-xs text-stone-500 dark:text-zinc-400">
-              /{device.slug} · ETag {device.renderCache?.etag ?? "—"} ·{" "}
-              {device.renderCache?.renderDurationMs ?? "—"} ms
+          <div className="min-w-0 w-full sm:w-auto">
+            <h1 className="break-words text-xl font-bold text-stone-900 sm:text-2xl dark:text-white">
+              {device.name}
+            </h1>
+            <p className="text-xs text-stone-500 dark:text-zinc-400">
+              <span className="font-mono">/{device.slug}</span> ·{" "}
+              {DISPLAY_PROFILES[model].shortName}
             </p>
             {device.activeRotation && !device.pinnedModuleInstanceId && (
-              <div className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
-                <Repeat className="h-3 w-3" />
+              <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                <Repeat className="h-3 w-3 shrink-0" />
                 Rotation {device.activeRotation.currentIndex + 1}/
                 {device.activeRotation.totalModules} · {tr("Nächstes:", "Next:")}{" "}
                 {device.activeRotation.nextModuleName}
@@ -220,7 +247,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <button
             type="button"
             onClick={() => void handleRender()}
@@ -228,7 +255,9 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             className="studio-btn-primary"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${rendering ? "animate-spin" : ""}`} />
-            {tr("Jetzt neu rendern", "Render Now")}
+            {rendering
+              ? tr("Aktualisiere…", "Refreshing…")
+              : tr("Jetzt aktualisieren", "Refresh now")}
           </button>
           {device.activeRotation && !device.pinnedModuleInstanceId && (
             <button
@@ -240,7 +269,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               <SkipForward className="h-3.5 w-3.5" />
               {rotating
                 ? tr("Wechsle…", "Switching…")
-                : tr("Nächstes Motiv", "Next Module")}
+                : tr("Nächstes Motiv", "Next Screen")}
             </button>
           )}
           <a
@@ -248,17 +277,17 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             className="studio-btn-secondary"
           >
             <Download className="h-3.5 w-3.5" />
-            {tr("4-Bit BMP laden", "Download 4-Bit BMP")}
+            {tr("Bild laden", "Download BMP")}
           </a>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <div className="studio-card space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-                {tr("paperlesspaper Rahmen-Vorschau", "paperlesspaper Frame Preview")}
+                {tr("Vorschau", "Frame Preview")}
               </h2>
 
               <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
@@ -290,7 +319,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
 
             {previewKind === "frame" ? (
-              <div className="gallery-stage flex flex-col items-center justify-center rounded-2xl border border-stone-200/80 p-6 dark:border-white/[0.08]">
+              <div className="gallery-stage flex flex-col items-center justify-center rounded-2xl border border-stone-200/80 p-5 sm:p-6 dark:border-white/[0.08]">
                 <FrameMockup
                   device={device}
                   size="hero"
@@ -319,12 +348,12 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
           <div className="studio-card space-y-3 p-5">
             <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-              {tr("Schnell-Pin (Zeitplan übersteuern)", "Quick Pin (Override Schedule)")}
+              {tr("Anzeige festpinnen", "Pin Screen")}
             </h2>
             <p className="text-xs text-stone-500 dark:text-zinc-400">
               {tr(
-                "Zeigt ein Modul sofort dauerhaft an, bis der Pin wieder gelöst wird.",
-                "Continuously locks a chosen module onto this frame until unpinned."
+                "Zeigt eine Anzeige dauerhaft an und pausiert den Zeitplan, bis du sie wieder löst.",
+                "Continuously locks one screen onto this frame and pauses schedules until unpinned."
               )}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -334,11 +363,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 className="studio-input min-w-0 flex-1"
               >
                 <option value="">
-                  {tr("— Zeitplan folgt Automatik —", "— Follow active schedule —")}
+                  {tr("— Automatisch per Zeitplan —", "— Follow active schedule —")}
                 </option>
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ({m.pluginId})
+                    {m.name}
                   </option>
                 ))}
               </select>
@@ -346,16 +375,16 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 type="button"
                 disabled={!pinId || rendering}
                 onClick={() => void handleApplyPin(pinId || null)}
-                className="studio-btn-primary"
+                className="studio-btn-primary shrink-0"
               >
                 <Pin className="h-3.5 w-3.5" />
-                {tr("Anpinnen", "Pin")}
+                {tr("Festpinnen", "Pin")}
               </button>
               {device.pinnedModuleInstanceId && (
                 <button
                   type="button"
                   onClick={() => void handleApplyPin(null)}
-                  className="studio-btn-secondary"
+                  className="studio-btn-secondary shrink-0"
                 >
                   <PinOff className="h-3.5 w-3.5" />
                   {tr("Lösen", "Unpin")}
@@ -367,26 +396,26 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="studio-card space-y-5 p-6 lg:col-span-7"
+          className="studio-card min-w-0 space-y-5 p-5 sm:p-6 lg:col-span-7"
         >
-          <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3 dark:border-white/[0.08]">
             <h2 className="text-base font-bold text-stone-900 dark:text-white">
-              {tr("Hardware, Rahmenoptik & Remote-Einstellungen", "Hardware, Finish & Remote Settings")}
+              {tr("Rahmen, Optik & Verhalten", "Frame, Finish & Behavior")}
             </h2>
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-500 dark:text-red-400"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-red-600 hover:text-red-500 dark:text-red-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              {tr("Gerät löschen", "Delete Frame")}
+              {tr("Rahmen entfernen", "Remove Frame")}
             </button>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Gerätename", "Frame Name")}
+                {tr("Rahmenname", "Frame Name")}
               </label>
               <input
                 type="text"
@@ -399,7 +428,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                URL-Slug
+                {tr("Kurz-Adresse (URL)", "Short Address (URL)")}
               </label>
               <input
                 type="text"
@@ -438,13 +467,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               >
                 <option value="portrait">{tr("Hochformat", "Portrait")}</option>
                 <option value="landscape">{tr("Querformat", "Landscape")}</option>
-                <option value="auto">{tr("Automatisch (via Lagesensor)", "Automatic (Sensor)")}</option>
+                <option value="auto">{tr("Automatisch (Lagesensor)", "Automatic (Sensor)")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Querformat-Drehung", "Landscape Rotation")}
+                {tr("Drehung im Querformat", "Landscape Rotation")}
               </label>
               <select
                 value={landscapeRotation}
@@ -457,8 +486,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Standard-Intervall (Sekunden)", "Default Interval (Seconds)")}
+              <label className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                <span>{tr("Standard-Intervall (Sek.)", "Default Interval (sec)")}</span>
+                <span className="font-mono text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+                  = {formatDurationSeconds(defaultIntervalSec, lang)}
+                </span>
               </label>
               <input
                 type="number"
@@ -466,8 +498,24 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 max={2592000}
                 value={defaultIntervalSec}
                 onChange={(e) => setDefaultIntervalSec(Number(e.target.value))}
-                className="studio-input mt-1"
+                className="studio-input mt-1 font-mono tabular-nums"
               />
+              <div className="mt-1.5 grid grid-cols-3 gap-1 sm:grid-cols-6">
+                {intervalPresets.map((p) => (
+                  <button
+                    key={p.sec}
+                    type="button"
+                    onClick={() => setDefaultIntervalSec(p.sec)}
+                    className={`rounded-lg px-1.5 py-1 text-[10.5px] font-semibold transition ${
+                      defaultIntervalSec === p.sec
+                        ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                        : "bg-stone-100 text-stone-600 hover:bg-stone-200 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:bg-white/10"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -477,12 +525,12 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
           <div className="studio-subcard space-y-4 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              {tr("Batterie-Intelligenz & Nachtruhe", "Battery Intelligence & Quiet Hours")}
+              {tr("Batterie-Sparmodus & Nachtruhe", "Battery Saver & Quiet Hours")}
             </h3>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Zelltyp (AA / AAA)", "Cell Chemistry")}
+                  {tr("Batterietyp (AA / AAA)", "Battery Type")}
                 </label>
                 <select
                   value={batteryChemistry}
@@ -494,8 +542,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Eco-Schwelle (mV)", "Eco Threshold (mV)")}
+                <label className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                  <span>{tr("Sparmodus ab (mV)", "Eco Threshold (mV)")}</span>
+                  <span className="font-mono text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+                    {formatVoltageVolts(ecoVoltageMv, lang)}
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -504,12 +555,12 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   step={50}
                   value={ecoVoltageMv}
                   onChange={(e) => setEcoVoltageMv(Number(e.target.value))}
-                  className="studio-input mt-1"
+                  className="studio-input mt-1 font-mono tabular-nums"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Eco-Faktor (Intervall ×)", "Eco Multiplier (Interval ×)")}
+                  {tr("Intervall-Faktor", "Interval Multiplier")}
                 </label>
                 <input
                   type="number"
@@ -518,7 +569,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   step={0.5}
                   value={ecoMultiplier}
                   onChange={(e) => setEcoMultiplier(Number(e.target.value))}
-                  className="studio-input mt-1"
+                  className="studio-input mt-1 font-mono tabular-nums"
                 />
               </div>
             </div>
@@ -526,10 +577,10 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <Switch
               checked={ecoModeEnabled}
               onChange={setEcoModeEnabled}
-              label={tr("Eco-Modus aktiv", "Eco Mode Enabled")}
+              label={tr("Sparmodus aktiv", "Eco Mode Enabled")}
               description={tr(
-                `Streckt Schlafintervalle automatisch ab ${ecoVoltageMv} mV um Faktor ${ecoMultiplier}×.`,
-                `Automatically extends sleep intervals below ${ecoVoltageMv} mV by ${ecoMultiplier}×.`
+                `Verdoppelt bzw. streckt Pausen unter ${formatVoltageVolts(ecoVoltageMv, lang)} um Faktor ${ecoMultiplier}×.`,
+                `Extends refresh intervals below ${formatVoltageVolts(ecoVoltageMv, lang)} by ${ecoMultiplier}×.`
               )}
             />
 
@@ -539,32 +590,32 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 onChange={setQuietHoursEnabled}
                 label={tr("Nachtruhe aktivieren", "Enable Quiet Hours")}
                 description={tr(
-                  "Überspringt geplante Wakeups in der Nacht komplett für maximale Akkulaufzeit.",
-                  "Skips overnight scheduled wakeups completely to maximize battery runtime."
+                  "Überspringt geplante Abrufe in der Nacht komplett für maximale Akkulaufzeit.",
+                  "Skips overnight scheduled refreshes completely to maximize battery life."
                 )}
               />
               {quietHoursEnabled && (
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      {tr("Start", "Start")}
+                    <label className="mb-1 block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                      {tr("Start (24h)", "Start (24h)")}
                     </label>
-                    <input
-                      type="time"
+                    <Time24Input
                       value={quietStart}
-                      onChange={(e) => setQuietStart(e.target.value)}
-                      className="studio-input mt-1"
+                      onChange={setQuietStart}
+                      ariaLabel={tr("Nachtruhe Start", "Quiet hours start")}
+                      placeholder="22:30"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      {tr("Ende", "End")}
+                    <label className="mb-1 block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                      {tr("Ende (24h)", "End (24h)")}
                     </label>
-                    <input
-                      type="time"
+                    <Time24Input
                       value={quietEnd}
-                      onChange={(e) => setQuietEnd(e.target.value)}
-                      className="studio-input mt-1"
+                      onChange={setQuietEnd}
+                      ariaLabel={tr("Nachtruhe Ende", "Quiet hours end")}
+                      placeholder="06:45"
                     />
                   </div>
                 </div>
@@ -573,39 +624,44 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           </div>
 
           <div className="studio-subcard space-y-3 p-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              Remote-Settings JSON (/d/{slug}/s.json)
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                {tr("Geräte-Einstellungen per WLAN", "Device Settings via Wi-Fi")}
+              </h3>
+              <code className="font-mono text-[11px] text-stone-400 dark:text-zinc-500">
+                /d/{slug}/s.json
+              </code>
+            </div>
             <Switch
               checked={autoRotation}
               onChange={setAutoRotation}
-              label={tr("Auto-Rotation (Lagesensor)", "Auto-Rotation (Sensor)")}
+              label={tr("Automatische Drehung (Lagesensor)", "Auto-Rotation (Sensor)")}
             />
             <Switch
               checked={motionWakeup}
               onChange={setMotionWakeup}
-              label={tr("Bewegungs-Wakeup", "Motion Wakeup")}
+              label={tr("Bei Bewegung aktualisieren", "Refresh on Motion")}
               description={tr(
-                "Weckt den Rahmen bei Bewegung (höherer Stromverbrauch).",
+                "Aktualisiert den Rahmen bei Erschütterung (höherer Stromverbrauch).",
                 "Wakes the frame on motion detection (higher battery drain)."
               )}
             />
             <div className="grid gap-3 pt-2 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("HTTP Basic Auth Benutzer (optional)", "HTTP Basic Auth User (optional)")}
+                  {tr("Zugangsschutz Benutzer (optional)", "Access Username (optional)")}
                 </label>
                 <input
                   type="text"
                   value={httpAuthUser}
                   onChange={(e) => setHttpAuthUser(e.target.value)}
-                  placeholder={tr("Leer = offen im LAN", "Empty = open on LAN")}
+                  placeholder={tr("Leer = offen im Heimnetz", "Empty = open on LAN")}
                   className="studio-input mt-1"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("HTTP Basic Auth Passwort", "HTTP Basic Auth Password")}{" "}
+                  {tr("Zugangsschutz Passwort", "Access Password")}{" "}
                   {device.hasHttpAuthPassword ? tr("(gesetzt)", "(set)") : ""}
                 </label>
                 <input
@@ -636,15 +692,15 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         </form>
       </div>
 
-      <div className="studio-card space-y-5 p-6">
+      <div className="studio-card space-y-5 p-5 sm:p-6">
         <div>
           <h2 className="text-base font-bold text-stone-900 dark:text-white">
-            {tr("Batterie- & Telemetrie-Verlauf", "Battery & Telemetry History")}
+            {tr("Batterie- & Verbindungsverlauf", "Battery & Check-in History")}
           </h2>
           <p className="text-xs text-stone-500 dark:text-zinc-400">
             {tr(
-              "Spannungswerte vor WLAN-Aktivierung und Antwortzeiten des Gateways.",
-              "Voltage readings measured before Wi-Fi radio activation and gateway response latency."
+              "Gemessene Batteriespannung vor dem WLAN-Aufbau und Antwortzeiten des Servers.",
+              "Battery voltage measured before Wi-Fi radio activation and server response latency."
             )}
           </p>
         </div>
@@ -652,59 +708,90 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         <BatteryChart logs={telemetry} ecoVoltageMv={device.ecoVoltageMv} />
 
         {telemetry.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-stone-200 text-stone-500 dark:border-white/[0.08] dark:text-zinc-400">
-                  <th className="py-2 pr-4">{tr("Zeitpunkt", "Timestamp")}</th>
-                  <th className="py-2 pr-4">{tr("Grund", "Reason")}</th>
-                  <th className="py-2 pr-4">{tr("Batterie", "Battery")}</th>
-                  <th className="py-2 pr-4">{tr("WLAN", "Wi-Fi")}</th>
-                  <th className="py-2 pr-4">HTTP</th>
-                  <th className="py-2 pr-4">{tr("Nächster Schlaf", "Next Sleep")}</th>
-                  <th className="py-2">{tr("Antwortzeit", "Response")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-white/[0.06]">
-                {telemetry.slice(0, 20).map((t) => (
-                  <tr key={t.id}>
-                    <td className="py-2.5 pr-4 font-medium text-stone-800 dark:text-zinc-200">
+          <>
+            {/* Mobile Compact Cards */}
+            <div className="space-y-2.5 md:hidden">
+              {telemetry.slice(0, 20).map((t) => (
+                <div key={t.id} className="studio-subcard space-y-1.5 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-medium tabular-nums text-stone-800 dark:text-zinc-200">
                       {new Date(t.timestamp).toLocaleString(lang === "en" ? "en-US" : "de-DE")}
-                      {t.isSimulated && (
-                        <span className="ml-1.5 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
-                          Sim
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 text-stone-600 dark:text-zinc-400">
-                      {t.wakeupReason ?? "—"}
-                    </td>
-                    <td className="py-2.5 pr-4 font-mono tabular-nums">
-                      {t.voltageMv ? `${(t.voltageMv / 1000).toFixed(2)} V` : "—"}
-                    </td>
-                    <td className="py-2.5 pr-4 font-mono tabular-nums">
-                      {t.rssi !== null ? `${t.rssi} dBm` : "—"}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-mono font-bold ${
-                          t.httpStatus === 304
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
-                        }`}
-                      >
-                        {t.httpStatus}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4">{formatDurationSeconds(t.sleepSecondsSent, lang)}</td>
-                    <td className="py-2.5 font-mono tabular-nums text-stone-500 dark:text-zinc-400">
-                      {t.responseMs} ms
-                    </td>
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        t.httpStatus === 304
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                      }`}
+                    >
+                      HTTP {t.httpStatus}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-600 dark:text-zinc-400">
+                    <span className="font-mono font-bold text-stone-900 dark:text-zinc-100">
+                      {t.voltageMv ? formatVoltageVolts(t.voltageMv, lang) : "—"}
+                    </span>
+                    <span className="font-mono">{t.rssi !== null ? `${t.rssi} dBm` : "—"}</span>
+                    <span>{formatWakeupReason(t.wakeupReason, lang)}</span>
+                    <span>
+                      {tr("Pause:", "Next:")} {formatDurationSeconds(t.sleepSecondsSent, lang)}
+                    </span>
+                    <span className="font-mono">{t.responseMs} ms</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-stone-200 text-stone-500 dark:border-white/[0.08] dark:text-zinc-400">
+                    <th className="py-2 pr-4">{tr("Zeitpunkt", "Timestamp")}</th>
+                    <th className="py-2 pr-4">{tr("Auslöser", "Trigger")}</th>
+                    <th className="py-2 pr-4">{tr("Batterie", "Battery")}</th>
+                    <th className="py-2 pr-4">{tr("WLAN", "Wi-Fi")}</th>
+                    <th className="py-2 pr-4">HTTP</th>
+                    <th className="py-2 pr-4">{tr("Nächste Pause", "Next Interval")}</th>
+                    <th className="py-2">{tr("Antwortzeit", "Response")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-stone-100 dark:divide-white/[0.06]">
+                  {telemetry.slice(0, 20).map((t) => (
+                    <tr key={t.id}>
+                      <td className="py-2.5 pr-4 font-medium text-stone-800 dark:text-zinc-200">
+                        {new Date(t.timestamp).toLocaleString(lang === "en" ? "en-US" : "de-DE")}
+                      </td>
+                      <td className="py-2.5 pr-4 text-stone-600 dark:text-zinc-400">
+                        {formatWakeupReason(t.wakeupReason, lang)}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono tabular-nums">
+                        {t.voltageMv ? formatVoltageVolts(t.voltageMv, lang) : "—"}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono tabular-nums">
+                        {t.rssi !== null ? `${t.rssi} dBm` : "—"}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-mono font-bold ${
+                            t.httpStatus === 304
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                          }`}
+                        >
+                          {t.httpStatus}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-4">{formatDurationSeconds(t.sleepSecondsSent, lang)}</td>
+                      <td className="py-2.5 font-mono tabular-nums text-stone-500 dark:text-zinc-400">
+                        {t.responseMs} ms
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

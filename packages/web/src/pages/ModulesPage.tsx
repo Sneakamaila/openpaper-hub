@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   Plus,
   RefreshCw,
   Save,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   DITHER_PRESET_DEFAULTS,
+  type AppLanguage,
   type DitherPreset,
   type DitherSettings,
   type ModuleInstanceDto,
@@ -27,6 +31,39 @@ interface ModulesPageProps {
   onRefresh: () => Promise<void>;
 }
 
+const SHORT_BASE_NAMES: Record<string, { de: string; en: string }> = {
+  testcard: { de: "Testbild", en: "Test Card" },
+  slideshow: { de: "Bilder-Slideshow", en: "Photo Slideshow" },
+  weather: { de: "Wetter", en: "Weather" },
+  newspaper: { de: "Tageszeitung", en: "Newspaper" },
+  calendar: { de: "Kalender", en: "Calendar" },
+  wikipedia: { de: "Wikipedia", en: "Wikipedia" },
+  animal: { de: "Tier des Tages", en: "Animal of the Day" },
+};
+
+function getShortPluginLabel(
+  pluginId: string,
+  plugins: PluginManifest[],
+  lang: AppLanguage
+): string {
+  const mapped = SHORT_BASE_NAMES[pluginId];
+  if (mapped) return mapped[lang];
+  return plugins.find((p) => p.id === pluginId)?.name ?? pluginId;
+}
+
+function getSmartDefaultName(
+  plugin: PluginManifest,
+  existing: ModuleInstanceDto[],
+  lang: AppLanguage
+): string {
+  const base = getShortPluginLabel(plugin.id, [plugin], lang);
+  const existingNames = new Set(existing.map((m) => m.name.trim().toLowerCase()));
+  if (!existingNames.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (existingNames.has(`${base} ${n}`.toLowerCase())) n++;
+  return `${base} ${n}`;
+}
+
 export const ModulesPage: React.FC<ModulesPageProps> = ({
   modules,
   plugins,
@@ -35,6 +72,9 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   const { lang, tr } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(modules[0]?.id ?? null);
   const [mediaFolders, setMediaFolders] = useState<string[]>([]);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [creatingPluginId, setCreatingPluginId] = useState<string | null>(null);
+  const [advancedDitherOpen, setAdvancedDitherOpen] = useState(false);
 
   const selectedModule = modules.find((m) => m.id === selectedId) ?? modules[0] ?? null;
   const selectedPlugin = selectedModule
@@ -108,19 +148,25 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   };
 
   const handleCreateFromPlugin = async (plugin: PluginManifest) => {
-    const defaultCfg: Record<string, unknown> = {};
-    for (const f of plugin.fields) {
-      if (f.defaultValue !== undefined) defaultCfg[f.key] = f.defaultValue;
+    setCreatingPluginId(plugin.id);
+    try {
+      const defaultCfg: Record<string, unknown> = {};
+      for (const f of plugin.fields) {
+        if (f.defaultValue !== undefined) defaultCfg[f.key] = f.defaultValue;
+      }
+      const created = await api.createModule({
+        pluginId: plugin.id,
+        name: getSmartDefaultName(plugin, modules, lang),
+        config: defaultCfg,
+        ditherSettings: DITHER_PRESET_DEFAULTS[plugin.recommendedPreset],
+        enabled: true,
+      });
+      await onRefresh();
+      setSelectedId(created.id);
+      setShowAddModal(false);
+    } finally {
+      setCreatingPluginId(null);
     }
-    const created = await api.createModule({
-      pluginId: plugin.id,
-      name: `${plugin.name} #${modules.filter((m) => m.pluginId === plugin.id).length + 1}`,
-      config: defaultCfg,
-      ditherSettings: DITHER_PRESET_DEFAULTS[plugin.recommendedPreset],
-      enabled: true,
-    });
-    await onRefresh();
-    setSelectedId(created.id);
   };
 
   const handleSave = async () => {
@@ -136,8 +182,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       await onRefresh();
       setStatusMsg(
         tr(
-          "Modul-Konfiguration & Spectra-6 Dithering gespeichert.",
-          "Module configuration & Spectra-6 dithering saved."
+          "Anzeige und Bildeinstellungen gespeichert.",
+          "Screen settings & image style saved."
         )
       );
       await runPreview(
@@ -187,8 +233,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     if (
       !window.confirm(
         tr(
-          "Dieses Modul wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt.",
-          "Delete this module instance? Linked schedules will also be removed."
+          "Diese Anzeige wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt.",
+          "Delete this screen? Linked schedules will also be removed."
         )
       )
     ) {
@@ -205,94 +251,110 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
-          {tr("Module & Spectra-6 Dithering", "Modules & Spectra-6 Dithering")}
-        </h1>
-        <p className="text-sm text-stone-500 dark:text-zinc-400">
-          {tr(
-            "Konfiguriere deine paperlesspaper OpenPaper Module, synchronisiere Fotoalben und optimiere die Farbwiedergabe.",
-            "Configure your paperlesspaper OpenPaper modules, sync photo albums, and fine-tune Spectra-6 ink dithering."
-          )}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
+            {tr("Anzeigen & Studio", "Screens & Studio")}
+          </h1>
+          <p className="text-sm text-stone-500 dark:text-zinc-400">
+            {tr(
+              "Verwalte deine Inhalte für OpenPaper L & 7, synchronisiere Fotoalben und prüfe die E-Ink Vorschau.",
+              "Manage your content for OpenPaper L & 7, sync photo albums, and inspect the E-Ink preview."
+            )}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAddModal(true)}
+          className="studio-btn-primary shrink-0"
+        >
+          <Plus className="h-4 w-4" />
+          {tr("Neue Anzeige", "Add Screen")}
+        </button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-4">
+        {/* Left Sidebar: My Screens */}
+        <div className="min-w-0 lg:col-span-4">
           <div className="studio-card space-y-3 p-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              {tr("Konfigurierte Instanzen", "Configured Instances")} ({modules.length})
-            </h2>
-            <div className="space-y-2">
-              {modules.map((mod) => {
-                const isActive = selectedModule?.id === mod.id;
-                return (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    onClick={() => setSelectedId(mod.id)}
-                    className={`w-full rounded-xl border p-3 text-left transition ${
-                      isActive
-                        ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                        : "border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold">{mod.name}</span>
-                      <span
-                        className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                          isActive
-                            ? "bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950"
-                            : "bg-stone-200 text-stone-700 dark:bg-white/10 dark:text-zinc-300"
-                        }`}
-                      >
-                        {mod.pluginId}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                {tr("Meine Anzeigen", "My Screens")} ({modules.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2.5 py-1 text-[11px] font-semibold text-stone-700 transition hover:bg-stone-200 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:bg-white/[0.12]"
+              >
+                <Plus className="h-3 w-3" />
+                {tr("Hinzufügen", "Add")}
+              </button>
             </div>
-          </div>
 
-          <div className="studio-card space-y-3 p-4">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-              {tr("Verfügbare Plugins", "Available Plugins")}
-            </h2>
-            <div className="space-y-2.5">
-              {plugins.map((plugin) => (
-                <div key={plugin.id} className="studio-subcard space-y-2.5 p-3.5">
-                  <div>
-                    <div className="text-sm font-bold text-stone-900 dark:text-white">
-                      {plugin.name}
-                    </div>
-                    <p className="mt-0.5 text-xs text-stone-500 dark:text-zinc-400">
-                      {plugin.description}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCreateFromPlugin(plugin)}
-                    className="studio-btn-secondary !py-1.5"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {tr("Instanz hinzufügen", "Add Instance")}
-                  </button>
-                </div>
-              ))}
-            </div>
+            {modules.length === 0 ? (
+              <div className="studio-subcard space-y-3 p-5 text-center">
+                <p className="text-xs text-stone-500 dark:text-zinc-400">
+                  {tr(
+                    "Noch keine Anzeige angelegt.",
+                    "No screens created yet."
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(true)}
+                  className="studio-btn-primary"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {tr("Vorlage wählen", "Choose Template")}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {modules.map((mod) => {
+                  const isActive = selectedModule?.id === mod.id;
+                  const typeLabel = getShortPluginLabel(mod.pluginId, plugins, lang);
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => setSelectedId(mod.id)}
+                      className={`w-full rounded-xl border p-3 text-left transition ${
+                        isActive
+                          ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                          : "border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-bold">{mod.name}</span>
+                        <span
+                          className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ${
+                            isActive
+                              ? "bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950"
+                              : "bg-stone-200 text-stone-700 dark:bg-white/10 dark:text-zinc-300"
+                          }`}
+                        >
+                          {typeLabel}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
+        {/* Right Workspace: Editor + Preview */}
         {selectedModule && selectedPlugin ? (
-          <div className="space-y-6 lg:col-span-8">
-            <div className="studio-card space-y-5 p-6">
+          <div className="min-w-0 space-y-6 lg:col-span-8">
+            <div className="studio-card space-y-5 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4 dark:border-white/[0.08]">
-                <div>
-                  <span className="font-mono text-xs font-semibold uppercase text-stone-400 dark:text-zinc-500">
-                    Plugin: {selectedPlugin.id}
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-stone-500 dark:text-zinc-400">
+                    {tr("Vorlage:", "Template:")} {selectedPlugin.name}
                   </span>
-                  <h2 className="text-lg font-bold text-stone-900 dark:text-white">
+                  <h2 className="truncate text-lg font-bold text-stone-900 dark:text-white">
                     {selectedModule.name}
                   </h2>
                 </div>
@@ -306,8 +368,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
                       {syncing
-                        ? tr("Synchronisiere…", "Syncing…")
-                        : tr("Album jetzt synchronisieren", "Sync Album Now")}
+                        ? tr("Gleiche ab…", "Syncing…")
+                        : tr("Album jetzt abgleichen", "Sync Album Now")}
                     </button>
                   )}
                   <button
@@ -316,14 +378,14 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-500/10 dark:border-red-500/30 dark:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    {tr("Löschen", "Delete")}
+                    {tr("Entfernen", "Remove")}
                   </button>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Instanz-Name", "Instance Name")}
+                  {tr("Name der Anzeige", "Screen Name")}
                 </label>
                 <input
                   type="text"
@@ -344,7 +406,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 <div className="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    {tr("Gecachte Google-Fotos-Bilder:", "Cached Google Photos items:")}{" "}
+                    {tr("Zwischengespeicherte Google-Fotos:", "Cached Google Photos items:")}{" "}
                     <strong>{selectedModule.state.gphotosCount}</strong>
                     {typeof selectedModule.state.lastGPhotosSyncAt === "string" &&
                       ` (${tr("Stand:", "Updated:")} ${new Date(
@@ -354,173 +416,189 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 </div>
               )}
 
-              {/* Dithering Studio */}
-              <div className="studio-subcard space-y-4 p-4">
+              {/* Image Style & Collapsible Advanced Fine-Tuning */}
+              <div className="studio-subcard space-y-3.5 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-500" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-zinc-300">
-                      {tr("Spectra-6 Dithering & Farboptimierung", "Spectra-6 Dithering & Color Tuning")}
+                      {tr("Bild- & Farbdarstellung", "Image & Color Style")}
                     </h3>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: "photo-calibrated", label: tr("Foto (Kalibriert)", "Photo (Calibrated)") },
-                        { id: "photo-vivid", label: tr("Foto (Kräftig)", "Photo (Vivid)") },
-                        { id: "editorial-hybrid", label: "Editorial (Hybrid)" },
-                        { id: "editorial-crisp", label: tr("Text / Grafik", "Text / Crisp") },
-                        { id: "poster-art", label: tr("Poster / Kunst", "Poster / Art") },
-                      ] as const
-                    ).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => applyPreset(p.id)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                          dither.preset === p.id
-                            ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                            : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100 dark:bg-white/[0.05] dark:text-zinc-300 dark:ring-white/10 dark:hover:bg-white/10"
-                        }`}
+                  <button
+                    type="button"
+                    onClick={() => setAdvancedDitherOpen((v) => !v)}
+                    aria-expanded={advancedDitherOpen}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-stone-600 transition hover:bg-stone-200/70 dark:text-zinc-300 dark:hover:bg-white/[0.08]"
+                  >
+                    {tr("Feinabstimmung (Erweitert)", "Advanced Fine-Tuning")}
+                    {advancedDitherOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "photo-calibrated", label: tr("Foto natürlich", "Natural Photo") },
+                      { id: "photo-vivid", label: tr("Foto kräftig", "Vivid Photo") },
+                      { id: "editorial-hybrid", label: tr("Text & Foto", "Text & Photo") },
+                      { id: "editorial-crisp", label: tr("Klare Grafik", "Crisp Graphic") },
+                      { id: "poster-art", label: tr("Poster", "Poster Art") },
+                    ] as const
+                  ).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applyPreset(p.id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                        dither.preset === p.id
+                          ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                          : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100 dark:bg-white/[0.05] dark:text-zinc-300 dark:ring-white/10 dark:hover:bg-white/10"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                {advancedDitherOpen && (
+                  <div className="grid gap-4 border-t border-stone-200/80 pt-3.5 sm:grid-cols-2 dark:border-white/[0.08]">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        {tr("Raster-Verfahren", "Dithering Method")}
+                      </label>
+                      <select
+                        value={dither.algorithm}
+                        onChange={(e) =>
+                          setDither((d) => ({
+                            ...d,
+                            algorithm: e.target.value as DitherSettings["algorithm"],
+                          }))
+                        }
+                        className="studio-input mt-1"
                       >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                        <option value="floyd-steinberg">
+                          {tr("Floyd-Steinberg (Standard Foto)", "Floyd-Steinberg (Default Photo)")}
+                        </option>
+                        <option value="atkinson">
+                          {tr("Atkinson (Kontrastreich)", "Atkinson (High Contrast)")}
+                        </option>
+                        <option value="stucki">
+                          {tr("Stucki (Weiche Verläufe)", "Stucki (Smooth Gradients)")}
+                        </option>
+                        <option value="nearest">
+                          {tr("Ohne Rasterung (Scharfe Schrift)", "No Dithering (Sharp Text)")}
+                        </option>
+                      </select>
+                    </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      {tr("Algorithmus", "Algorithm")}
-                    </label>
-                    <select
-                      value={dither.algorithm}
-                      onChange={(e) =>
-                        setDither((d) => ({
-                          ...d,
-                          algorithm: e.target.value as DitherSettings["algorithm"],
-                        }))
-                      }
-                      className="studio-input mt-1"
-                    >
-                      <option value="floyd-steinberg">
-                        {tr("Floyd-Steinberg (Standard Foto)", "Floyd-Steinberg (Default Photo)")}
-                      </option>
-                      <option value="atkinson">
-                        {tr("Atkinson (Kontrastreich, Poster)", "Atkinson (High Contrast, Poster)")}
-                      </option>
-                      <option value="stucki">
-                        {tr("Stucki (Weiche Verläufe)", "Stucki (Smooth Gradients)")}
-                      </option>
-                      <option value="nearest">
-                        {tr("Ohne Dithering (Scharfe Typo)", "No Dithering (Sharp Typography)")}
-                      </option>
-                    </select>
-                  </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        {tr("Farbprofil", "Color Profile")}
+                      </label>
+                      <select
+                        value={dither.paletteMode}
+                        onChange={(e) =>
+                          setDither((d) => ({
+                            ...d,
+                            paletteMode: e.target.value as "calibrated" | "vivid",
+                          }))
+                        }
+                        className="studio-input mt-1"
+                      >
+                        <option value="calibrated">
+                          {tr("Kalibriert (paperlesspaper Profil)", "Calibrated (paperlesspaper Profile)")}
+                        </option>
+                        <option value="vivid">
+                          {tr("Kräftig (Reine Vollfarben)", "Vivid (Pure Ink Primaries)")}
+                        </option>
+                      </select>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      {tr("Farbpalette", "Color Palette")}
-                    </label>
-                    <select
-                      value={dither.paletteMode}
-                      onChange={(e) =>
-                        setDither((d) => ({
-                          ...d,
-                          paletteMode: e.target.value as "calibrated" | "vivid",
-                        }))
-                      }
-                      className="studio-input mt-1"
-                    >
-                      <option value="calibrated">
-                        {tr("Kalibriert (paperlesspaper Profil)", "Calibrated (paperlesspaper Profile)")}
-                      </option>
-                      <option value="vivid">
-                        {tr("Kräftig (Pure Vollfarben)", "Vivid (Pure Ink Primaries)")}
-                      </option>
-                    </select>
-                  </div>
+                    <div>
+                      <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        <span>{tr("Helligkeit", "Exposure")}</span>
+                        <span className="font-mono">{dither.exposure.toFixed(2)}</span>
+                      </label>
+                      <input
+                        type="range"
+                        min={-0.4}
+                        max={0.4}
+                        step={0.02}
+                        value={dither.exposure}
+                        onChange={(e) =>
+                          setDither((d) => ({ ...d, exposure: Number(e.target.value) }))
+                        }
+                        className="mt-2 w-full"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>{tr("Belichtung", "Exposure")}</span>
-                      <span className="font-mono">{dither.exposure.toFixed(2)}</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={-0.4}
-                      max={0.4}
-                      step={0.02}
-                      value={dither.exposure}
-                      onChange={(e) =>
-                        setDither((d) => ({ ...d, exposure: Number(e.target.value) }))
-                      }
-                      className="mt-2 w-full"
-                    />
-                  </div>
+                    <div>
+                      <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        <span>{tr("Kontrast", "Contrast")}</span>
+                        <span className="font-mono">{dither.contrast.toFixed(2)}</span>
+                      </label>
+                      <input
+                        type="range"
+                        min={-0.4}
+                        max={0.4}
+                        step={0.02}
+                        value={dither.contrast}
+                        onChange={(e) =>
+                          setDither((d) => ({ ...d, contrast: Number(e.target.value) }))
+                        }
+                        className="mt-2 w-full"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>{tr("Kontrast", "Contrast")}</span>
-                      <span className="font-mono">{dither.contrast.toFixed(2)}</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={-0.4}
-                      max={0.4}
-                      step={0.02}
-                      value={dither.contrast}
-                      onChange={(e) =>
-                        setDither((d) => ({ ...d, contrast: Number(e.target.value) }))
-                      }
-                      className="mt-2 w-full"
-                    />
-                  </div>
+                    <div>
+                      <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        <span>{tr("Sättigung", "Saturation")}</span>
+                        <span className="font-mono">{dither.saturation.toFixed(2)}</span>
+                      </label>
+                      <input
+                        type="range"
+                        min={-0.4}
+                        max={0.7}
+                        step={0.05}
+                        value={dither.saturation}
+                        onChange={(e) =>
+                          setDither((d) => ({ ...d, saturation: Number(e.target.value) }))
+                        }
+                        className="mt-2 w-full"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                      <span>{tr("Sättigung", "Saturation")}</span>
-                      <span className="font-mono">{dither.saturation.toFixed(2)}</span>
-                    </label>
-                    <input
-                      type="range"
-                      min={-0.4}
-                      max={0.7}
-                      step={0.05}
-                      value={dither.saturation}
-                      onChange={(e) =>
-                        setDither((d) => ({ ...d, saturation: Number(e.target.value) }))
-                      }
-                      className="mt-2 w-full"
-                    />
+                    <div className="space-y-2.5 pt-1">
+                      <Switch
+                        checked={dither.dynamicRangeCompression}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, dynamicRangeCompression: checked }))
+                        }
+                        label={tr("Dynamikumfang optimieren", "Dynamic Range Compression")}
+                      />
+                      <Switch
+                        checked={dither.serpentine}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, serpentine: checked }))
+                        }
+                        label={tr("Gegenläufiger Farbausgleich", "Serpentine Scan")}
+                      />
+                      <Switch
+                        checked={dither.snapPureColors}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, snapPureColors: checked }))
+                        }
+                        label={tr("Akzentfarben scharf halten", "Protect Pure Accent Colors")}
+                      />
+                    </div>
                   </div>
-
-                  <div className="space-y-2.5 pt-1">
-                    <Switch
-                      checked={dither.dynamicRangeCompression}
-                      onChange={(checked) =>
-                        setDither((d) => ({ ...d, dynamicRangeCompression: checked }))
-                      }
-                      label={tr("Dynamikumfang-Optimierung", "Dynamic Range Compression")}
-                    />
-                    <Switch
-                      checked={dither.serpentine}
-                      onChange={(checked) =>
-                        setDither((d) => ({ ...d, serpentine: checked }))
-                      }
-                      label={tr("Serpentin-Scan", "Serpentine Scan")}
-                    />
-                    <Switch
-                      checked={dither.snapPureColors}
-                      onChange={(checked) =>
-                        setDither((d) => ({ ...d, snapPureColors: checked }))
-                      }
-                      label={tr("Reine Akzentfarben schützen", "Protect Pure Accent Colors")}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
 
               {statusMsg && (
@@ -547,8 +625,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 >
                   <Eye className="h-4 w-4" />
                   {previewLoading
-                    ? tr("Rendere Vorschau…", "Rendering Preview…")
-                    : tr("Vorschau aktualisieren", "Refresh Preview")}
+                    ? tr("Aktualisiere…", "Updating…")
+                    : tr("Vorschau aktualisieren", "Update Preview")}
                 </button>
 
                 <button
@@ -563,11 +641,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
               </div>
             </div>
 
-            <div className="studio-card space-y-4 p-6">
+            <div className="studio-card space-y-4 p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-stone-900 dark:text-white">
-                  {tr("E-Ink Modul-Vorschau", "E-Ink Module Preview")}{" "}
-                  {previewData ? `(${previewData.durationMs} ms)` : ""}
+                  {tr("E-Ink Vorschau", "E-Ink Preview")}
                 </h3>
                 <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                   {(["portrait", "landscape"] as const).map((o) => (
@@ -611,14 +688,76 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
             </div>
           </div>
         ) : (
-          <div className="studio-card flex items-center justify-center border-dashed p-12 text-sm text-stone-500 dark:text-zinc-400 lg:col-span-8">
-            {tr(
-              "Wähle links ein Modul aus oder erstelle eine neue Instanz.",
-              "Select a module instance on the left or add a new plugin."
-            )}
+          <div className="studio-card flex flex-col items-center justify-center gap-3 border-dashed p-12 text-center text-sm text-stone-500 dark:text-zinc-400 lg:col-span-8">
+            <p>
+              {tr(
+                "Wähle links eine Anzeige aus oder erstelle eine neue über „Neue Anzeige“.",
+                "Select a screen on the left or create one using 'Add Screen'."
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="studio-btn-primary"
+            >
+              <Plus className="h-4 w-4" />
+              {tr("Vorlage wählen", "Choose Template")}
+            </button>
           </div>
         )}
       </div>
+
+      {/* Template Picker Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="studio-card flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-white/[0.08]">
+              <div>
+                <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                  {tr("Vorlage für neue Anzeige wählen", "Choose a Screen Template")}
+                </h2>
+                <p className="text-xs text-stone-500 dark:text-zinc-400">
+                  {tr(
+                    "Klicke auf eine Vorlage, um sie direkt hinzuzufügen und anzupassen.",
+                    "Click any template to create a new screen and customize it."
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="rounded-lg p-1 text-stone-500 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+              {plugins.map((plugin) => (
+                <button
+                  key={plugin.id}
+                  type="button"
+                  disabled={creatingPluginId === plugin.id}
+                  onClick={() => void handleCreateFromPlugin(plugin)}
+                  className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-stone-900 dark:text-white">
+                        {plugin.name}
+                      </span>
+                      <Plus className="h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
+                      {plugin.description}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.2.5",
+    date: "2026-12-16",
+    title: {
+      de: "Natürliche Sprache, aufgeräumte Oberfläche & Smartphone-Optimierung",
+      en: "Human-Friendly Copy, UI Consistency & Mobile UX Overhaul",
+    },
+    summary: {
+      de: "Überarbeitet alle Beschriftungen von technischem Fachjargon zu klarer Alltagssprache (DE & EN), behebt gemischte 12h/24h-Zeitfelder und optimiert jede Ansicht konsequent fürs Smartphone.",
+      en: "Replaces developer jargon with clear everyday language across DE & EN, unifies 24-hour time inputs, aligns single- and multi-frame cards, and eliminates mobile horizontal overflows.",
+    },
+    highlights: [
+      {
+        tag: "improved",
+        de: "Verständliche Alltagssprache in allen Menüs: Einheitliche Begriffe (‚Rahmen‘, ‚Anzeigen‘, ‚Vorlagen‘), übersetzte Auslöser/Kategorien und schnelle Intervall-Auswahl ohne Sekundenrechnerei.",
+        en: "Clear everyday terminology across every screen ('Frames', 'Screens', 'Templates'), translated wakeup reasons and log categories, plus one-click interval presets.",
+      },
+      {
+        tag: "fix",
+        de: "Smartphone-Feinschliff ohne horizontales Scrollen: Kompakter Header, vollständig lesbare Einrichtungs-URLs, mobile Karten für Zeitpläne, Systemlog & Batterieverlauf.",
+        en: "Zero-overflow mobile layout: compact header, readable endpoint URLs, and responsive card layouts for Schedules, System Logs, and Battery Telemetry.",
+      },
+      {
+        tag: "improved",
+        de: "Aufgeräumtes Studio & Systemlog: Vorlagenwahl über ‚+ Neue Anzeige‘, einklappbare Profi-Farbregler, einheitliche 24-Stunden-Zeiteingaben und aufklappbare Log-Details.",
+        en: "Cleaner Studio & Logs: template picker modal for '+ New Screen', collapsible advanced image tuning, consistent 24h time inputs, and expandable log details.",
+      },
+    ],
+  },
+  {
     version: "v0.2.4",
     date: "2026-12-16",
     title: {
@@ -69,40 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Aufgeräumtes Dashboard (Entwickler-Button ‚Abruf simulieren‘ entfernt), harmonische zweizeilige paperlesspaper Rahmen-Plakette ohne hängende Trennpunkte und bündig ausgerichtetes Changelog.",
         en: "Cleaner dashboard (removed developer 'Simulate Wakeup' button), balanced 2-line paperlesspaper gallery plaque without dangling middots, and aligned multi-tier changelog layout.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.2",
-    date: "2026-12-16",
-    title: {
-      de: "Modul-Rotation (Playlisten), Regel-Bearbeitung & Nächstes-Motiv-Steuerung",
-      en: "Module Rotation Playlists, Rule Editing & Next-Module Controls",
-    },
-    summary: {
-      de: "Mehrere Module automatisch bei jedem Aufwachen (z. B. stündlich) der Reihe nach oder zufällig rotieren lassen – inklusive Vorab-Rendering vor dem Wakeup und Live-Vorschau im Zeitstrahl.",
-      en: "Automatically rotate across multiple modules on each wakeup (e.g. hourly) in sequence or shuffle—with predictive pre-rendering before wakeup and multi-color timeline previews.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Rotation (Playlist) in Zeitplänen: Beliebig viele Module (bis zu 32 Einträge) in einer Regel kombinieren – ‚Der Reihe nach‘ oder ‚Zufällig ohne Direkt-Wiederholung‘.",
-        en: "Playlist rotations in Schedules: combine multiple modules (up to 32 steps) inside a single rule—sequentially or shuffled without consecutive repeats.",
-      },
-      {
-        tag: "new",
-        de: "Zeitplan-Regeln lassen sich jetzt direkt bearbeiten und bestehende Module mit 2 Klicks als stündliche Rotation anlegen.",
-        en: "Schedule rules can now be edited directly, plus a 2-click helper creates an hourly rotation across all active modules.",
-      },
-      {
-        tag: "new",
-        de: "Direkte Steuerung ‚Nächstes Motiv‘ auf Dashboard, Gerätedetails & Zeitplan-Karten sowie mehrfarbiger 24h-Rotations-Zeitstrahl.",
-        en: "Direct 'Next Module' skip controls across Dashboard, Device Detail, and Schedule cards, paired with a multi-color 24-hour rotation timeline.",
-      },
-      {
-        tag: "improved",
-        de: "Prädiktiver Worker rendert das nächste Rotations-Motiv schon 3 Minuten vor dem Aufwachen vor – Auslieferung weiterhin in unter 50 ms bei maximaler Akkuschonung.",
-        en: "Predictive worker pre-renders the upcoming rotation screen ahead of scheduled wakeups so ESP32 delivery stays under 50 ms with full battery savings.",
       },
     ],
   },

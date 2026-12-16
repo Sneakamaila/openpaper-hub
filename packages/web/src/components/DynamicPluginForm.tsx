@@ -67,7 +67,7 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                 {field.label}
               </label>
-              <div className="mt-1.5 flex gap-2">
+              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={String(val)}
@@ -80,7 +80,7 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
                     value=""
                     onChange={(e) => onChange(field.key, e.target.value)}
                     aria-label={tr("Ordner aus /media wählen", "Choose folder from /media")}
-                    className="studio-input max-w-[180px]"
+                    className="studio-input w-full sm:max-w-[200px]"
                   >
                     <option value="" disabled>
                       {tr("Ordner wählen…", "Select folder…")}

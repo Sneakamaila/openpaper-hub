@@ -18,8 +18,8 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
     return (
       <div className="studio-subcard flex h-44 items-center justify-center border-dashed p-6 text-center text-xs text-stone-500 dark:text-zinc-400">
         {tr(
-          "Noch keine Spannungsdaten erfasst. Sobald sich dein paperlesspaper Rahmen meldet (oder im Simulator), erscheint hier die Spannungskurve.",
-          "No voltage readings recorded yet. Once your paperlesspaper frame checks in (or in the simulator), the discharge curve appears here."
+          "Noch keine Spannungsdaten erfasst. Sobald sich dein paperlesspaper Rahmen zum ersten Mal meldet, erscheint hier der Batterieverlauf.",
+          "No voltage readings recorded yet. Once your paperlesspaper frame checks in, the battery discharge curve appears here."
         )}
       </div>
     );
@@ -27,7 +27,7 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
 
   const width = 640;
   const height = 190;
-  const padX = 56;
+  const padX = 72;
   const padY = 20;
   const minV = 3900;
   const maxV = Math.max(5500, ...points.map((p) => p.voltageMv ?? 5500)) + 150;
@@ -67,7 +67,9 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
           strokeDasharray="4 4"
         />
         <text x={4} y={ecoY + 3} fontSize="10" fill="#f59e0b" fontFamily="monospace">
-          {(ecoVoltageMv / 1000).toFixed(2)}V Eco
+          {lang === "en"
+            ? `${(ecoVoltageMv / 1000).toFixed(2)}V Eco`
+            : `${(ecoVoltageMv / 1000).toFixed(2).replace(".", ",")}V Spar`}
         </text>
 
         <line
@@ -81,7 +83,7 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
           strokeDasharray="3 3"
         />
         <text x={4} y={cutoffY + 3} fontSize="10" fill="#ef4444" fontFamily="monospace">
-          4.00V {tr("Aus", "Off")}
+          {lang === "en" ? "4.00V Off" : "4,00V Aus"}
         </text>
 
         {points.length > 1 && (

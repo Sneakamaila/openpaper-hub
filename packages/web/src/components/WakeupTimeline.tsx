@@ -83,13 +83,13 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
             {tr("24-Stunden-Zeitstrahl", "24-Hour Timeline")} {!compact && `(${timeline.date})`}
           </h3>
           <p className="mt-0.5 text-xs text-stone-500 dark:text-zinc-400">
-            {tr("Geplante Aufwachvorgänge heute:", "Scheduled wakeups today:")}{" "}
+            {tr("Geplante Abrufe heute:", "Scheduled refreshes today:")}{" "}
             <strong className="font-mono tabular-nums text-stone-900 dark:text-white">
               {timeline.dailyWakeups}×
             </strong>
             {timeline.ecoActive && (
               <span className="ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                {tr("Eco-Modus aktiv", "Eco mode active")}
+                {tr("Sparmodus aktiv", "Eco mode active")}
               </span>
             )}
           </p>
@@ -108,7 +108,7 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
           ))}
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-cyan-400/30" />
-            Wakeup
+            {tr("Abruf", "Refresh")}
           </span>
         </div>
       </div>
@@ -134,8 +134,8 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
                 <div
                   key={`${seg.startMinute}-${i}`}
                   title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: ${tr(
-                    "Nachtruhe (0 Wakeups)",
-                    "Quiet hours (0 wakeups)"
+                    "Nachtruhe (0 Abrufe)",
+                    "Quiet hours (0 refreshes)"
                   )}`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                   className="quiet-hatch absolute inset-y-0 flex items-center overflow-hidden bg-stone-800/90 px-2 text-[10px] font-semibold text-stone-300 dark:bg-zinc-800/90 dark:text-zinc-400"
@@ -195,7 +195,7 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
           {timeline.wakeups.map((w, idx) => (
             <div
               key={`${w.timestamp}-${idx}`}
-              title={`Wakeup ${formatMinute(w.minuteOfDay)} · ${
+              title={`${tr("Abruf", "Refresh")} ${formatMinute(w.minuteOfDay)} · ${
                 w.moduleName && w.moduleName !== w.ruleName
                   ? `${w.ruleName} → ${w.moduleName}`
                   : w.ruleName

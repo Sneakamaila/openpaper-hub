@@ -124,7 +124,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
       },
       {
         key: "latitude",
-        label: "Breitengrad Override (optional, 0 = automatisch)",
+        label: "Breitengrad (optional, 0 = automatisch)",
         type: "number",
         min: -90,
         max: 90,
@@ -133,7 +133,7 @@ export const weatherPlugin: OpenPaperPlugin<WeatherConfig> = {
       },
       {
         key: "longitude",
-        label: "Längengrad Override (optional, 0 = automatisch)",
+        label: "Längengrad (optional, 0 = automatisch)",
         type: "number",
         min: -180,
         max: 180,

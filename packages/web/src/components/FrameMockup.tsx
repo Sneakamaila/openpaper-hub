@@ -183,12 +183,14 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
             <span className="font-mono tabular-nums">{dimsLabel}</span>
           </div>
         ) : (
-          <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[10.5px] font-medium text-stone-500 dark:text-zinc-400">
-            <span>{colorLabel}</span>
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-medium text-stone-500 dark:text-zinc-400">
+            <span className="whitespace-nowrap">{colorLabel}</span>
             <span className="opacity-40" aria-hidden="true">
               ·
             </span>
-            <span>{isLandscape ? tr("Querformat", "Landscape") : tr("Hochformat", "Portrait")}</span>
+            <span className="whitespace-nowrap">
+              {isLandscape ? tr("Querformat", "Landscape") : tr("Hochformat", "Portrait")}
+            </span>
           </div>
         )}
       </div>

@@ -60,7 +60,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
         defaultValue: "daily",
         options: [
           { value: "daily", label: "Täglich wechselnd (Tier des Tages)" },
-          { value: "random", label: "Zufällig bei jedem Rendern" },
+          { value: "random", label: "Zufällig bei jedem Wechsel" },
         ],
       },
       {
@@ -71,7 +71,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
       },
       {
         key: "showConservationStatus",
-        label: "IUCN-Schutzstatus-Abzeichen anzeigen",
+        label: "Artenschutz-Status anzeigen (z. B. Gefährdet)",
         type: "boolean",
         defaultValue: true,
       },

@@ -51,7 +51,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         description:
           "Public link-shared Google Photos album. Periodically synced and cached in the background.",
       },
-      syncIntervalMinutes: { label: "Album Sync Interval (minutes)" },
+      syncIntervalMinutes: { label: "Album refresh interval (minutes)" },
       order: {
         label: "Playback Order",
         options: {
@@ -75,7 +75,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
           "contain-clean": "Fit completely (no border line)",
         },
       },
-      showCaption: { label: "Show subtle photo title / EXIF date caption" },
+      showCaption: { label: "Show subtle photo title & capture date caption" },
       captionMode: {
         label: "Caption Content",
         options: {
@@ -95,8 +95,8 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         label: "Location / City",
         placeholder: "e.g. Berlin, Munich, London",
       },
-      latitude: { label: "Latitude Override (optional, 0 = automatic)" },
-      longitude: { label: "Longitude Override (optional, 0 = automatic)" },
+      latitude: { label: "Latitude (optional, 0 = automatic)" },
+      longitude: { label: "Longitude (optional, 0 = automatic)" },
       forecastDays: { label: "Forecast Days" },
       showHourlyChart: { label: "Show 18-hour temperature & rain chart" },
       showDetails: { label: "Feels-like temp, wind speed, humidity & sun times" },
@@ -204,11 +204,11 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         label: "Selection Mode",
         options: {
           daily: "Rotates daily (Animal of the Day)",
-          random: "Random on every render",
+          random: "Random on every refresh",
         },
       },
       showFunFact: { label: "Show 'Did You Know?' box" },
-      showConservationStatus: { label: "Show IUCN conservation status badge" },
+      showConservationStatus: { label: "Show conservation status badge (e.g. Endangered)" },
       showQrCode: { label: "Show QR code to Wikipedia entry" },
     },
   },

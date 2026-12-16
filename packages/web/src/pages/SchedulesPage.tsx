@@ -21,6 +21,7 @@ import type {
   ScheduleRuleDto,
 } from "@openpaper/shared";
 import { api, formatDurationSeconds } from "../api";
+import { Time24Input } from "../components/ui";
 import { WakeupTimeline } from "../components/WakeupTimeline";
 import { useI18n } from "../i18n";
 
@@ -221,7 +222,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
       selectionMode === "rotation" ? playlistIds : moduleInstanceId ? [moduleInstanceId] : [];
     if (targetIds.length === 0) {
       setFormError(
-        tr("Bitte mindestens ein Modul auswählen.", "Please select at least one module.")
+        tr("Bitte mindestens eine Anzeige auswählen.", "Please select at least one screen.")
       );
       return;
     }
@@ -252,7 +253,9 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
       resetForm();
       await Promise.all([loadScheduleData(selectedDevice.id), onRefreshDevices()]);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : tr("Speichern fehlgeschlagen", "Failed to save"));
+      setFormError(
+        err instanceof Error ? err.message : tr("Speichern fehlgeschlagen", "Failed to save")
+      );
     } finally {
       setCreating(false);
     }
@@ -289,15 +292,15 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
-            {tr("Zeitpläne, Rotation & Batterie-Budget", "Schedules, Rotation & Battery Budget")}
+            {tr("Zeitpläne & Rotation", "Schedules & Rotation")}
           </h1>
           <p className="text-sm text-stone-500 dark:text-zinc-400">
             {tr(
-              "Steuere Einzelmodule oder ganze Playlisten, die bei jedem Wakeup automatisch rotieren.",
-              "Run single modules or full playlists that automatically rotate on every scheduled wakeup."
+              "Lege fest, welche Anzeigen zu welcher Tageszeit laufen oder bei jedem Abruf automatisch wechseln.",
+              "Choose which screens appear at each time of day or rotate automatically on every refresh."
             )}
           </p>
         </div>
@@ -305,7 +308,8 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
         <select
           value={selectedDevice?.id ?? ""}
           onChange={(e) => setSelectedDeviceId(e.target.value)}
-          className="studio-input max-w-[260px] font-semibold"
+          aria-label={tr("Rahmen wählen", "Select frame")}
+          className="studio-input w-full font-semibold sm:w-auto sm:min-w-[260px] sm:max-w-[380px]"
         >
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
@@ -317,21 +321,21 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
       {showQuickRotationBanner && (
         <div className="studio-card flex flex-wrap items-center justify-between gap-4 border-blue-500/25 bg-blue-500/[0.06] p-4 sm:p-5 dark:border-blue-400/25 dark:bg-blue-500/[0.08]">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-xl bg-blue-500/15 p-2 text-blue-600 dark:text-blue-400">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="mt-0.5 shrink-0 rounded-xl bg-blue-500/15 p-2 text-blue-600 dark:text-blue-400">
               <Sparkles className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-bold text-stone-900 dark:text-white">
                 {tr(
-                  "Mehrere Module automatisch stündlich abwechseln?",
-                  "Want multiple modules to alternate automatically every hour?"
+                  "Mehrere Anzeigen automatisch stündlich abwechseln?",
+                  "Want multiple screens to alternate automatically every hour?"
                 )}
               </h2>
               <p className="mt-0.5 text-xs text-stone-600 dark:text-zinc-400">
                 {tr(
-                  `Du hast ${enabledModules.length} aktive Module. Übernimm alle per Klick in eine stündliche Rotations-Playlist und speichere.`,
-                  `You have ${enabledModules.length} enabled modules. Load all of them into an hourly rotation playlist in one click.`
+                  `Du hast ${enabledModules.length} aktive Anzeigen. Übernimm alle per Klick in eine stündliche Rotations-Playlist und speichere.`,
+                  `You have ${enabledModules.length} active screens. Load all of them into an hourly rotation playlist in one click.`
                 )}
               </p>
             </div>
@@ -350,10 +354,10 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
       {timeline && <WakeupTimeline timeline={timeline} />}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-7">
+        <div className="min-w-0 space-y-3 lg:col-span-7">
           <h2 className="text-sm font-bold text-stone-900 dark:text-white">
-            {tr("Aktive Regeln für", "Active Rules for")} {selectedDevice?.name ?? tr("Rahmen", "Frame")} (
-            {rules.length})
+            {tr("Aktive Regeln für", "Active Rules for")}{" "}
+            {selectedDevice?.name ?? tr("Rahmen", "Frame")} ({rules.length})
           </h2>
 
           {rules.map((rule) => {
@@ -378,15 +382,15 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
             return (
               <div
                 key={rule.id}
-                className={`studio-card p-5 transition ${!rule.enabled ? "opacity-60" : ""} ${
+                className={`studio-card min-w-0 p-4 sm:p-5 transition ${!rule.enabled ? "opacity-60" : ""} ${
                   isBeingEdited ? "ring-2 ring-blue-500/60" : ""
                 }`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md bg-blue-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-700 dark:text-blue-300">
-                        Prio {rule.priority}
+                        {tr("Priorität", "Priority")} {rule.priority}
                       </span>
                       <h3 className="text-sm font-bold text-stone-900 dark:text-white">
                         {rule.name}
@@ -398,9 +402,9 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                           ) : (
                             <Repeat className="h-3 w-3" />
                           )}
-                          Rotation · {ids.length} {tr("Module", "Modules")} ·{" "}
+                          Rotation · {ids.length} {tr("Anzeigen", "Screens")} ·{" "}
                           {rule.rotationMode === "shuffle"
-                            ? tr("Zufall", "Shuffle")
+                            ? tr("Zufällig", "Shuffle")
                             : tr("Reihenfolge", "Sequence")}
                         </span>
                       )}
@@ -409,14 +413,14 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     <p className="text-xs text-stone-600 dark:text-zinc-400">
                       {!isRotation && (
                         <>
-                          {tr("Modul:", "Module:")}{" "}
+                          {tr("Anzeige:", "Screen:")}{" "}
                           <strong className="text-stone-900 dark:text-zinc-100">
                             {resolvedMods[0]?.name ?? rule.moduleInstanceId}
                           </strong>{" "}
                           ·{" "}
                         </>
                       )}
-                      {tr("Fenster:", "Window:")}{" "}
+                      {tr("Zeitfenster:", "Window:")}{" "}
                       <strong className="font-mono tabular-nums text-stone-900 dark:text-zinc-100">
                         {rule.startTime}–{rule.endTime}
                       </strong>{" "}
@@ -467,13 +471,13 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-stone-200/70 pt-2.5 sm:shrink-0 sm:border-t-0 sm:pt-0 dark:border-white/[0.06]">
                     {isRotation && (
                       <button
                         type="button"
                         disabled={advancingId === rule.id}
                         onClick={() => void handleAdvanceRule(rule)}
-                        title={tr("Sofort zum nächsten Motiv wechseln", "Advance to next module")}
+                        title={tr("Sofort zur nächsten Anzeige wechseln", "Advance to next screen")}
                         className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-200 dark:bg-white/[0.08] dark:text-zinc-200 dark:hover:bg-white/[0.14]"
                       >
                         <SkipForward className="h-3.5 w-3.5" />
@@ -516,7 +520,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="studio-card space-y-4 p-6 lg:col-span-5"
+          className="studio-card min-w-0 space-y-4 p-5 sm:p-6 lg:col-span-5"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-stone-900 dark:text-white">
@@ -538,7 +542,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              {tr("Regel-Name", "Rule Name")}
+              {tr("Name der Regel", "Rule Name")}
             </label>
             <input
               required
@@ -549,10 +553,10 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
             />
           </div>
 
-          {/* Mode Toggle: Single Module vs Playlist Rotation */}
+          {/* Mode Toggle: Single Screen vs Playlist Rotation */}
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-              {tr("Anzeige-Modus", "Display Mode")}
+              {tr("Modus", "Mode")}
             </label>
             <div className="mt-1.5 grid grid-cols-2 gap-1.5 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
               <button
@@ -564,7 +568,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     : "text-stone-600 dark:text-zinc-400"
                 }`}
               >
-                {tr("Einzelnes Modul", "Single Module")}
+                {tr("Einzelne Anzeige", "Single Screen")}
               </button>
               <button
                 type="button"
@@ -584,7 +588,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           {selectionMode === "single" ? (
             <div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Anzuzeigendes Modul", "Module to Display")}
+                {tr("Gewünschte Anzeige", "Screen to Display")}
               </label>
               <select
                 required
@@ -594,7 +598,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
               >
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ({m.pluginId})
+                    {m.name}
                   </option>
                 ))}
               </select>
@@ -611,7 +615,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     onClick={() => setPlaylistIds(enabledModules.map((m) => m.id))}
                     className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
                   >
-                    {tr("Alle aktivierten Module", "All enabled modules")}
+                    {tr("Alle aktivierten Anzeigen", "All enabled screens")}
                   </button>
                   {playlistIds.length > 0 && (
                     <button
@@ -628,8 +632,8 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
               {playlistIds.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-stone-300 px-3 py-2 text-xs text-stone-500 dark:border-white/10 dark:text-zinc-400">
                   {tr(
-                    "Noch keine Module gewählt — klicke unten auf die Module, um sie zur Rotation hinzuzufügen.",
-                    "No modules selected yet — click modules below to add them to the playlist."
+                    "Noch keine Anzeigen gewählt — klicke unten auf die Anzeigen, um sie hinzuzufügen.",
+                    "No screens selected yet — click screens below to add them to the playlist."
                   )}
                 </p>
               ) : (
@@ -648,11 +652,6 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                           <span className="font-semibold text-stone-900 dark:text-zinc-100">
                             {mod?.name ?? pid}
                           </span>
-                          {mod && (
-                            <span className="ml-1.5 text-[10px] text-stone-400 dark:text-zinc-500">
-                              ({mod.pluginId})
-                            </span>
-                          )}
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5">
                           <button
@@ -690,7 +689,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
               <div>
                 <div className="mb-1.5 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                  {tr("Modul hinzufügen:", "Add module:")}
+                  {tr("Anzeige hinzufügen:", "Add screen:")}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {modules.map((m) => (
@@ -710,7 +709,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
               <div>
                 <div className="mb-1 text-[11px] font-semibold text-stone-500 dark:text-zinc-400">
-                  {tr("Wechsel-Strategie", "Rotation Strategy")}
+                  {tr("Wechsel-Art", "Rotation Order")}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
@@ -735,7 +734,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                     }`}
                   >
                     <Shuffle className="h-3.5 w-3.5" />
-                    {tr("Zufällig (kein Repeat)", "Shuffle (no repeat)")}
+                    {tr("Zufällig (ohne Wiederholung)", "Shuffle (no repeat)")}
                   </button>
                 </div>
               </div>
@@ -766,35 +765,37 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Von", "From")}
+              <label className="mb-1 block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {tr("Von (24h)", "From (24h)")}
               </label>
-              <input
-                type="time"
+              <Time24Input
                 value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="studio-input mt-1"
+                onChange={setStartTime}
+                ariaLabel={tr("Startzeit", "Start time")}
+                placeholder="07:00"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Bis", "To")}
+              <label className="mb-1 block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {tr("Bis (24h)", "To (24h)")}
               </label>
-              <input
-                type="text"
-                pattern="^\d{2}:\d{2}$"
+              <Time24Input
                 value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                placeholder={tr("22:30 oder 24:00", "22:30 or 24:00")}
-                className="studio-input mt-1"
+                onChange={setEndTime}
+                allow24
+                ariaLabel={tr("Endzeit", "End time")}
+                placeholder="22:30"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-end gap-3">
             <div>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                {tr("Wechsel-/Wakeup-Intervall (Sek.)", "Wakeup / Rotation Interval (sec)")}
+              <label className="flex items-center justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                <span>{tr("Wechsel-Intervall (Sek.)", "Interval (sec)")}</span>
+                <span className="font-mono text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+                  = {formatDurationSeconds(intervalSeconds, lang)}
+                </span>
               </label>
               <input
                 type="number"
@@ -802,7 +803,7 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                 max={86400}
                 value={intervalSeconds}
                 onChange={(e) => setIntervalSeconds(Number(e.target.value))}
-                className="studio-input mt-1"
+                className="studio-input mt-1 font-mono tabular-nums"
               />
             </div>
             <div>
@@ -815,18 +816,18 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
                 max={1000}
                 value={priority}
                 onChange={(e) => setPriority(Number(e.target.value))}
-                className="studio-input mt-1"
+                className="studio-input mt-1 font-mono tabular-nums"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5">
             {intervalPresets.map((p) => (
               <button
                 key={p.sec}
                 type="button"
                 onClick={() => setIntervalSeconds(p.sec)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
                   intervalSeconds === p.sec
                     ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
                     : "bg-stone-100 text-stone-700 hover:bg-stone-200 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:bg-white/10"

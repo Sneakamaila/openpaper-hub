@@ -195,12 +195,12 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
         type: "text",
         placeholder: "https://photos.app.goo.gl/...",
         description:
-          "Öffentlich per Link geteiltes Google-Fotos-Album. Wird regelmäßig im Hintergrund gecacht.",
+          "Öffentlich per Link geteiltes Google-Fotos-Album. Fotos werden regelmäßig im Hintergrund zwischengespeichert.",
         defaultValue: "",
       },
       {
         key: "syncIntervalMinutes",
-        label: "Album-Sync-Intervall (Minuten)",
+        label: "Abgleich-Intervall (Minuten)",
         type: "number",
         min: 15,
         max: 10080,
@@ -240,7 +240,7 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
       },
       {
         key: "showCaption",
-        label: "Dezenten Bildtitel / EXIF-Datum einblenden",
+        label: "Dezenten Bildtitel & Aufnahmedatum einblenden",
         type: "boolean",
         defaultValue: true,
       },

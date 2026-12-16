@@ -49,7 +49,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
       },
       {
         key: "showDeviceTelemetry",
-        label: "Geräte- & Batterie-Status einblenden",
+        label: "Rahmen- & Batterie-Status einblenden",
         type: "boolean",
         defaultValue: true,
       },
