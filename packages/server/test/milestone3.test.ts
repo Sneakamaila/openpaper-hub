@@ -19,6 +19,7 @@ import {
 } from "../src/plugins/commute/routeEngine.js";
 import { plexPlugin } from "../src/plugins/plex/index.js";
 import { parsePlexContainerItems } from "../src/plugins/plex/plexClient.js";
+import { PluginRegistry } from "../src/plugins/registry.js";
 
 const cleanupDirs: string[] = [];
 const cleanupApps: OpenPaperAppContext[] = [];
@@ -210,6 +211,57 @@ describe("Milestone 3: Plex Cinema, Google Maps Commute & Config Export", () => 
       expect(liveRes.html).toContain("data:image/jpeg;base64,");
     }
     expect(savedState.lastRatingKey).toBe("501");
+
+    // 3. Full-bleed poster layout works edge-to-edge on Portrait (epd13) and Landscape (epd7) with zero overlay text
+    for (const dims of [
+      { w: 1200, h: 1600, orientation: "portrait" as const },
+      { w: 800, h: 480, orientation: "landscape" as const },
+    ]) {
+      const fullRes = await plexPlugin.render({
+        instanceId: "p-full",
+        instanceName: "Plex Vollbild",
+        config: {
+          ...plexPlugin.defaultConfig,
+          serverUrl: `http://127.0.0.1:${port}`,
+          plexToken: "valid-test-token",
+          layoutStyle: "poster-fullbleed",
+        },
+        state: {},
+        updateState: () => undefined,
+        logicalWidth: dims.w,
+        logicalHeight: dims.h,
+        orientation: dims.orientation,
+        device: null,
+        mediaDir: tmpDir,
+        gphotosCacheDir: tmpDir,
+        pluginCacheDir: tmpDir,
+        timezone: "Europe/Berlin",
+        language: "de",
+        htmlRenderer: renderer,
+      });
+      expect(fullRes.kind).toBe("html");
+      if (fullRes.kind === "html") {
+        expect(fullRes.html).toContain('class="fullbleed-poster"');
+        expect(fullRes.html).toContain("object-fit: cover");
+        expect(fullRes.html).toContain("data:image/jpeg;base64,");
+        expect(fullRes.html).not.toContain("LÄUFT GERADE");
+        expect(fullRes.html).not.toContain("Living Room TV");
+        expect(fullRes.meta?.layoutStyle).toBe("poster-fullbleed");
+      }
+    }
+
+    // 4. Verify bilingual DE & EN manifest labels for the new layout style
+    const registry = new PluginRegistry();
+    const dePlex = registry.listManifests("de").find((m) => m.id === "plex");
+    const enPlex = registry.listManifests("en").find((m) => m.id === "plex");
+    const deOpts = dePlex?.fields.find((f) => f.key === "layoutStyle")?.options ?? [];
+    const enOpts = enPlex?.fields.find((f) => f.key === "layoutStyle")?.options ?? [];
+    expect(deOpts.find((o) => o.value === "poster-fullbleed")?.label).toBe(
+      "Pures Filmplakat (Randlos)"
+    );
+    expect(enOpts.find((o) => o.value === "poster-fullbleed")?.label).toBe(
+      "Pure Movie Poster (Full-Bleed)"
+    );
   });
 
   it("enforces Google Maps Routes v2 & Static Maps ToS compliance, rate-limit latch, and renders traffic UI", async () => {
@@ -467,7 +519,7 @@ describe("Milestone 3: Plex Cinema, Google Maps Commute & Config Export", () => 
       modules: Array<{ pluginId: string; config: Record<string, unknown> }>;
       schedules: unknown[];
     };
-    expect(parsed.version).toBe("0.4.0");
+    expect(parsed.version).toBe("0.4.1");
     expect(parsed.devices.length).toBeGreaterThanOrEqual(1);
     expect(parsed.schedules.length).toBeGreaterThanOrEqual(1);
     const plexMod = parsed.modules.find((m) => m.pluginId === "plex");

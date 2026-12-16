@@ -18,7 +18,9 @@ export const PlexConfigSchema = z.object({
     .default("now-playing-or-recent"),
   mediaType: z.enum(["all", "movie", "show"]).default("all"),
   librarySection: z.string().default(""),
-  layoutStyle: z.enum(["cinema-marquee", "gallery-poster"]).default("cinema-marquee"),
+  layoutStyle: z
+    .enum(["cinema-marquee", "gallery-poster", "poster-fullbleed"])
+    .default("cinema-marquee"),
   unwatchedOnly: z.boolean().default(false),
   showRating: z.boolean().default(true),
   showTagline: z.boolean().default(true),
@@ -139,7 +141,7 @@ function buildActivePlexHtml(params: {
   item: PlexMediaItem;
   sourceLabel: "now-playing" | "recently-added" | "library";
   posterUri: string | null;
-  layoutStyle: "cinema-marquee" | "gallery-poster";
+  layoutStyle: "cinema-marquee" | "gallery-poster" | "poster-fullbleed";
   showRating: boolean;
   showTagline: boolean;
   showViewerInfo: boolean;
@@ -205,6 +207,72 @@ function buildActivePlexHtml(params: {
   const storyText = params.showTagline
     ? item.tagline || (item.summary ? truncateText(item.summary, isSmall ? 110 : isLandscape ? 230 : 210) : "")
     : "";
+
+  if (layoutStyle === "poster-fullbleed") {
+    return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${width}px;
+    height: ${height}px;
+    background: #000000;
+    color: #FFFFFF;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
+    overflow: hidden;
+  }
+  .fullbleed-poster {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: ${isLandscape ? "center 25%" : "center"};
+  }
+  .fullbleed-fallback {
+    width: 100%;
+    height: 100%;
+    background: #FFFFFF;
+    color: #000000;
+    border: ${isSmall ? 6 : 12}px solid #000000;
+    padding: ${isSmall ? 24 : 64}px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: ${isSmall ? 12 : 24}px;
+  }
+  .fullbleed-fallback h1 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
+    font-size: ${isSmall ? 34 : 68}px;
+    font-weight: 900;
+    line-height: 1.06;
+  }
+  .fullbleed-fallback-sub {
+    font-size: ${isSmall ? 16 : 28}px;
+    font-weight: 700;
+    color: #0000FF;
+  }
+</style>
+</head>
+<body>
+  ${
+    posterUri
+      ? `<img class="fullbleed-poster" src="${posterUri}" alt="${escapeHtml(displayHeadline)}"/>`
+      : `<div class="fullbleed-fallback">
+          <h1>${escapeHtml(displayHeadline)}</h1>
+          <div class="fullbleed-fallback-sub">${escapeHtml(
+            [item.year ? String(item.year) : null, item.studio || "Plex Media Server"]
+              .filter(Boolean)
+              .join(" · ")
+          )}</div>
+        </div>`
+  }
+</body>
+</html>`;
+  }
 
   if (layoutStyle === "gallery-poster" && !isSmall) {
     return `<!DOCTYPE html>
@@ -650,6 +718,7 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
         options: [
           { value: "cinema-marquee", label: "Kino-Schaukasten (Poster + Infos)" },
           { value: "gallery-poster", label: "Großes Filmplakat + schmale Plakette" },
+          { value: "poster-fullbleed", label: "Pures Filmplakat (Randlos)" },
         ],
       },
       {
@@ -753,8 +822,17 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
       });
 
       const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
-      const maxPosterW = isLandscape ? 700 : 960;
-      const maxPosterH = isLandscape ? 980 : 1200;
+      const isFullbleed = cfg.layoutStyle === "poster-fullbleed";
+      const maxPosterW = isFullbleed
+        ? Math.round(ctx.logicalWidth * 1.25)
+        : isLandscape
+          ? 700
+          : 960;
+      const maxPosterH = isFullbleed
+        ? Math.round(ctx.logicalHeight * 1.25)
+        : isLandscape
+          ? 980
+          : 1200;
 
       const posterUri = item.thumbPath
         ? await fetchImageAsDataUri(
@@ -763,7 +841,7 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
               maxWidth: maxPosterW,
               maxHeight: maxPosterH,
               cacheRoot: ctx.pluginCacheDir,
-              cacheKey: `plex-poster-${item.ratingKey}-${cfg.layoutStyle}`,
+              cacheKey: `plex-poster-${item.ratingKey}-${cfg.layoutStyle}-${ctx.logicalWidth}x${ctx.logicalHeight}`,
               headers: buildPlexHeaders(cleanToken),
             }
           )
@@ -788,6 +866,7 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
           title: item.title,
           isNowPlaying: item.isNowPlaying,
           sourceLabel: showcase.sourceLabel,
+          layoutStyle: cfg.layoutStyle,
         },
       };
     } catch (err) {

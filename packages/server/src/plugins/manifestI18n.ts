@@ -356,6 +356,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         options: {
           "cinema-marquee": "Cinema Marquee (Poster + Details)",
           "gallery-poster": "Gallery Poster + Compact Plaque",
+          "poster-fullbleed": "Pure Movie Poster (Full-Bleed)",
         },
       },
       unwatchedOnly: { label: "Show unwatched titles only" },

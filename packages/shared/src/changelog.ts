@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.1",
+    date: "2026-12-16",
+    title: {
+      de: "Plex Poster-Stil ‚Pures Filmplakat (Randlos)‘",
+      en: "Plex Poster Layout 'Pure Movie Poster (Full-Bleed)'",
+    },
+    summary: {
+      de: "Ergänzt das Plex Heimkino-Modul um ein randloses Vollbild-Poster ohne Rahmen oder Texteinblendungen für echte Kinoplakat-Wirkung.",
+      en: "Adds a borderless edge-to-edge full-bleed movie poster layout without frames or text overlays to the Plex Cinema module.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Neuer Plex Poster-Stil ‚Pures Filmplakat (Randlos)‘: Füllt das gesamte E-Paper-Display nahtlos im Hoch- und Querformat (OpenPaper L & 7) ohne Balken, Plaketten oder Overlay-Text.",
+        en: "New Plex Poster Layout 'Pure Movie Poster (Full-Bleed)': fills the entire E-Paper screen edge-to-edge in Portrait & Landscape (OpenPaper L & 7) with zero borders, bars, or text overlays.",
+      },
+      {
+        tag: "improved",
+        de: "Optimierte Transcode-Auflösung bei randloser Darstellung (1,25× Displaymaß), damit Kinoposter im Vollformat gestochen scharf gedithert werden.",
+        en: "Higher-resolution Plex poster fetch (1.25× frame size) in full-bleed mode for crisp Spectra-6 poster dithering without upscaling artifacts.",
+      },
+    ],
+  },
+  {
     version: "v0.4.0",
     date: "2026-12-16",
     title: {
@@ -69,35 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Studio & Backup-Komfort: Vorlagen-Auswahl jetzt mit Symbolen & Kategorien, Umschalter zwischen OpenPaper L & OpenPaper 7 in der Live-Vorschau und sicherer Konfigurations-Export unter System.",
         en: "Studio & backup upgrades: categorized icon template picker, OpenPaper L / OpenPaper 7 live aspect-ratio preview switcher, and masked JSON config export in System & Setup.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.5",
-    date: "2026-12-16",
-    title: {
-      de: "Natürliche Sprache, aufgeräumte Oberfläche & Smartphone-Optimierung",
-      en: "Human-Friendly Copy, UI Consistency & Mobile UX Overhaul",
-    },
-    summary: {
-      de: "Überarbeitet alle Beschriftungen von technischem Fachjargon zu klarer Alltagssprache (DE & EN), behebt gemischte 12h/24h-Zeitfelder und optimiert jede Ansicht konsequent fürs Smartphone.",
-      en: "Replaces developer jargon with clear everyday language across DE & EN, unifies 24-hour time inputs, aligns single- and multi-frame cards, and eliminates mobile horizontal overflows.",
-    },
-    highlights: [
-      {
-        tag: "improved",
-        de: "Verständliche Alltagssprache in allen Menüs: Einheitliche Begriffe (‚Rahmen‘, ‚Anzeigen‘, ‚Vorlagen‘), übersetzte Auslöser/Kategorien und schnelle Intervall-Auswahl ohne Sekundenrechnerei.",
-        en: "Clear everyday terminology across every screen ('Frames', 'Screens', 'Templates'), translated wakeup reasons and log categories, plus one-click interval presets.",
-      },
-      {
-        tag: "fix",
-        de: "Smartphone-Feinschliff ohne horizontales Scrollen: Kompakter Header, vollständig lesbare Einrichtungs-URLs, mobile Karten für Zeitpläne, Systemlog & Batterieverlauf.",
-        en: "Zero-overflow mobile layout: compact header, readable endpoint URLs, and responsive card layouts for Schedules, System Logs, and Battery Telemetry.",
-      },
-      {
-        tag: "improved",
-        de: "Aufgeräumtes Studio & Systemlog: Vorlagenwahl über ‚+ Neue Anzeige‘, einklappbare Profi-Farbregler, einheitliche 24-Stunden-Zeiteingaben und aufklappbare Log-Details.",
-        en: "Cleaner Studio & Logs: template picker modal for '+ New Screen', collapsible advanced image tuning, consistent 24h time inputs, and expandable log details.",
       },
     ],
   },

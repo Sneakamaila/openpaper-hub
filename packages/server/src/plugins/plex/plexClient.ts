@@ -48,7 +48,7 @@ export function buildPlexHeaders(token: string): Record<string, string> {
     "X-Plex-Token": token.trim(),
     Accept: "application/json",
     "X-Plex-Product": "OpenPaper Hub",
-    "X-Plex-Version": "0.4.0",
+    "X-Plex-Version": "0.4.1",
     "X-Plex-Client-Identifier": "openpaper-hub-server",
   };
 }
