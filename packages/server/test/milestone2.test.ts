@@ -102,6 +102,19 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
       "DTEND;VALUE=DATE:20261225",
       "SUMMARY:Heiligabend",
       "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:allday-multiday",
+      "DTSTART;VALUE=DATE:20261224",
+      "DTEND;VALUE=DATE:20261227",
+      "SUMMARY:Weihnachtstage",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:allday-recur",
+      "DTSTART;VALUE=DATE:20261214",
+      "DTEND;VALUE=DATE:20261215",
+      "RRULE:FREQ=DAILY;COUNT=2",
+      "SUMMARY:Urlaub",
+      "END:VEVENT",
       "END:VCALENDAR",
     ].join("\r\n");
 
@@ -115,11 +128,20 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
 
     const recurring = events.filter((e) => e.summary === "Wöchentliches Standup");
     const allday = events.find((e) => e.summary === "Heiligabend");
+    const multiday = events.find((e) => e.summary === "Weihnachtstage");
+    const alldayRecur = events.filter((e) => e.summary === "Urlaub");
     expect(recurring.length).toBe(4);
     expect(recurring[0]!.startTimeLabel).toBe("09:30");
     expect(recurring[2]!.startDateStr).toBe("2026-12-16");
     expect(allday?.startDateStr).toBe("2026-12-24");
     expect(allday?.endDateStr).toBe("2026-12-24");
+    expect(multiday?.startDateStr).toBe("2026-12-24");
+    expect(multiday?.endDateStr).toBe("2026-12-26");
+    expect(alldayRecur.length).toBe(2);
+    expect(alldayRecur[0]!.startDateStr).toBe("2026-12-14");
+    expect(alldayRecur[0]!.endDateStr).toBe("2026-12-14");
+    expect(alldayRecur[1]!.startDateStr).toBe("2026-12-15");
+    expect(alldayRecur[1]!.endDateStr).toBe("2026-12-15");
   });
 
   it("maintains 60 unique curated entries in the animal encyclopedia catalog", () => {

@@ -47,6 +47,13 @@ function toDateStrInTz(date: Date, timeZone: string): string {
   return `${y}-${m}-${d}`;
 }
 
+function toLocalDateStr(date: Date): string {
+  const y = String(date.getFullYear()).padStart(4, "0");
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function toTimeStrInTz(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("de-DE", {
     timeZone,
@@ -91,8 +98,22 @@ export function parseIcsTextToEvents(
 
     const isAllDay = ev.datetype === "date";
     const baseStart = new Date(ev.start);
-    const baseEnd = ev.end ? new Date(ev.end) : new Date(baseStart.getTime() + (isAllDay ? 86_400_000 : 3_600_000));
+    const baseEnd = ev.end
+      ? new Date(ev.end)
+      : isAllDay
+        ? new Date(baseStart.getFullYear(), baseStart.getMonth(), baseStart.getDate() + 1)
+        : new Date(baseStart.getTime() + 3_600_000);
     const durationMs = Math.max(0, baseEnd.getTime() - baseStart.getTime());
+    const allDaySpanDays = isAllDay
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.UTC(baseEnd.getFullYear(), baseEnd.getMonth(), baseEnd.getDate()) -
+              Date.UTC(baseStart.getFullYear(), baseStart.getMonth(), baseStart.getDate())) /
+              86_400_000
+          )
+        )
+      : 0;
 
     const pushOccurrence = (occStart: Date, occEnd: Date, overrideEvent?: Partial<VEvent>) => {
       const target = overrideEvent ?? ev;
@@ -100,14 +121,15 @@ export function parseIcsTextToEvents(
       const location = extractIcalStr(target.location) || undefined;
       const occAllDay = target.datetype === "date" || isAllDay;
 
-      // For all-day events, iCal DTEND is exclusive (e.g., 2026-12-24 to 2026-12-25 means Dec 24 only).
-      // Use target timezone because node-ical constructs VALUE=DATE in server local TZ (midnight CET = 23:00Z prev day).
-      const startDateStr = toDateStrInTz(occStart, timeZone);
+      // node-ical constructs floating VALUE=DATE dates at OS-local midnight regardless of host TZ,
+      // so reading OS-local calendar fields keeps all-day dates invariant across host TZ vs target timeZone,
+      // and subtracting 1 ms from exclusive DTEND always lands on 23:59:59.999 of the inclusive final local day.
+      const startDateStr = occAllDay ? toLocalDateStr(occStart) : toDateStrInTz(occStart, timeZone);
       const effectiveEnd =
         occAllDay && occEnd.getTime() > occStart.getTime()
           ? new Date(occEnd.getTime() - 1)
           : occEnd;
-      const endDateStr = toDateStrInTz(effectiveEnd, timeZone);
+      const endDateStr = occAllDay ? toLocalDateStr(effectiveEnd) : toDateStrInTz(effectiveEnd, timeZone);
 
       if (occEnd.getTime() < winStartMs || occStart.getTime() > winEndMs) return;
 
@@ -131,18 +153,25 @@ export function parseIcsTextToEvents(
       const dates = ev.rrule.between(searchStart, windowEnd, true);
       for (const dt of dates) {
         const dateKey = dt.toISOString().slice(0, 10);
-        if (ev.exdate && (ev.exdate[dateKey] || ev.exdate[dt.toISOString()])) {
+        const localDateKey = toLocalDateStr(dt);
+        if (ev.exdate && (ev.exdate[dateKey] || ev.exdate[localDateKey] || ev.exdate[dt.toISOString()])) {
           continue;
         }
-        const override = ev.recurrences?.[dateKey] ?? ev.recurrences?.[dt.toISOString()];
+        const override = ev.recurrences?.[dateKey] ?? ev.recurrences?.[localDateKey] ?? ev.recurrences?.[dt.toISOString()];
         if (override && override.start) {
           const oStart = new Date(override.start as Date | string);
+          const oAllDay = override.datetype === "date" || isAllDay;
           const oEnd = override.end
             ? new Date(override.end as Date | string)
-            : new Date(oStart.getTime() + durationMs);
+            : oAllDay
+              ? new Date(oStart.getFullYear(), oStart.getMonth(), oStart.getDate() + Math.max(1, allDaySpanDays))
+              : new Date(oStart.getTime() + durationMs);
           pushOccurrence(oStart, oEnd, override);
         } else {
-          pushOccurrence(dt, new Date(dt.getTime() + durationMs));
+          const occEnd = isAllDay
+            ? new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + allDaySpanDays)
+            : new Date(dt.getTime() + durationMs);
+          pushOccurrence(dt, occEnd);
         }
       }
     } else {
