@@ -38,8 +38,8 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
       },
       {
         tag: "improved",
-        de: "Aufgeräumter Header & schärfere Rahmen-Plakette: Schlanke neutrale Versions-Anzeige ohne grünen Punkt, entfernte Untertitel sowie größerer Abstand zwischen Holzrahmen-Schatten und Info-Plakette.",
-        en: "Decluttered header & crisp frame placard: understated neutral version pill, streamlined headings, and clearer separation below the frame drop shadow.",
+        de: "Ausbalancierter Header & schärfere Rahmen-Plakette: Zweistufige Wortmarke ‚OpenPaper Hub‘, exakt zentrierte Desktop-Navigation, klickbare Versions-Anzeige rechts neben der Sprachwahl, entfernte Untertitel sowie größerer Abstand zum Rahmenschatten.",
+        en: "Balanced header & crisp frame placard: two-tone 'OpenPaper Hub' wordmark, mathematically centered desktop navigation, clickable version pill beside the language toggle, streamlined headings, and clearer separation below the frame drop shadow.",
       },
     ],
   },

@@ -118,36 +118,51 @@ export const App: React.FC = () => {
           }}
         />
 
-        <header className="z-30 border-b border-stone-200/90 bg-white/85 backdrop-blur-xl md:sticky md:top-0 dark:border-white/[0.08] dark:bg-[#0d1016]/85">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-4 md:py-3">
-            <div className="flex items-center justify-between gap-2 md:contents">
+        <header className="z-30 border-b border-stone-200/90 bg-white/85 backdrop-blur-xl lg:sticky lg:top-0 dark:border-white/[0.08] dark:bg-[#0d1016]/85">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-2.5 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:py-3">
+            <div className="flex items-center justify-between gap-2 lg:contents">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedDeviceId(null);
                   setTab("dashboard");
                 }}
-                className="flex min-w-0 items-center gap-2.5 text-left sm:gap-3"
+                className="group flex min-w-0 items-center gap-2.5 text-left lg:justify-self-start"
               >
-                <BrandEmblem className="h-8 w-8 shrink-0 shadow-sm sm:h-9 sm:w-9" />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-bold tracking-tight text-stone-900 sm:text-base dark:text-white">
-                      OpenPaper Hub
-                    </span>
-                    <span className="inline-flex shrink-0 items-center rounded-full bg-stone-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-stone-600 dark:bg-white/[0.08] dark:text-zinc-400">
-                      v{systemInfo?.version ?? APP_VERSION}
-                    </span>
-                  </div>
-                </div>
+                <BrandEmblem className="h-8 w-8 shrink-0 shadow-sm transition-transform duration-200 group-hover:scale-[1.03]" />
+                <span className="truncate text-[17px] leading-none tracking-[-0.02em] sm:text-[18px]">
+                  <span className="font-bold text-stone-900 dark:text-white">OpenPaper</span>
+                  <span className="ml-1 font-medium text-stone-500 dark:text-zinc-400">Hub</span>
+                </span>
               </button>
 
-              {/* Language & Theme controls */}
-              <div className="flex shrink-0 items-center gap-1.5 md:order-3 md:gap-2">
+              {/* Version, Language & Theme controls */}
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-3 lg:justify-self-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDeviceId(null);
+                    setTab("settings");
+                  }}
+                  title={
+                    isEn
+                      ? `OpenPaper Hub v${systemInfo?.version ?? APP_VERSION} — Open System & Changelog`
+                      : `OpenPaper Hub v${systemInfo?.version ?? APP_VERSION} — System & Changelog öffnen`
+                  }
+                  aria-label={
+                    isEn
+                      ? `Version ${systemInfo?.version ?? APP_VERSION} — Open System and Changelog`
+                      : `Version ${systemInfo?.version ?? APP_VERSION} — System und Changelog öffnen`
+                  }
+                  className="hidden h-8 shrink-0 items-center rounded-xl border border-stone-200 bg-white px-2.5 font-mono text-[11px] font-medium text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 sm:inline-flex sm:h-9 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:border-white/[0.16] dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
+                >
+                  v{systemInfo?.version ?? APP_VERSION}
+                </button>
+
                 <div
                   role="group"
                   aria-label={isEn ? "Dashboard and Screen Language" : "Sprache für Oberfläche und Anzeigen"}
-                  className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]"
+                  className="inline-flex h-8 items-center rounded-xl border border-stone-200 bg-white p-0.5 sm:h-9 dark:border-white/[0.08] dark:bg-white/[0.04]"
                 >
                   <Globe className="mx-1 hidden h-3.5 w-3.5 text-stone-400 sm:inline-block dark:text-zinc-500" />
                   {(["de", "en"] as const).map((code) => (
@@ -156,7 +171,7 @@ export const App: React.FC = () => {
                       type="button"
                       disabled={switchingLang}
                       onClick={() => void handleLanguageChange(code)}
-                      className={`rounded-lg px-2 py-1 text-[11px] font-bold uppercase transition ${
+                      className={`inline-flex h-full items-center rounded-lg px-2 text-[11px] font-bold uppercase transition ${
                         lang === code
                           ? "bg-stone-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
                           : "text-stone-500 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-white"
@@ -187,7 +202,7 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            <nav className="grid grid-cols-4 gap-1 rounded-2xl border border-stone-200 bg-stone-100/90 p-1 md:order-2 md:flex md:items-center dark:border-white/[0.08] dark:bg-white/[0.04]">
+            <nav className="grid grid-cols-4 gap-1 rounded-2xl border border-stone-200 bg-stone-100/90 p-1 lg:order-2 lg:flex lg:items-center lg:justify-self-center dark:border-white/[0.08] dark:bg-white/[0.04]">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isCurrent = tab === item.id && !activeDevice;
@@ -199,7 +214,7 @@ export const App: React.FC = () => {
                       setSelectedDeviceId(null);
                       setTab(item.id);
                     }}
-                    className={`inline-flex items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition md:gap-2 md:px-3.5 md:text-xs ${
+                    className={`inline-flex items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-semibold transition sm:gap-2 sm:px-3.5 sm:text-xs ${
                       isCurrent
                         ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
                         : "text-stone-600 hover:text-stone-950 dark:text-zinc-400 dark:hover:text-white"
