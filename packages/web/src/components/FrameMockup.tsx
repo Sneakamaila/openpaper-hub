@@ -90,18 +90,18 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
           ? "800×480 px"
           : "480×800 px";
 
-  // Authentic bezel & passepartout proportions from paperlesspaper hardware specs:
-  // OpenPaper L: 320x400mm outer, 200x268mm screen -> deeper bezel/mat cleanly balanced
-  // OpenPaper 7: 200x260mm outer, 95x159mm screen -> signature wide gallery mat
-  const bezelPadPx = size === "hero" ? (effectiveModel === "epd7" ? 13 : 15) : 10;
+  // Authentic bezel & passepartout proportions measured from real paperlesspaper hardware:
+  // OpenPaper L: 320x400mm outer, 200x268mm visible panel (~15% L/R, ~13% T/B gallery mat)
+  // OpenPaper 7: 200x260mm outer, 95x159mm visible panel (~22% L/R, ~15.5% T/B wide signature mat)
+  const bezelPadPx = size === "hero" ? (effectiveModel === "epd7" ? 14 : 17) : 10;
   const matPadStyle: React.CSSProperties =
     effectiveModel === "epd7"
       ? isLandscape
-        ? { padding: "17% 11%" }
-        : { padding: "11% 17%" }
+        ? { padding: "22% 15.5%" }
+        : { padding: "15.5% 22%" }
       : isLandscape
-        ? { padding: "8.5% 10%" }
-        : { padding: "10% 8.5%" };
+        ? { padding: "15% 13%" }
+        : { padding: "13% 15%" };
 
   const isLightFrame = colorId === "white" || colorId === "mint-green";
   const isDarkFrame = colorId === "matte-black-grain" || colorId === "wenge";
@@ -139,13 +139,13 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
           className="pointer-events-none absolute inset-0 rounded-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),inset_0_-2px_4px_rgba(0,0,0,0.28)]"
         />
 
-        {/* Crisp white acid-free paperlesspaper Passepartout Mat */}
+        {/* Crisp neutral-white paperlesspaper Passepartout Mat (#F2F3F4) */}
         <div
           style={matPadStyle}
-          className="relative flex h-full w-full items-center justify-center rounded-[1px] bg-[#f6f4ef] shadow-[inset_0_2px_6px_rgba(0,0,0,0.24)] ring-1 ring-black/15"
+          className="relative flex h-full w-full items-center justify-center rounded-[1px] bg-[#f2f3f4] shadow-[inset_0_2px_7px_rgba(0,0,0,0.28)] ring-1 ring-black/15"
         >
-          {/* 45-degree beveled mat cutout & recessed Spectra-6 E-Ink panel */}
-          <div className="relative h-full w-full overflow-hidden bg-[#f9f8f4] shadow-[inset_0_1px_3px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.12)]">
+          {/* 45-degree beveled white cutout edge & recessed Spectra-6 E-Ink panel (#A0AAB3) */}
+          <div className="relative h-full w-full overflow-hidden bg-[#a0aab3] shadow-[inset_0_2px_5px_rgba(0,0,0,0.34),0_0_0_2px_rgba(255,255,255,0.92)]">
             <img
               src={src}
               alt={`${device.name} (${profile.shortName})`}

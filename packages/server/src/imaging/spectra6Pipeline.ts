@@ -369,12 +369,18 @@ export async function processImageToSpectra6(
   const pR = new Int32Array(pLen);
   const pG = new Int32Array(pLen);
   const pB = new Int32Array(pLen);
+  const simR = new Uint8Array(pLen);
+  const simG = new Uint8Array(pLen);
+  const simB = new Uint8Array(pLen);
   const pIdxArr = new Uint8Array(pLen);
   for (let i = 0; i < pLen; i++) {
     const entry = palette[i]!;
     pR[i] = entry.calibratedRgb[0];
     pG[i] = entry.calibratedRgb[1];
     pB[i] = entry.calibratedRgb[2];
+    simR[i] = entry.previewRgb[0];
+    simG[i] = entry.previewRgb[1];
+    simB[i] = entry.previewRgb[2];
     pIdxArr[i] = entry.index;
   }
 
@@ -406,6 +412,9 @@ export async function processImageToSpectra6(
       let tr: number;
       let tg: number;
       let tb: number;
+      let pr: number;
+      let pg: number;
+      let pb: number;
       let suppressDiffusion = false;
 
       let snappedEntry: SpectraPaletteEntry | null = null;
@@ -430,6 +439,9 @@ export async function processImageToSpectra6(
         tr = snappedEntry.calibratedRgb[0];
         tg = snappedEntry.calibratedRgb[1];
         tb = snappedEntry.calibratedRgb[2];
+        pr = snappedEntry.previewRgb[0];
+        pg = snappedEntry.previewRgb[1];
+        pb = snappedEntry.previewRgb[2];
         suppressDiffusion = true;
       } else {
         let bestK = 0;
@@ -445,12 +457,15 @@ export async function processImageToSpectra6(
         tr = pR[bestK]!;
         tg = pG[bestK]!;
         tb = pB[bestK]!;
+        pr = simR[bestK]!;
+        pg = simG[bestK]!;
+        pb = simB[bestK]!;
       }
 
       logicalIndices[pIdx] = chosenIdx;
-      simRgb[cIdx] = tr;
-      simRgb[cIdx + 1] = tg;
-      simRgb[cIdx + 2] = tb;
+      simRgb[cIdx] = pr;
+      simRgb[cIdx + 1] = pg;
+      simRgb[cIdx + 2] = pb;
 
       if (kernel && !suppressDiffusion) {
         const errR = Math.max(-120, Math.min(120, r - tr));

@@ -7,7 +7,7 @@ export type CalendarAccentColor = "blue" | "red" | "green" | "yellow";
 export const CALENDAR_HEX: Record<CalendarAccentColor, { bg: string; fg: string }> = {
   blue: { bg: "#0000FF", fg: "#FFFFFF" },
   red: { bg: "#FF0000", fg: "#FFFFFF" },
-  green: { bg: "#00FF00", fg: "#000000" },
+  green: { bg: "#00FF00", fg: "#FFFFFF" },
   yellow: { bg: "#FFFF00", fg: "#000000" },
 };
 

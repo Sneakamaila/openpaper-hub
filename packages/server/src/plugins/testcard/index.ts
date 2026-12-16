@@ -93,7 +93,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
             { label: "RED", hex: "#FF0000", fg: "#FFFFFF" },
             { label: "YELLOW", hex: "#FFFF00", fg: "#000000" },
             { label: "BLUE", hex: "#0000FF", fg: "#FFFFFF" },
-            { label: "GREEN", hex: "#00FF00", fg: "#000000" },
+            { label: "GREEN", hex: "#00FF00", fg: "#FFFFFF" },
           ]
         : [
             { label: "SCHWARZ", hex: "#000000", fg: "#FFFFFF" },
@@ -101,7 +101,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
             { label: "ROT", hex: "#FF0000", fg: "#FFFFFF" },
             { label: "GELB", hex: "#FFFF00", fg: "#000000" },
             { label: "BLAU", hex: "#0000FF", fg: "#FFFFFF" },
-            { label: "GRÜN", hex: "#00FF00", fg: "#000000" },
+            { label: "GRÜN", hex: "#00FF00", fg: "#FFFFFF" },
           ];
 
     const html = `<!DOCTYPE html>
@@ -226,7 +226,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
   }
   .accent-blue { color: #0000FF; }
   .accent-red { color: #FF0000; }
-  .accent-green { color: #00FF00; background: #000000; display: inline-block; padding: 2px 8px; }
+  .accent-green { color: #FFFFFF; background: #00FF00; display: inline-block; padding: 2px 10px; }
   .footer {
     border-top: ${isSmall ? 2 : 4}px solid #000000;
     padding-top: ${isSmall ? 10 : 20}px;

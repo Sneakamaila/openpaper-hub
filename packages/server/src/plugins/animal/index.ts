@@ -209,7 +209,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     border-bottom: 2px solid #000000;
     padding-bottom: ${isSmall ? 6 : 10}px;
     font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
-    font-size: ${isSmall ? 11 : 15}px;
+    font-size: ${isSmall ? 11 : 16}px;
     font-weight: 900;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -226,6 +226,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     min-height: 0;
     display: grid;
     grid-template-columns: ${isLandscape && photoUri && !isSmall ? "0.92fr 1.08fr" : "1fr"};
+    grid-template-rows: ${!isLandscape && photoUri && !isSmall ? "auto 1fr" : "1fr"};
     gap: ${isSmall ? 10 : 28}px;
     align-items: stretch;
   }
@@ -239,14 +240,15 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   .photo-wrap img {
     display: block;
     width: 100%;
-    height: ${isLandscape ? "560px" : "500px"};
+    height: ${isLandscape ? "560px" : "550px"};
     object-fit: cover;
   }
   .info-col {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: ${isSmall ? 8 : 16}px;
+    justify-content: flex-start;
+    gap: ${isSmall ? 8 : 14}px;
   }
   .title-block h1 {
     font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
@@ -257,9 +259,9 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   .latin {
     margin-top: 4px;
     font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
-    font-size: ${isSmall ? 15 : 25}px;
+    font-size: ${isSmall ? 15 : 26}px;
     font-style: italic;
-    font-weight: 600;
+    font-weight: 700;
     color: #0000FF;
   }
   .facts-strip {
@@ -272,25 +274,26 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
   }
   .fact-k {
-    font-size: ${isSmall ? 10 : 13}px;
+    font-size: ${isSmall ? 10 : 14}px;
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }
   .fact-v {
     margin-top: 3px;
-    font-size: ${isSmall ? 13 : 18}px;
+    font-size: ${isSmall ? 13 : 19}px;
     font-weight: 700;
     line-height: 1.25;
   }
   .portrait-copy {
     font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
-    font-size: ${isSmall ? 15 : 23}px;
+    font-size: ${isSmall ? 15 : 24}px;
     line-height: 1.46;
     text-align: left;
     hyphens: none;
   }
   .fun-box {
+    margin-top: auto;
     border: 3px solid #000000;
     background: #FFFF00;
     color: #000000;

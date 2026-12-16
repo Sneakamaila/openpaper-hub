@@ -160,7 +160,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
             <div className="studio-subcard p-3.5">
               <dt className="text-stone-500 dark:text-zinc-400">{tr("Version", "Version")}</dt>
               <dd className="mt-1 font-mono font-bold text-stone-900 dark:text-white">
-                v{systemInfo?.version ?? "0.2.3"}
+                v{systemInfo?.version ?? "0.2.4"}
               </dd>
             </div>
             <div className="studio-subcard p-3.5">
@@ -303,7 +303,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
             </div>
           </div>
           <span className="rounded-full bg-stone-100 px-3 py-1 font-mono text-xs font-semibold text-stone-700 dark:bg-white/[0.06] dark:text-zinc-300">
-            {tr("Aktuell installiert:", "Installed:")} v{systemInfo?.version ?? "0.2.3"}
+            {tr("Aktuell installiert:", "Installed:")} v{systemInfo?.version ?? "0.2.4"}
           </span>
         </div>
 

@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.2.4",
+    date: "2026-12-16",
+    title: {
+      de: "Realistische Spectra-6 Display-Vorschau, echtes Passepartout & Lesbarkeits-Feinschliff",
+      en: "Hardware-Calibrated Spectra-6 Preview, Authentic Mat & High-Contrast Polish",
+    },
+    summary: {
+      de: "Kalibriert die Dashboard-Vorschau anhand echter OpenPaper-L Fotos auf die reale Panel-Farbe (kühles Schiefergrau #A0AAB3 im reinweißen Passepartout) und verbessert Kontrast sowie Fotohelligkeit.",
+      en: "Calibrates the dashboard preview from real OpenPaper L photographs to authentic cool slate-gray reflectance (#A0AAB3) inside a crisp white mat, while fixing dark-green badge contrast and boosting photo luminance.",
+    },
+    highlights: [
+      {
+        tag: "improved",
+        de: "Hardware-getreue Dashboard-Simulation: Kühler Spectra-6 Grundton (#A0AAB3) statt Warmbeige, echte OpenPaper L & 7 Passepartout-Proportionen (#F2F3F4) und realistische Tiefenkante.",
+        en: "True-to-hardware Spectra-6 dashboard simulation with cool slate reflectance (#A0AAB3), measured OpenPaper L & 7 museum mat proportions (#F2F3F4), and realistic beveled depth.",
+      },
+      {
+        tag: "fix",
+        de: "Kontrastreicher weißer Text auf dunklen Spectra-6 Grünflächen bei Tier des Tages (IUCN ‚Nicht gefährdet‘), Kalender-Feeds und Testbild.",
+        en: "High-contrast white text on dark Spectra-6 green pigments across Animal of the Day ('Least Concern' badge), green Calendar tags, and Calibration Card.",
+      },
+      {
+        tag: "improved",
+        de: "Sanfte Helligkeits- und Farbanhebung für eingebettete Fotos (‚Editorial Hybrid‘ & ‚Photo Calibrated‘) gegen das typisch dunklere E-Ink-Licht sowie ausgewogeneres Tierporträt-Layout.",
+        en: "Gentle exposure and saturation lift on embedded photos ('Editorial Hybrid' & 'Photo Calibrated') for reflective E-Ink displays, plus tighter Animal card proportions and bolder blue subtitles.",
+      },
+    ],
+  },
+  {
     version: "v0.2.3",
     date: "2026-12-16",
     title: {
@@ -74,40 +103,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Prädiktiver Worker rendert das nächste Rotations-Motiv schon 3 Minuten vor dem Aufwachen vor – Auslieferung weiterhin in unter 50 ms bei maximaler Akkuschonung.",
         en: "Predictive worker pre-renders the upcoming rotation screen ahead of scheduled wakeups so ESP32 delivery stays under 50 ms with full battery savings.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.1",
-    date: "2026-12-16",
-    title: {
-      de: "Realistische paperlesspaper Rahmen, Zweisprachigkeit & Systemlog",
-      en: "Realistic paperlesspaper Frames, Bilingual UI & System Log",
-    },
-    summary: {
-      de: "Realitätsgetreue OpenPaper L & 7 Rahmenvorschau mit allen Original-Holz- und Farbvarianten, wählbare System- und Modulsprache (DE/EN), Changelog und 7-Tage-Systemprotokoll.",
-      en: "True-to-life OpenPaper L & 7 frame previews with all official wood and color finishes, DE/EN language switcher for dashboard and modules, in-app changelog, and 7-day rolling system log.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Authentische OpenPaper L (8 Farben inkl. Eiche, Wenge, Mintgrün, Leuchthellrot) und OpenPaper 7 (3 Farben inkl. breiterem Passepartout & UV70-Glasglanz).",
-        en: "Authentic OpenPaper L (8 finishes incl. Solid Oak, Wenge, Mint Green, Bright Red) and OpenPaper 7 (3 finishes with accurate wider mat & UV70 glass sheen).",
-      },
-      {
-        tag: "new",
-        de: "Zweisprachiges Dashboard (Deutsch / Englisch) inklusive automatischer Umstellung aller 7 Inhaltsmodule und Plugin-Masken.",
-        en: "Bilingual dashboard (German / English) that also switches all 7 content modules and plugin forms.",
-      },
-      {
-        tag: "new",
-        de: "Fortlaufendes 7-Tage-Systemlog unter System & Setup zur sofortigen Erkennung von Wakeup-, Render- oder Netzwerk-Unregelmäßigkeiten.",
-        en: "Rolling 7-day system log in System & Setup to spot wakeup, render, sync, or network irregularities at a glance.",
-      },
-      {
-        tag: "new",
-        de: "Übersichtliches Changelog der letzten 3 Updates direkt in der Web-Oberfläche.",
-        en: "Clear release changelog covering the latest 3 updates directly inside the web UI.",
       },
     ],
   },

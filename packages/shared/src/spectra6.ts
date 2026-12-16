@@ -22,6 +22,9 @@ export interface SpectraPaletteEntry {
   /** Lighting-corrected sRGB value matching paperlesspaper's calibrated `new.json` profile */
   calibratedRgb: readonly [number, number, number];
   calibratedHex: string;
+  /** Real hardware reflectance pigment sRGB measured on paperlesspaper OpenPaper L (matte white-balanced) */
+  previewRgb: readonly [number, number, number];
+  previewHex: string;
 }
 
 /**
@@ -62,6 +65,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
   deviceHex: string;
   deviceRgb: readonly [number, number, number];
   measuredRgb: readonly [number, number, number];
+  previewRgb: readonly [number, number, number];
 }> = [
   {
     id: "black",
@@ -70,6 +74,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#000000",
     deviceRgb: [0, 0, 0],
     measuredRgb: [21, 19, 32],
+    previewRgb: [24, 24, 30],
   },
   {
     id: "blue",
@@ -78,6 +83,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#0000FF",
     deviceRgb: [0, 0, 255],
     measuredRgb: [39, 72, 125],
+    previewRgb: [46, 85, 146],
   },
   {
     id: "green",
@@ -86,6 +92,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#00FF00",
     deviceRgb: [0, 255, 0],
     measuredRgb: [51, 66, 59],
+    previewRgb: [54, 74, 66],
   },
   {
     id: "red",
@@ -94,6 +101,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#FF0000",
     deviceRgb: [255, 0, 0],
     measuredRgb: [87, 24, 17],
+    previewRgb: [122, 38, 30],
   },
   {
     id: "yellow",
@@ -102,6 +110,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#FFFF00",
     deviceRgb: [255, 255, 0],
     measuredRgb: [147, 132, 49],
+    previewRgb: [180, 160, 36],
   },
   {
     id: "white",
@@ -110,6 +119,7 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
     deviceHex: "#FFFFFF",
     deviceRgb: [255, 255, 255],
     measuredRgb: [140, 150, 152],
+    previewRgb: [160, 170, 179],
   },
 ];
 
@@ -119,6 +129,7 @@ export const CALIBRATED_SPECTRA6_PALETTE: ReadonlyArray<SpectraPaletteEntry> = R
     ...e,
     calibratedRgb,
     calibratedHex: rgbToHex(calibratedRgb),
+    previewHex: rgbToHex(e.previewRgb),
   };
 });
 
@@ -175,9 +186,9 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     preset: "photo-calibrated",
     algorithm: "floyd-steinberg",
     serpentine: true,
-    exposure: 0.05,
-    contrast: 0.1,
-    saturation: 0.15,
+    exposure: 0.09,
+    contrast: 0.12,
+    saturation: 0.2,
     dynamicRangeCompression: true,
     paletteMode: "calibrated",
     snapPureColors: false,
@@ -208,9 +219,9 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     preset: "editorial-hybrid",
     algorithm: "atkinson",
     serpentine: true,
-    exposure: 0,
-    contrast: 0.04,
-    saturation: 0.14,
+    exposure: 0.08,
+    contrast: 0.1,
+    saturation: 0.22,
     dynamicRangeCompression: false,
     paletteMode: "calibrated",
     snapPureColors: true,

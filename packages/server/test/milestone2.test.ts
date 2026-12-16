@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SPECTRA6_COLOR_INDICES } from "@openpaper/shared";
 import { HtmlRenderer } from "../src/imaging/htmlRenderer.js";
 import { processImageToSpectra6 } from "../src/imaging/spectra6Pipeline.js";
-import { ANIMAL_CATALOG } from "../src/plugins/animal/catalog.js";
+import { ANIMAL_CATALOG, getIucnMeta } from "../src/plugins/animal/catalog.js";
 import { getGermanHolidaysForYear } from "../src/plugins/calendar/holidays.js";
 import { parseIcsTextToEvents } from "../src/plugins/calendar/icsLoader.js";
 import { PluginRegistry } from "../src/plugins/registry.js";
@@ -51,6 +51,11 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     expect(res.logicalIndices[40 * 120 + 20]).toBe(SPECTRA6_COLOR_INDICES.white);
     expect(res.logicalIndices[40 * 120 + 60]).toBe(SPECTRA6_COLOR_INDICES.red);
     expect(res.logicalIndices[40 * 120 + 100]).toBe(SPECTRA6_COLOR_INDICES.blue);
+
+    // Verify simPngBuffer renders physical cool slate-gray hardware white ([160, 170, 179])
+    const simRaw = await sharp(res.simPngBuffer).removeAlpha().raw().toBuffer();
+    const p = (40 * 120 + 20) * 3;
+    expect([simRaw[p], simRaw[p + 1], simRaw[p + 2]]).toEqual([160, 170, 179]);
   });
 
   it("editorial-hybrid keeps antialiased text on white and yellow free of green/chromatic fringes while dithering photos", async () => {
@@ -209,5 +214,6 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     expect(ANIMAL_CATALOG.length).toBe(60);
     const slugs = new Set(ANIMAL_CATALOG.map((a) => a.slug));
     expect(slugs.size).toBe(60);
+    expect(getIucnMeta("LC")).toMatchObject({ bg: "#00FF00", fg: "#FFFFFF" });
   });
 });

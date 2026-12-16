@@ -18,7 +18,7 @@ export const IUCN_META: Record<
   IucnStatus,
   { label: string; labelEn: string; bg: string; fg: string }
 > = {
-  LC: { label: "Nicht gefährdet (LC)", labelEn: "Least Concern (LC)", bg: "#00FF00", fg: "#000000" },
+  LC: { label: "Nicht gefährdet (LC)", labelEn: "Least Concern (LC)", bg: "#00FF00", fg: "#FFFFFF" },
   NT: { label: "Potenziell gefährdet (NT)", labelEn: "Near Threatened (NT)", bg: "#FFFF00", fg: "#000000" },
   VU: { label: "Gefährdet (VU)", labelEn: "Vulnerable (VU)", bg: "#FFFF00", fg: "#000000" },
   EN: { label: "Stark gefährdet (EN)", labelEn: "Endangered (EN)", bg: "#FF0000", fg: "#FFFFFF" },
