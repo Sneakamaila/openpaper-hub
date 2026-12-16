@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { AlertTriangle, Check, Copy, ExternalLink, Server } from "lucide-react";
+import React from "react";
+import { AlertTriangle, ExternalLink, Server } from "lucide-react";
 import type { DeviceDto, SystemInfoDto } from "@openpaper/shared";
+import { CopyPill } from "../components/ui";
 
 interface SettingsPageProps {
   systemInfo: SystemInfoDto | null;
@@ -8,7 +9,6 @@ interface SettingsPageProps {
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices }) => {
-  const [copied, setCopied] = useState<string | null>(null);
   const firstDevice = devices[0];
 
   const baseUrl =
@@ -16,88 +16,86 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
       ? systemInfo.publicBaseUrl
       : window.location.origin;
 
-  const copy = (val: string) => {
-    void navigator.clipboard.writeText(val);
-    setCopied(val);
-    setTimeout(() => setCopied(null), 2000);
-  };
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
           System & Open Paper L Einrichtung
         </h1>
-        <p className="text-sm text-stone-500">
-          Unraid-Umgebung, Render-Engine-Status und Schritt-für-Schritt-Anleitung für die Offline-Firmware.
+        <p className="text-sm text-stone-500 dark:text-zinc-400">
+          Unraid-Umgebung, Render-Engine-Status und Checkliste für die Offline-Firmware.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="studio-card space-y-4 p-6">
           <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-stone-700" />
-            <h2 className="text-base font-bold text-stone-900">Unraid Server & Runtime</h2>
+            <Server className="h-5 w-5 text-stone-700 dark:text-zinc-300" />
+            <h2 className="text-base font-bold text-stone-900 dark:text-white">
+              Unraid Server & Runtime
+            </h2>
           </div>
 
           <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Version</dt>
-              <dd className="mt-1 font-mono font-bold text-stone-900">
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">Version</dt>
+              <dd className="mt-1 font-mono font-bold text-stone-900 dark:text-white">
                 v{systemInfo?.version ?? "0.1.0"}
               </dd>
             </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Zeitzone</dt>
-              <dd className="mt-1 font-mono font-bold text-stone-900">
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">Zeitzone</dt>
+              <dd className="mt-1 font-mono font-bold text-stone-900 dark:text-white">
                 {systemInfo?.timezone ?? "Europe/Berlin"}
               </dd>
             </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Public Base URL</dt>
-              <dd className="mt-1 truncate font-mono font-bold text-stone-900">
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">Public Base URL</dt>
+              <dd className="mt-1 truncate font-mono font-bold text-stone-900 dark:text-white">
                 {systemInfo?.publicBaseUrl ?? baseUrl}
               </dd>
             </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">HTML-Renderer (Chromium)</dt>
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">HTML-Renderer (Chromium)</dt>
               <dd className="mt-1 font-semibold">
                 {systemInfo?.chromeAvailable ? (
-                  <span className="text-emerald-700">Aktiv ({systemInfo.chromePath})</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    Aktiv ({systemInfo.chromePath})
+                  </span>
                 ) : (
-                  <span className="text-red-600">Nicht gefunden</span>
+                  <span className="text-red-500">Nicht gefunden</span>
                 )}
               </dd>
             </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Config-Pfad (/config)</dt>
-              <dd className="mt-1 truncate font-mono text-stone-800">
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">Config-Pfad (/config)</dt>
+              <dd className="mt-1 truncate font-mono text-stone-800 dark:text-zinc-200">
                 {systemInfo?.configDir ?? "/config"}
               </dd>
             </div>
-            <div className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-stone-500">Foto-Pfad (/media)</dt>
-              <dd className="mt-1 truncate font-mono text-stone-800">
+            <div className="studio-subcard p-3.5">
+              <dt className="text-stone-500 dark:text-zinc-400">Foto-Pfad (/media)</dt>
+              <dd className="mt-1 truncate font-mono text-stone-800 dark:text-zinc-200">
                 {systemInfo?.mediaDir ?? "/media"}
               </dd>
             </div>
           </dl>
         </div>
 
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-stone-900">
+        <div className="studio-card space-y-4 p-6">
+          <h2 className="text-base font-bold text-stone-900 dark:text-white">
             Open Paper L verbinden (Checkliste)
           </h2>
 
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:border-amber-400/25 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
             <div>
               <strong>Vor dem ersten Umflashen:</strong> Sichere einmalig per USB-Kabel im{" "}
               <a
                 href="https://paperlesspaper.github.io/paperlesspaper-firmware-offline/"
                 target="_blank"
                 rel="noreferrer"
-                className="underline font-semibold inline-flex items-center gap-0.5"
+                className="inline-flex items-center gap-0.5 font-semibold underline"
               >
                 offiziellen Web-Flasher
                 <ExternalLink className="h-3 w-3" />
@@ -106,12 +104,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
             </div>
           </div>
 
-          <ol className="list-decimal space-y-2.5 pl-4 text-xs text-stone-700">
+          <ol className="list-decimal space-y-2.5 pl-4 text-xs text-stone-700 dark:text-zinc-300">
             <li>
               Offline-Firmware flashen (Chrome/Edge, Reset-Taste 1× drücken → Verbinden → Offline Firmware flashen).
             </li>
             <li>
-              Unter <strong>Gerät</strong> deine WLAN-Zugangsdaten eingeben. Falls du NiMH-Akkus (z. B. Eneloop) nutzt, lasse den Lademodus entsprechend deinen Batterien korrekt eingestellt (Standard: Aus).
+              Unter <strong>Gerät</strong> deine WLAN-Zugangsdaten eingeben.
             </li>
             <li>
               Trage folgende URLs für <strong>{firstDevice?.name ?? "Open Paper L"}</strong> ein:
@@ -119,34 +117,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
           </ol>
 
           {firstDevice && (
-            <div className="space-y-2 rounded-xl bg-stone-50 p-3 text-xs">
+            <div className="studio-subcard space-y-2.5 p-3.5 text-xs">
               {[
                 { label: "Download-URL", url: `${baseUrl}/d/${firstDevice.slug}/i.bmp` },
                 { label: "Settings-JSON-URL", url: `${baseUrl}/d/${firstDevice.slug}/s.json` },
               ].map((item) => (
-                <div key={item.label} className="flex items-center justify-between gap-2">
-                  <span className="w-32 shrink-0 font-semibold text-stone-600">{item.label}:</span>
-                  <code className="flex-1 truncate rounded bg-white px-2 py-1 font-mono text-[11px] ring-1 ring-stone-200">
+                <div key={item.label} className="flex items-center gap-2">
+                  <span className="w-28 shrink-0 font-semibold text-stone-600 dark:text-zinc-400">
+                    {item.label}
+                  </span>
+                  <code className="min-w-0 flex-1 truncate rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-white/[0.08] dark:bg-[#0b0e14] dark:text-zinc-200">
                     {item.url}
                   </code>
-                  <button
-                    type="button"
-                    onClick={() => copy(item.url)}
-                    className="rounded p-1 hover:bg-stone-200"
-                  >
-                    {copied === item.url ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
+                  <CopyPill value={item.url} label={item.label} />
                 </div>
               ))}
             </div>
           )}
 
-          <p className="text-xs text-stone-500">
-            Nach dem Speichern steuerst du Intervalle, Nachtruhe, Orientierung und Motive komplett aus OpenPaper Hub — ganz ohne Bluetooth!
+          <p className="text-xs text-stone-500 dark:text-zinc-400">
+            Nach dem Speichern steuerst du Zeitpläne, Intervalle, Nachtruhe und Motive komplett in OpenPaper Hub — ganz ohne Bluetooth!
           </p>
         </div>
       </div>

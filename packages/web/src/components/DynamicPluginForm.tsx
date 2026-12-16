@@ -1,5 +1,6 @@
 import React from "react";
 import type { PluginFieldSchema } from "@openpaper/shared";
+import { Switch } from "./ui";
 
 interface DynamicPluginFormProps {
   fields: PluginFieldSchema[];
@@ -21,34 +22,27 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
 
         if (field.type === "boolean") {
           return (
-            <label
-              key={field.key}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3 hover:bg-stone-50"
-            >
-              <input
-                type="checkbox"
+            <div key={field.key} className="studio-subcard p-3.5">
+              <Switch
                 checked={Boolean(val)}
-                onChange={(e) => onChange(field.key, e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-stone-300 text-stone-900"
+                onChange={(checked) => onChange(field.key, checked)}
+                label={field.label}
+                description={field.description}
               />
-              <div>
-                <div className="text-sm font-semibold text-stone-900">{field.label}</div>
-                {field.description && (
-                  <p className="text-xs text-stone-500">{field.description}</p>
-                )}
-              </div>
-            </label>
+            </div>
           );
         }
 
         if (field.type === "select") {
           return (
             <div key={field.key}>
-              <label className="block text-xs font-semibold text-stone-700">{field.label}</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {field.label}
+              </label>
               <select
                 value={String(val)}
                 onChange={(e) => onChange(field.key, e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                className="studio-input mt-1.5"
               >
                 {field.options?.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -57,7 +51,9 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
                 ))}
               </select>
               {field.description && (
-                <p className="mt-1 text-xs text-stone-500">{field.description}</p>
+                <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                  {field.description}
+                </p>
               )}
             </div>
           );
@@ -66,21 +62,23 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
         if (field.type === "folder") {
           return (
             <div key={field.key}>
-              <label className="block text-xs font-semibold text-stone-700">{field.label}</label>
-              <div className="mt-1 flex gap-2">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {field.label}
+              </label>
+              <div className="mt-1.5 flex gap-2">
                 <input
                   type="text"
                   value={String(val)}
                   onChange={(e) => onChange(field.key, e.target.value)}
                   placeholder={field.placeholder ?? ""}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  className="studio-input min-w-0 flex-1"
                 />
                 {mediaFolders.length > 0 && (
                   <select
                     value=""
                     onChange={(e) => onChange(field.key, e.target.value)}
                     aria-label="Ordner aus /media wählen"
-                    className="max-w-[180px] rounded-lg border border-stone-300 bg-stone-50 px-2 py-2 text-xs font-medium text-stone-700"
+                    className="studio-input max-w-[180px]"
                   >
                     <option value="" disabled>
                       Ordner wählen…
@@ -94,7 +92,9 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
                 )}
               </div>
               {field.description && (
-                <p className="mt-1 text-xs text-stone-500">{field.description}</p>
+                <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                  {field.description}
+                </p>
               )}
             </div>
           );
@@ -103,7 +103,9 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
         if (field.type === "number") {
           return (
             <div key={field.key}>
-              <label className="block text-xs font-semibold text-stone-700">{field.label}</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {field.label}
+              </label>
               <input
                 type="number"
                 min={field.min}
@@ -111,10 +113,12 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
                 step={field.step ?? 1}
                 value={Number(val)}
                 onChange={(e) => onChange(field.key, Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1.5"
               />
               {field.description && (
-                <p className="mt-1 text-xs text-stone-500">{field.description}</p>
+                <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                  {field.description}
+                </p>
               )}
             </div>
           );
@@ -123,16 +127,20 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
         if (field.type === "textarea") {
           return (
             <div key={field.key}>
-              <label className="block text-xs font-semibold text-stone-700">{field.label}</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {field.label}
+              </label>
               <textarea
                 rows={3}
                 value={String(val)}
                 onChange={(e) => onChange(field.key, e.target.value)}
                 placeholder={field.placeholder}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1.5"
               />
               {field.description && (
-                <p className="mt-1 text-xs text-stone-500">{field.description}</p>
+                <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                  {field.description}
+                </p>
               )}
             </div>
           );
@@ -140,16 +148,20 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
 
         return (
           <div key={field.key}>
-            <label className="block text-xs font-semibold text-stone-700">{field.label}</label>
+            <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+              {field.label}
+            </label>
             <input
               type={field.type === "secret" ? "password" : "text"}
               value={String(val)}
               onChange={(e) => onChange(field.key, e.target.value)}
               placeholder={field.placeholder}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="studio-input mt-1.5"
             />
             {field.description && (
-              <p className="mt-1 text-xs text-stone-500">{field.description}</p>
+              <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                {field.description}
+              </p>
             )}
           </div>
         );

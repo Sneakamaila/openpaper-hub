@@ -4,12 +4,51 @@
 
 @layer base {
   input[type="range"] {
-    @apply accent-stone-900 cursor-pointer;
+    @apply accent-stone-900 dark:accent-amber-400 cursor-pointer;
   }
 }
 
-.paper-texture {
-  background-color: #f6f4ef;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 0);
-  background-size: 16px 16px;
+@layer components {
+  .studio-card {
+    @apply rounded-2xl border border-stone-200/90 bg-white shadow-sm dark:border-white/[0.08] dark:bg-[#11141b] dark:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.75)];
+  }
+
+  .studio-subcard {
+    @apply rounded-xl border border-stone-200/80 bg-stone-50/80 dark:border-white/[0.06] dark:bg-[#171b24];
+  }
+
+  .studio-input {
+    @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900/10 dark:border-white/[0.12] dark:bg-[#0d1016] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-amber-400/60 dark:focus:ring-amber-400/20;
+  }
+
+  .studio-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white;
+  }
+
+  .studio-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.09];
+  }
+}
+
+.gallery-stage {
+  background:
+    radial-gradient(circle at 50% 35%, rgba(201, 171, 128, 0.2), transparent 65%),
+    #f1efe9;
+}
+
+.dark .gallery-stage {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(227, 203, 168, 0.13), transparent 58%),
+    radial-gradient(circle at 50% 85%, rgba(37, 99, 235, 0.08), transparent 65%),
+    #0c0f15;
+}
+
+.quiet-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.06),
+    rgba(255, 255, 255, 0.06) 4px,
+    transparent 4px,
+    transparent 8px
+  );
 }

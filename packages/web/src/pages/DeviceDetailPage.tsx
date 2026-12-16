@@ -13,6 +13,7 @@ import type { DeviceDto, ModuleInstanceDto, TelemetryLogDto } from "@openpaper/s
 import { api, formatDurationSeconds } from "../api";
 import { BatteryChart } from "../components/BatteryChart";
 import { EInkPreview } from "../components/EInkPreview";
+import { Switch } from "../components/ui";
 import { WakeupSimulatorModal } from "../components/WakeupSimulatorModal";
 
 interface DeviceDetailPageProps {
@@ -34,7 +35,6 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [showSim, setShowSim] = useState(false);
 
-  // Form states
   const [name, setName] = useState(device.name);
   const [slug, setSlug] = useState(device.slug);
   const [model, setModel] = useState(device.model);
@@ -144,26 +144,25 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
     onBack();
   };
 
-  const bust = encodeURIComponent(device.renderCache?.renderedAt ?? device.renderCache?.etag ?? "1");
-  const orientation = device.renderCache?.orientation ?? (orientationMode === "landscape" ? "landscape" : "portrait");
+  const bust = encodeURIComponent(
+    device.renderCache?.renderedAt ?? device.renderCache?.etag ?? "1"
+  );
+  const orientation =
+    device.renderCache?.orientation ??
+    (orientationMode === "landscape" ? "landscape" : "portrait");
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
-          >
+          <button type="button" onClick={onBack} className="studio-btn-secondary">
             <ArrowLeft className="h-4 w-4" />
             Übersicht
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-stone-900">{device.name}</h1>
-            <p className="text-xs text-stone-500">
-              Slug: <code>/{device.slug}</code> · ETag:{" "}
-              <code>{device.renderCache?.etag ?? "—"}</code> · Renderzeit:{" "}
+            <h1 className="text-2xl font-bold text-stone-900 dark:text-white">{device.name}</h1>
+            <p className="font-mono text-xs text-stone-500 dark:text-zinc-400">
+              /{device.slug} · ETag {device.renderCache?.etag ?? "—"} ·{" "}
               {device.renderCache?.renderDurationMs ?? "—"} ms
             </p>
           </div>
@@ -174,14 +173,14 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             type="button"
             onClick={() => void handleRender()}
             disabled={rendering}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+            className="studio-btn-primary"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${rendering ? "animate-spin" : ""}`} />
             Jetzt neu rendern
           </button>
           <a
             href={`/api/devices/${device.id}/preview/image.bmp`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+            className="studio-btn-secondary"
           >
             <Download className="h-3.5 w-3.5" />
             4-Bit BMP laden
@@ -189,7 +188,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           <button
             type="button"
             onClick={() => setShowSim(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+            className="studio-btn-secondary"
           >
             <Play className="h-3.5 w-3.5" />
             Abruf simulieren
@@ -198,10 +197,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Preview Studio & Quick Pin */}
         <div className="space-y-6 lg:col-span-5">
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-stone-900">Live-Display Vorschau</h2>
+          <div className="studio-card p-5">
+            <h2 className="mb-3 text-sm font-bold text-stone-900 dark:text-white">
+              Live-Display Vorschau
+            </h2>
             <EInkPreview
               simSrc={`/api/devices/${device.id}/preview/sim.png?t=${bust}`}
               origSrc={`/api/devices/${device.id}/preview/orig.png?t=${bust}`}
@@ -215,16 +215,18 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             />
           </div>
 
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-stone-900">Schnell-Pin (Zeitplan übersteuern)</h2>
-            <p className="text-xs text-stone-500">
-              Zeigt ein bestimmtes Modul sofort dauerhaft an, bis du den Pin wieder löst.
+          <div className="studio-card space-y-3 p-5">
+            <h2 className="text-sm font-bold text-stone-900 dark:text-white">
+              Schnell-Pin (Zeitplan übersteuern)
+            </h2>
+            <p className="text-xs text-stone-500 dark:text-zinc-400">
+              Zeigt ein Modul sofort dauerhaft an, bis der Pin wieder gelöst wird.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <select
                 value={pinId}
                 onChange={(e) => setPinId(e.target.value)}
-                className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input min-w-0 flex-1"
               >
                 <option value="">— Zeitplan folgt Automatik —</option>
                 {modules.map((m) => (
@@ -237,7 +239,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 type="button"
                 disabled={!pinId || rendering}
                 onClick={() => void handleApplyPin(pinId || null)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                className="studio-btn-primary"
               >
                 <Pin className="h-3.5 w-3.5" />
                 Anpinnen
@@ -246,7 +248,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleApplyPin(null)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                  className="studio-btn-secondary"
                 >
                   <PinOff className="h-3.5 w-3.5" />
                   Lösen
@@ -256,19 +258,18 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Right: Device Settings Form */}
         <form
           onSubmit={(e) => void handleSave(e)}
-          className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-7"
+          className="studio-card space-y-5 p-6 lg:col-span-7"
         >
-          <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-            <h2 className="text-base font-bold text-stone-900">
+          <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
+            <h2 className="text-base font-bold text-stone-900 dark:text-white">
               Hardware, Batterie & Remote-Einstellungen
             </h2>
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-500 dark:text-red-400"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Gerät löschen
@@ -277,34 +278,40 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Gerätename</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                Gerätename
+              </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">URL-Slug</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                URL-Slug
+              </label>
               <input
                 type="text"
                 required
                 pattern="[a-zA-Z0-9-]+"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm"
+                className="studio-input mt-1 font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Display-Modell</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                Display-Modell
+              </label>
               <select
                 value={model}
                 onChange={(e) => setModel(e.target.value as "epd13" | "epd7")}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1"
               >
                 <option value="epd13">Open Paper L (13,3" · 1200×1600)</option>
                 <option value="epd7">Open Paper 7 (7,3" · 800×480)</option>
@@ -312,13 +319,15 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">Ausrichtung</label>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                Ausrichtung
+              </label>
               <select
                 value={orientationMode}
                 onChange={(e) =>
                   setOrientationMode(e.target.value as "portrait" | "landscape" | "auto")
                 }
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1"
               >
                 <option value="portrait">Hochformat (1200×1600)</option>
                 <option value="landscape">Querformat (1600×1200)</option>
@@ -327,13 +336,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
-                Querformat-Drehung (falls Querformat)
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                Querformat-Drehung
               </label>
               <select
                 value={landscapeRotation}
                 onChange={(e) => setLandscapeRotation(Number(e.target.value) as 90 | 270)}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1"
               >
                 <option value={90}>90° im Uhrzeigersinn</option>
                 <option value={270}>270° im Uhrzeigersinn</option>
@@ -341,7 +350,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                 Standard-Intervall (Sekunden)
               </label>
               <input
@@ -350,29 +359,31 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 max={2592000}
                 value={defaultIntervalSec}
                 onChange={(e) => setDefaultIntervalSec(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="studio-input mt-1"
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+          <div className="studio-subcard space-y-4 p-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
               Batterie-Intelligenz & Nachtruhe
             </h3>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Zelltyp (4×AA)</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                  Zelltyp (4×AA)
+                </label>
                 <select
                   value={batteryChemistry}
                   onChange={(e) => setBatteryChemistry(e.target.value as "nimh" | "alkaline")}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="studio-input mt-1"
                 >
                   <option value="nimh">NiMH Akkus (Eneloop)</option>
                   <option value="alkaline">Alkaline Batterien</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                   Eco-Schwelle (mV)
                 </label>
                 <input
@@ -382,11 +393,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   step={50}
                   value={ecoVoltageMv}
                   onChange={(e) => setEcoVoltageMv(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="studio-input mt-1"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                   Eco-Faktor (Intervall ×)
                 </label>
                 <input
@@ -396,79 +407,72 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   step={0.5}
                   value={ecoMultiplier}
                   onChange={(e) => setEcoMultiplier(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                  className="studio-input mt-1"
                 />
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3 items-end">
-              <label className="flex items-center gap-2 text-sm font-semibold text-stone-800">
-                <input
-                  type="checkbox"
-                  checked={quietHoursEnabled}
-                  onChange={(e) => setQuietHoursEnabled(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                Nachtruhe aktivieren
-              </label>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700">Start</label>
-                <input
-                  type="time"
-                  value={quietStart}
-                  onChange={(e) => setQuietStart(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-stone-700">Ende</label>
-                <input
-                  type="time"
-                  value={quietEnd}
-                  onChange={(e) => setQuietEnd(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
-                />
-              </div>
-            </div>
+            <Switch
+              checked={ecoModeEnabled}
+              onChange={setEcoModeEnabled}
+              label="Eco-Modus aktiv"
+              description={`Streckt Schlafintervalle automatisch ab ${ecoVoltageMv} mV um Faktor ${ecoMultiplier}×.`}
+            />
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-stone-700">
-              <input
-                type="checkbox"
-                checked={ecoModeEnabled}
-                onChange={(e) => setEcoModeEnabled(e.target.checked)}
-                className="h-4 w-4 rounded"
+            <div className="border-t border-stone-200/80 pt-3 dark:border-white/[0.08]">
+              <Switch
+                checked={quietHoursEnabled}
+                onChange={setQuietHoursEnabled}
+                label="Nachtruhe aktivieren"
+                description="Überspringt geplante Wakeups in der Nacht komplett für maximale Akkulaufzeit."
               />
-              Eco-Modus aktiv (streckt Schlafintervalle automatisch ab {ecoVoltageMv} mV)
-            </label>
+              {quietHoursEnabled && (
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                      Start
+                    </label>
+                    <input
+                      type="time"
+                      value={quietStart}
+                      onChange={(e) => setQuietStart(e.target.value)}
+                      className="studio-input mt-1"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                      Ende
+                    </label>
+                    <input
+                      type="time"
+                      value={quietEnd}
+                      onChange={(e) => setQuietEnd(e.target.value)}
+                      className="studio-input mt-1"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+          <div className="studio-subcard space-y-3 p-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
               Remote-Settings JSON (/d/{slug}/s.json)
             </h3>
-            <div className="flex flex-wrap gap-6">
-              <label className="flex items-center gap-2 text-sm font-medium text-stone-800">
-                <input
-                  type="checkbox"
-                  checked={autoRotation}
-                  onChange={(e) => setAutoRotation(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                Auto-Rotation (180°)
-              </label>
-              <label className="flex items-center gap-2 text-sm font-medium text-stone-800">
-                <input
-                  type="checkbox"
-                  checked={motionWakeup}
-                  onChange={(e) => setMotionWakeup(e.target.checked)}
-                  className="h-4 w-4 rounded"
-                />
-                Bewegungs-Wakeup (verbraucht etwas mehr Akku)
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <Switch
+              checked={autoRotation}
+              onChange={setAutoRotation}
+              label="Auto-Rotation (180°)"
+            />
+            <Switch
+              checked={motionWakeup}
+              onChange={setMotionWakeup}
+              label="Bewegungs-Wakeup"
+              description="Weckt den Rahmen bei Bewegung (höherer Stromverbrauch)."
+            />
+            <div className="grid gap-3 pt-2 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                   HTTP Basic Auth Benutzer (optional)
                 </label>
                 <input
@@ -476,11 +480,11 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   value={httpAuthUser}
                   onChange={(e) => setHttpAuthUser(e.target.value)}
                   placeholder="Leer = offen im LAN"
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                  className="studio-input mt-1"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                   HTTP Basic Auth Passwort {device.hasHttpAuthPassword ? "(gesetzt)" : ""}
                 </label>
                 <input
@@ -488,24 +492,20 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   value={httpAuthPassword}
                   onChange={(e) => setHttpAuthPassword(e.target.value)}
                   placeholder={device.hasHttpAuthPassword ? "••••••••" : "Passwort"}
-                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                  className="studio-input mt-1"
                 />
               </div>
             </div>
           </div>
 
           {saveMessage && (
-            <div className="rounded-lg bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">
+            <div className="rounded-xl bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               {saveMessage}
             </div>
           )}
 
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
-            >
+            <button type="submit" disabled={saving} className="studio-btn-primary">
               <Save className="h-4 w-4" />
               {saving ? "Speichere…" : "Einstellungen speichern"}
             </button>
@@ -513,12 +513,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         </form>
       </div>
 
-      {/* Telemetry Chart & Log */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-5">
+      <div className="studio-card space-y-5 p-6">
         <div>
-          <h2 className="text-base font-bold text-stone-900">Batterie- & Telemetrie-Verlauf</h2>
-          <p className="text-xs text-stone-500">
-            Jeder Aufwachvorgang übermittelt Batteriespannung (vor WLAN-Aktivierung gemessen) und Signalstärke.
+          <h2 className="text-base font-bold text-stone-900 dark:text-white">
+            Batterie- & Telemetrie-Verlauf
+          </h2>
+          <p className="text-xs text-stone-500 dark:text-zinc-400">
+            Spannungswerte vor WLAN-Aktivierung und Antwortzeiten des Gateways.
           </p>
         </div>
 
@@ -528,7 +529,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-stone-200 text-stone-500">
+                <tr className="border-b border-stone-200 text-stone-500 dark:border-white/[0.08] dark:text-zinc-400">
                   <th className="py-2 pr-4">Zeitpunkt</th>
                   <th className="py-2 pr-4">Grund</th>
                   <th className="py-2 pr-4">Batterie</th>
@@ -538,37 +539,41 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   <th className="py-2">Antwortzeit</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-stone-100 dark:divide-white/[0.06]">
                 {telemetry.slice(0, 20).map((t) => (
                   <tr key={t.id}>
-                    <td className="py-2 pr-4 font-medium text-stone-800">
+                    <td className="py-2.5 pr-4 font-medium text-stone-800 dark:text-zinc-200">
                       {new Date(t.timestamp).toLocaleString("de-DE")}
                       {t.isSimulated && (
-                        <span className="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                        <span className="ml-1.5 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
                           Sim
                         </span>
                       )}
                     </td>
-                    <td className="py-2 pr-4">{t.wakeupReason ?? "—"}</td>
-                    <td className="py-2 pr-4 font-mono">
+                    <td className="py-2.5 pr-4 text-stone-600 dark:text-zinc-400">
+                      {t.wakeupReason ?? "—"}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono tabular-nums">
                       {t.voltageMv ? `${(t.voltageMv / 1000).toFixed(2)} V` : "—"}
                     </td>
-                    <td className="py-2 pr-4 font-mono">
+                    <td className="py-2.5 pr-4 font-mono tabular-nums">
                       {t.rssi !== null ? `${t.rssi} dBm` : "—"}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td className="py-2.5 pr-4">
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono font-bold ${
                           t.httpStatus === 304
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-blue-100 text-blue-800"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
                         }`}
                       >
                         {t.httpStatus}
                       </span>
                     </td>
-                    <td className="py-2 pr-4">{formatDurationSeconds(t.sleepSecondsSent)}</td>
-                    <td className="py-2 font-mono text-stone-500">{t.responseMs} ms</td>
+                    <td className="py-2.5 pr-4">{formatDurationSeconds(t.sleepSecondsSent)}</td>
+                    <td className="py-2.5 font-mono tabular-nums text-stone-500 dark:text-zinc-400">
+                      {t.responseMs} ms
+                    </td>
                   </tr>
                 ))}
               </tbody>

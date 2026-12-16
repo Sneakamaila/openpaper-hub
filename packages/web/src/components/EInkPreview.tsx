@@ -24,26 +24,26 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1">
+        <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
           <button
             type="button"
             onClick={() => setMode("sim")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               mode === "sim"
-                ? "bg-white text-stone-900 shadow-sm"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                : "text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Spectra-6 Simulation
+            Spectra-6
           </button>
           <button
             type="button"
             onClick={() => setMode("orig")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               mode === "orig"
-                ? "bg-white text-stone-900 shadow-sm"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                : "text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
             <Eye className="h-3.5 w-3.5" />
@@ -52,29 +52,33 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
           <button
             type="button"
             onClick={() => setMode("split")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               mode === "split"
-                ? "bg-white text-stone-900 shadow-sm"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                : "text-stone-600 hover:text-stone-900 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            Split-Vergleich
+            Vergleich
           </button>
         </div>
 
-        {caption && <span className="text-xs text-stone-500">{caption}</span>}
+        {caption && (
+          <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-zinc-400">
+            {caption}
+          </span>
+        )}
       </div>
 
-      <div className="paper-texture flex items-center justify-center rounded-2xl border border-stone-200 p-4 sm:p-6">
+      <div className="gallery-stage flex items-center justify-center rounded-2xl border border-stone-200/80 p-5 sm:p-7 dark:border-white/[0.08]">
         <div
           className={`relative w-full ${
-            orientation === "landscape" ? "max-w-[560px]" : "max-w-[400px]"
-          } ${aspectClass} overflow-hidden rounded-lg border border-stone-300 bg-white shadow-md`}
+            orientation === "landscape" ? "max-w-[560px]" : "max-w-[380px]"
+          } ${aspectClass} overflow-hidden rounded-lg border border-stone-300 bg-white shadow-2xl dark:border-white/15`}
         >
           {loading && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 backdrop-blur-sm">
-              <div className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white shadow">
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+              <div className="rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/15 shadow-xl">
                 Rendere Spectra-6 Vorschau…
               </div>
             </div>
@@ -114,13 +118,13 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
                 />
               </div>
               <div
-                className="pointer-events-none absolute inset-y-0 w-0.5 bg-stone-900 shadow"
+                className="pointer-events-none absolute inset-y-0 w-0.5 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
                 style={{ left: `${splitPct}%` }}
               />
-              <span className="pointer-events-none absolute left-2 top-2 rounded bg-stone-900/85 px-2 py-0.5 text-[10px] font-semibold text-white">
+              <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
                 E-Ink
               </span>
-              <span className="pointer-events-none absolute right-2 top-2 rounded bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-stone-900 ring-1 ring-stone-300">
+              <span className="pointer-events-none absolute right-2 top-2 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-stone-900 ring-1 ring-stone-300">
                 Original
               </span>
             </>
@@ -130,7 +134,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
 
       {mode === "split" && (
         <div className="flex items-center gap-3 px-2">
-          <span className="text-xs font-medium text-stone-500">E-Ink</span>
+          <span className="text-xs font-semibold text-stone-500 dark:text-zinc-400">E-Ink</span>
           <input
             type="range"
             min={5}
@@ -140,7 +144,7 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
             aria-label="Split-Vergleich Position"
             className="w-full"
           />
-          <span className="text-xs font-medium text-stone-500">Original</span>
+          <span className="text-xs font-semibold text-stone-500 dark:text-zinc-400">Original</span>
         </div>
       )}
     </div>

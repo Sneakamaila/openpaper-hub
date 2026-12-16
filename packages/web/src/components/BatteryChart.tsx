@@ -14,23 +14,23 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
 
   if (points.length === 0) {
     return (
-      <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50 text-xs text-stone-500">
-        Noch keine echten Spannungsdaten erfasst. Sobald sich dein Rahmen meldet (oder im Simulator), erscheint hier der Verlauf.
+      <div className="studio-subcard flex h-44 items-center justify-center border-dashed p-6 text-center text-xs text-stone-500 dark:text-zinc-400">
+        Noch keine Spannungsdaten erfasst. Sobald sich dein Rahmen meldet (oder im Simulator), erscheint hier die Ladekurve.
       </div>
     );
   }
 
   const width = 640;
-  const height = 180;
-  const padX = 44;
-  const padY = 18;
+  const height = 190;
+  const padX = 56;
+  const padY = 20;
   const minV = 3900;
-  const maxV = Math.max(5500, ...points.map((p) => p.voltageMv ?? 5500));
+  const maxV = Math.max(5500, ...points.map((p) => p.voltageMv ?? 5500)) + 150;
 
   const mapX = (idx: number) =>
     points.length === 1
       ? width / 2
-      : padX + (idx / (points.length - 1)) * (width - padX * 2);
+      : padX + (idx / (points.length - 1)) * (width - padX - 18);
   const mapY = (mv: number) =>
     height - padY - ((mv - minV) / (maxV - minV)) * (height - padY * 2);
 
@@ -43,41 +43,58 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
 
   return (
     <div className="w-full overflow-x-auto">
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-48 w-full">
+        <defs>
+          <linearGradient id="voltGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
+
         <line
           x1={padX}
           y1={ecoY}
-          x2={width - padX}
+          x2={width - 18}
           y2={ecoY}
-          stroke="#d97706"
+          stroke="#f59e0b"
+          strokeOpacity="0.65"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
-        <text x={4} y={ecoY + 4} fontSize="10" fill="#b45309">
+        <text x={4} y={ecoY + 3} fontSize="10" fill="#f59e0b" fontFamily="monospace">
           {(ecoVoltageMv / 1000).toFixed(2)}V Eco
         </text>
 
         <line
           x1={padX}
           y1={cutoffY}
-          x2={width - padX}
+          x2={width - 18}
           y2={cutoffY}
-          stroke="#dc2626"
+          stroke="#ef4444"
+          strokeOpacity="0.7"
           strokeWidth="1"
           strokeDasharray="3 3"
         />
-        <text x={4} y={cutoffY + 4} fontSize="10" fill="#dc2626">
+        <text x={4} y={cutoffY + 3} fontSize="10" fill="#ef4444" fontFamily="monospace">
           4.00V Aus
         </text>
 
         {points.length > 1 && (
-          <polyline
-            fill="none"
-            stroke="#1c1917"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-            points={polyline}
-          />
+          <>
+            <polygon
+              fill="url(#voltGrad)"
+              points={`${mapX(0).toFixed(1)},${height - padY} ${polyline} ${mapX(
+                points.length - 1
+              ).toFixed(1)},${height - padY}`}
+            />
+            <polyline
+              fill="none"
+              stroke="#10b981"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+              points={polyline}
+            />
+          </>
         )}
 
         {points.map((p, idx) => (
@@ -85,8 +102,10 @@ export const BatteryChart: React.FC<BatteryChartProps> = ({ logs, ecoVoltageMv }
             key={p.id}
             cx={mapX(idx)}
             cy={mapY(p.voltageMv!)}
-            r={3.5}
-            fill={p.isSimulated ? "#6366f1" : "#1c1917"}
+            r={3.8}
+            fill={p.isSimulated ? "#818cf8" : "#10b981"}
+            stroke="#0a0c10"
+            strokeWidth="1.5"
           >
             <title>{`${new Date(p.timestamp).toLocaleString("de-DE")}: ${(
               p.voltageMv! / 1000

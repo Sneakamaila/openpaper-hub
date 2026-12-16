@@ -188,6 +188,12 @@ export async function executeDeviceImageRequest(params: {
     isSimulated,
   });
 
+  if (!isSimulated && device.last_seen_at === null) {
+    setImmediate(() => {
+      void renderService.ensureDeviceRendered(device.id, true).catch(() => undefined);
+    });
+  }
+
   return {
     status,
     quotedEtag,

@@ -11,6 +11,7 @@
   <Overview>Modulare, batterie-optimierte Unraid-Steuerzentrale mit Web-GUI für paperlesspaper Open Paper L / 7 E-Paper Rahmen (Offline-Firmware).</Overview>
   <Category>HomeAutomation: MediaApp:Photos</Category>
   <WebUI>http://[IP]:[PORT:8765]</WebUI>
+  <Icon>https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/assets/icon.png</Icon>
   <TemplateURL>https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/unraid/openpaper-hub.xml</TemplateURL>
   <ExtraParams>--restart=unless-stopped</ExtraParams>
   <Config Name="Web-GUI &amp; Device Gateway Port" Target="8765" Default="8765" Mode="tcp" Description="Port für Weboberfläche und E-Paper Abruf" Type="Port" Display="always" Required="true" Mask="false">8765</Config>

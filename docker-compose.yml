@@ -14,6 +14,10 @@ services:
     volumes:
       - /mnt/user/appdata/openpaper-hub:/config
       - /mnt/user/photo:/media:ro
+    labels:
+      net.unraid.docker.managed: "dockerman"
+      net.unraid.docker.webui: "http://[IP]:[PORT:8765]"
+      net.unraid.docker.icon: "https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/assets/icon.png"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8765/api/health"]
       interval: 30s

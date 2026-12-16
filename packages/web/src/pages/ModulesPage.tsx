@@ -18,6 +18,7 @@ import {
 import { api, type ModulePreviewResult } from "../api";
 import { DynamicPluginForm } from "../components/DynamicPluginForm";
 import { EInkPreview } from "../components/EInkPreview";
+import { Switch } from "../components/ui";
 
 interface ModulesPageProps {
   modules: ModuleInstanceDto[];
@@ -38,7 +39,6 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     ? plugins.find((p) => p.id === selectedModule.pluginId) ?? null
     : null;
 
-  // Editable buffer state
   const [name, setName] = useState("");
   const [config, setConfig] = useState<Record<string, unknown>>({});
   const [dither, setDither] = useState<DitherSettings>(
@@ -151,7 +151,6 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     setSyncing(true);
     setStatusMsg(null);
     try {
-      // Save current URL first if changed
       await api.updateModule(selectedModule.id, { name, config, ditherSettings: dither });
       const res = await api.syncModule(selectedModule.id);
       await onRefresh();
@@ -172,7 +171,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Dieses Modul wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt.")) {
+    if (
+      !window.confirm(
+        "Dieses Modul wirklich löschen? Verknüpfte Zeitpläne werden ebenfalls entfernt."
+      )
+    ) {
       return;
     }
     await api.deleteModule(id);
@@ -187,19 +190,18 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
           Module & Dithering-Studio
         </h1>
-        <p className="text-sm text-stone-500">
-          Erstelle beliebig viele konfigurierbare Modul-Instanzen und feinjustiere die Spectra-6 Farbwiedergabe.
+        <p className="text-sm text-stone-500 dark:text-zinc-400">
+          Konfiguriere Inhalts-Module, synchronisiere Fotoalben und optimiere das Spectra-6 Dithering.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Sidebar: Instances & Catalog */}
         <div className="space-y-5 lg:col-span-4">
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+          <div className="studio-card space-y-3 p-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
               Konfigurierte Instanzen ({modules.length})
             </h2>
             <div className="space-y-2">
@@ -212,15 +214,17 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     onClick={() => setSelectedId(mod.id)}
                     className={`w-full rounded-xl border p-3 text-left transition ${
                       isActive
-                        ? "border-stone-900 bg-stone-900 text-white shadow-sm"
-                        : "border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100"
+                        ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                        : "border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-bold">{mod.name}</span>
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                          isActive ? "bg-white/20 text-white" : "bg-stone-200 text-stone-700"
+                        className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          isActive
+                            ? "bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950"
+                            : "bg-stone-200 text-stone-700 dark:bg-white/10 dark:text-zinc-300"
                         }`}
                       >
                         {mod.pluginId}
@@ -232,26 +236,25 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
-              Verfügbare Plugins (Neu anlegen)
+          <div className="studio-card space-y-3 p-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+              Verfügbare Plugins
             </h2>
             <div className="space-y-2.5">
               {plugins.map((plugin) => (
-                <div
-                  key={plugin.id}
-                  className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-stone-900">{plugin.name}</div>
-                      <p className="text-xs text-stone-500">{plugin.description}</p>
+                <div key={plugin.id} className="studio-subcard space-y-2.5 p-3.5">
+                  <div>
+                    <div className="text-sm font-bold text-stone-900 dark:text-white">
+                      {plugin.name}
                     </div>
+                    <p className="mt-0.5 text-xs text-stone-500 dark:text-zinc-400">
+                      {plugin.description}
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleCreateFromPlugin(plugin)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-stone-900 ring-1 ring-stone-300 hover:bg-stone-100"
+                    className="studio-btn-secondary !py-1.5"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Instanz hinzufügen
@@ -262,16 +265,17 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
           </div>
         </div>
 
-        {/* Right: Config + Dithering + Live Preview */}
         {selectedModule && selectedPlugin ? (
           <div className="space-y-6 lg:col-span-8">
-            <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
+            <div className="studio-card space-y-5 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4 dark:border-white/[0.08]">
                 <div>
-                  <span className="font-mono text-xs font-semibold uppercase text-stone-400">
+                  <span className="font-mono text-xs font-semibold uppercase text-stone-400 dark:text-zinc-500">
                     Plugin: {selectedPlugin.id}
                   </span>
-                  <h2 className="text-lg font-bold text-stone-900">{selectedModule.name}</h2>
+                  <h2 className="text-lg font-bold text-stone-900 dark:text-white">
+                    {selectedModule.name}
+                  </h2>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {selectedPlugin.supportsSync && (
@@ -279,7 +283,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       type="button"
                       disabled={syncing}
                       onClick={() => void handleSync()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 dark:border-blue-400/30 dark:text-blue-300"
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
                       {syncing ? "Synchronisiere…" : "Album jetzt synchronisieren"}
@@ -288,7 +292,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleDelete(selectedModule.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-500/10 dark:border-red-500/30 dark:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Löschen
@@ -297,12 +301,14 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700">Instanz-Name</label>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                  Instanz-Name
+                </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold"
+                  className="studio-input mt-1 font-semibold"
                 />
               </div>
 
@@ -314,22 +320,25 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
               />
 
               {typeof selectedModule.state?.gphotosCount === "number" && (
-                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4" />
+                <div className="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    Gecachte Google-Fotos-Bilder: <strong>{selectedModule.state.gphotosCount}</strong>
+                    Gecachte Google-Fotos-Bilder:{" "}
+                    <strong>{selectedModule.state.gphotosCount}</strong>
                     {typeof selectedModule.state.lastGPhotosSyncAt === "string" &&
-                      ` (Stand: ${new Date(selectedModule.state.lastGPhotosSyncAt).toLocaleString("de-DE")})`}
+                      ` (Stand: ${new Date(
+                        selectedModule.state.lastGPhotosSyncAt
+                      ).toLocaleString("de-DE")})`}
                   </span>
                 </div>
               )}
 
               {/* Dithering Studio */}
-              <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-4">
+              <div className="studio-subcard space-y-4 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-stone-700" />
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-zinc-300">
                       Spectra-6 Dithering & Farboptimierung
                     </h3>
                   </div>
@@ -347,10 +356,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         key={p.id}
                         type="button"
                         onClick={() => applyPreset(p.id)}
-                        className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                           dither.preset === p.id
-                            ? "bg-stone-900 text-white"
-                            : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100"
+                            ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                            : "bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100 dark:bg-white/[0.05] dark:text-zinc-300 dark:ring-white/10 dark:hover:bg-white/10"
                         }`}
                       >
                         {p.label}
@@ -361,7 +370,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700">
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                       Algorithmus
                     </label>
                     <select
@@ -372,7 +381,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           algorithm: e.target.value as DitherSettings["algorithm"],
                         }))
                       }
-                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                      className="studio-input mt-1"
                     >
                       <option value="floyd-steinberg">Floyd-Steinberg (Standard Foto)</option>
                       <option value="atkinson">Atkinson (Kontrastreich, Poster)</option>
@@ -382,7 +391,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700">
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
                       Farbpalette
                     </label>
                     <select
@@ -393,7 +402,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           paletteMode: e.target.value as "calibrated" | "vivid",
                         }))
                       }
-                      className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
+                      className="studio-input mt-1"
                     >
                       <option value="calibrated">Kalibriert (paperlesspaper Profil)</option>
                       <option value="vivid">Kräftig (Pure Vollfarben)</option>
@@ -401,7 +410,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700">
+                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
                       <span>Belichtung</span>
                       <span className="font-mono">{dither.exposure.toFixed(2)}</span>
                     </label>
@@ -414,12 +423,12 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       onChange={(e) =>
                         setDither((d) => ({ ...d, exposure: Number(e.target.value) }))
                       }
-                      className="mt-1 w-full"
+                      className="mt-2 w-full"
                     />
                   </div>
 
                   <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700">
+                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
                       <span>Kontrast</span>
                       <span className="font-mono">{dither.contrast.toFixed(2)}</span>
                     </label>
@@ -432,12 +441,12 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       onChange={(e) =>
                         setDither((d) => ({ ...d, contrast: Number(e.target.value) }))
                       }
-                      className="mt-1 w-full"
+                      className="mt-2 w-full"
                     />
                   </div>
 
                   <div>
-                    <label className="flex justify-between text-xs font-semibold text-stone-700">
+                    <label className="flex justify-between text-xs font-semibold text-stone-700 dark:text-zinc-300">
                       <span>Sättigung</span>
                       <span className="font-mono">{dither.saturation.toFixed(2)}</span>
                     </label>
@@ -450,42 +459,31 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       onChange={(e) =>
                         setDither((d) => ({ ...d, saturation: Number(e.target.value) }))
                       }
-                      className="mt-1 w-full"
+                      className="mt-2 w-full"
                     />
                   </div>
 
-                  <div className="flex flex-col justify-center gap-2 text-xs font-semibold text-stone-700">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={dither.dynamicRangeCompression}
-                        onChange={(e) =>
-                          setDither((d) => ({
-                            ...d,
-                            dynamicRangeCompression: e.target.checked,
-                          }))
-                        }
-                        className="h-4 w-4 rounded"
-                      />
-                      Dynamikumfang-Optimierung
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={dither.serpentine}
-                        onChange={(e) =>
-                          setDither((d) => ({ ...d, serpentine: e.target.checked }))
-                        }
-                        className="h-4 w-4 rounded"
-                      />
-                      Serpentin-Scan (gegen Muster)
-                    </label>
+                  <div className="space-y-2.5 pt-1">
+                    <Switch
+                      checked={dither.dynamicRangeCompression}
+                      onChange={(checked) =>
+                        setDither((d) => ({ ...d, dynamicRangeCompression: checked }))
+                      }
+                      label="Dynamikumfang-Optimierung"
+                    />
+                    <Switch
+                      checked={dither.serpentine}
+                      onChange={(checked) =>
+                        setDither((d) => ({ ...d, serpentine: checked }))
+                      }
+                      label="Serpentin-Scan"
+                    />
                   </div>
                 </div>
               </div>
 
               {statusMsg && (
-                <div className="rounded-lg bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-800">
+                <div className="rounded-xl bg-stone-100 px-4 py-2.5 text-xs font-semibold text-stone-800 dark:bg-white/[0.06] dark:text-zinc-200">
                   {statusMsg}
                 </div>
               )}
@@ -504,7 +502,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       previewOrientation
                     )
                   }
-                  className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+                  className="studio-btn-secondary"
                 >
                   <Eye className="h-4 w-4" />
                   {previewLoading ? "Rendere Vorschau…" : "Vorschau aktualisieren"}
@@ -514,7 +512,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+                  className="studio-btn-primary"
                 >
                   <Save className="h-4 w-4" />
                   {saving ? "Speichere…" : "Speichern"}
@@ -522,13 +520,12 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
               </div>
             </div>
 
-            {/* Live Preview Studio */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="studio-card space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-stone-900">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-white">
                   E-Ink Modul-Vorschau {previewData ? `(${previewData.durationMs} ms)` : ""}
                 </h3>
-                <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1 text-xs">
+                <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
                   {(["portrait", "landscape"] as const).map((o) => (
                     <button
                       key={o}
@@ -544,10 +541,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           o
                         );
                       }}
-                      className={`rounded-md px-2.5 py-1 font-semibold ${
+                      className={`rounded-lg px-2.5 py-1 font-semibold transition ${
                         previewOrientation === o
-                          ? "bg-white text-stone-900 shadow-sm"
-                          : "text-stone-600"
+                          ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                          : "text-stone-600 dark:text-zinc-400"
                       }`}
                     >
                       {o === "portrait" ? "Hochformat" : "Querformat"}
@@ -568,7 +565,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white p-12 text-sm text-stone-500 lg:col-span-8">
+          <div className="studio-card flex items-center justify-center border-dashed p-12 text-sm text-stone-500 dark:text-zinc-400 lg:col-span-8">
             Wähle links ein Modul aus oder erstelle eine neue Instanz.
           </div>
         )}
