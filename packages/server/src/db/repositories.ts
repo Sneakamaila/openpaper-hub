@@ -118,6 +118,10 @@ export class HubRepository {
     private readonly secrets: SecretManager
   ) {}
 
+  isOpen(): boolean {
+    return this.db.open;
+  }
+
   // --- Devices ---
 
   listDeviceRows(): DeviceRow[] {

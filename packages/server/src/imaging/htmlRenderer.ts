@@ -8,6 +8,7 @@ export class HtmlRenderer {
   private launchPromise: Promise<Browser> | null = null;
   private idleTimer: NodeJS.Timeout | null = null;
   private activeTasks = 0;
+  private closed = false;
 
   constructor(private readonly chromePath: string | null = detectChromePath()) {}
 
@@ -37,6 +38,9 @@ export class HtmlRenderer {
   }
 
   private async getBrowser(): Promise<Browser> {
+    if (this.closed) {
+      throw new Error("HtmlRenderer is closed");
+    }
     if (this.browser && this.browser.isConnected()) {
       return this.browser;
     }
@@ -61,7 +65,11 @@ export class HtmlRenderer {
             "--no-zygote",
           ],
         })
-        .then((b) => {
+        .then(async (b) => {
+          if (this.closed) {
+            await b.close().catch(() => undefined);
+            throw new Error("HtmlRenderer is closed");
+          }
           this.browser = b;
           this.launchPromise = null;
           b.on("disconnected", () => {
@@ -80,6 +88,9 @@ export class HtmlRenderer {
   }
 
   async withBrowserPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+    if (this.closed) {
+      throw new Error("HtmlRenderer is closed");
+    }
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
@@ -114,14 +125,21 @@ export class HtmlRenderer {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
+    const pending = this.launchPromise;
+    this.launchPromise = null;
+    if (pending) {
+      await pending
+        .then((b) => b.close().catch(() => undefined))
+        .catch(() => undefined);
+    }
     if (this.browser) {
       const b = this.browser;
       this.browser = null;
-      this.launchPromise = null;
       await b.close().catch(() => undefined);
     }
   }

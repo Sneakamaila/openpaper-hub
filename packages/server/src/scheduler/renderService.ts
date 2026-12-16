@@ -45,6 +45,7 @@ export function rowToScheduleInput(row: DeviceRow): ScheduleDeviceInput {
 
 export class RenderService {
   private readonly inFlightDevices = new Map<string, Promise<RenderCacheRow | null>>();
+  private stopped = false;
 
   constructor(
     private readonly cfg: AppConfig,
@@ -53,6 +54,14 @@ export class RenderService {
     private readonly secrets: SecretManager,
     private readonly htmlRenderer: HtmlRenderer
   ) {}
+
+  stop(): void {
+    this.stopped = true;
+  }
+
+  async waitForInFlight(): Promise<void> {
+    await Promise.allSettled(Array.from(this.inFlightDevices.values()));
+  }
 
   buildEnrichedDeviceDto(row: DeviceRow, now = new Date()): DeviceDto {
     const rules = this.repo.listScheduleRulesForDevice(row.id);
@@ -95,6 +104,9 @@ export class RenderService {
     force = false,
     referenceDate = new Date()
   ): Promise<RenderCacheRow | null> {
+    if (this.stopped || !this.repo.isOpen()) {
+      return null;
+    }
     const existingFlight = this.inFlightDevices.get(deviceId);
     if (existingFlight) {
       return existingFlight;
@@ -112,6 +124,7 @@ export class RenderService {
     force: boolean,
     referenceDate = new Date()
   ): Promise<RenderCacheRow | null> {
+    if (this.stopped || !this.repo.isOpen()) return null;
     const row = this.repo.getDeviceRowById(deviceId);
     if (!row) return null;
 

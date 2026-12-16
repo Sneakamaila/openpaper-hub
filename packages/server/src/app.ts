@@ -97,8 +97,10 @@ export async function buildOpenPaperApp(
 
   const close = async () => {
     worker.stop();
+    renderService.stop();
     await app.close();
     await htmlRenderer.close();
+    await renderService.waitForInFlight();
     db.close();
   };
 
