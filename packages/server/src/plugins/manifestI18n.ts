@@ -212,6 +212,88 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       showQrCode: { label: "Show QR code to Wikipedia entry" },
     },
   },
+  plex: {
+    name: "Plex Cinema & Movie Posters",
+    description:
+      "Showcases live 'Now Showing' streams with playback progress or rotating recently-added and library movie posters straight from your Plex Media Server.",
+    fields: {
+      serverUrl: {
+        label: "Plex Server URL",
+        placeholder: "http://192.168.178.47:32400",
+      },
+      plexToken: {
+        label: "Plex Token (encrypted)",
+        placeholder: "Paste your X-Plex-Token",
+        description: "Personal X-Plex-Token for LAN access (stored encrypted).",
+      },
+      mode: {
+        label: "Display Mode",
+        options: {
+          "now-playing-or-recent": "Prefer Now Showing (fallback to Recently Added)",
+          "recently-added": "Rotate through Recently Added",
+          "random-library": "Random poster from library",
+        },
+      },
+      mediaType: {
+        label: "Media Filter",
+        options: {
+          all: "Movies & TV Shows",
+          movie: "Movies only",
+          show: "TV Shows only",
+        },
+      },
+      librarySection: {
+        label: "Library Filter (optional)",
+        placeholder: "e.g. Movies or 4K (empty = all)",
+      },
+      layoutStyle: {
+        label: "Poster Layout",
+        options: {
+          "cinema-marquee": "Cinema Marquee (Poster + Details)",
+          "gallery-poster": "Gallery Poster + Compact Plaque",
+        },
+      },
+      unwatchedOnly: { label: "Show unwatched titles only" },
+      showRating: { label: "Show rating badge (★)" },
+      showTagline: { label: "Show tagline / short synopsis" },
+      showViewerInfo: { label: "Show playback device & viewer name" },
+    },
+  },
+  commute: {
+    name: "Commute & Traffic (Maps)",
+    description:
+      "Morning commute overview with travel time, ETA, route map & destination weather — supports live Google Maps traffic or zero-key OpenStreetMap routing.",
+    fields: {
+      title: { label: "Headline", defaultValue: "Morning Commute" },
+      originLabel: { label: "Short Origin Label", defaultValue: "Home" },
+      origin: {
+        label: "Origin Address",
+        placeholder: "e.g. 123 Main St, Berlin",
+      },
+      destinationLabel: { label: "Short Destination Label", defaultValue: "Work" },
+      destination: {
+        label: "Destination Address",
+        placeholder: "e.g. Alexanderplatz 1, 10178 Berlin",
+      },
+      travelMode: {
+        label: "Travel Mode",
+        options: {
+          DRIVE: "Drive (includes live traffic with Google Maps)",
+          BICYCLE: "Bicycle",
+          WALK: "Walk",
+          TRANSIT: "Public Transit (requires Google Maps key)",
+        },
+      },
+      googleMapsApiKey: {
+        label: "Google Maps API Key (optional, encrypted)",
+        placeholder: "Leave blank for free OpenStreetMap",
+        description:
+          "With key (Routes API + Maps Static API): live Google Maps traffic delays. Blank: zero-key OpenStreetMap routing without live traffic.",
+      },
+      showAlternatives: { label: "Show alternative routes for comparison" },
+      showWeatherStrip: { label: "Show current weather at destination" },
+    },
+  },
 };
 
 export function localizeManifest(manifest: PluginManifest, lang: AppLanguage): PluginManifest {

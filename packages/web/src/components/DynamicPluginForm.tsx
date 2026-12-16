@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import type { PluginFieldSchema } from "@openpaper/shared";
 import { useI18n } from "../i18n";
 import { Switch } from "./ui";
@@ -17,6 +18,7 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
   mediaFolders = [],
 }) => {
   const { tr } = useI18n();
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   return (
     <div className="space-y-4">
       {fields.map((field) => {
@@ -148,13 +150,51 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
           );
         }
 
+        if (field.type === "secret") {
+          const isShown = Boolean(revealedSecrets[field.key]);
+          return (
+            <div key={field.key}>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {field.label}
+              </label>
+              <div className="relative mt-1.5 flex items-center">
+                <input
+                  type={isShown ? "text" : "password"}
+                  value={String(val)}
+                  onChange={(e) => onChange(field.key, e.target.value)}
+                  placeholder={field.placeholder}
+                  className="studio-input pr-10 font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRevealedSecrets((prev) => ({
+                      ...prev,
+                      [field.key]: !prev[field.key],
+                    }))
+                  }
+                  aria-label={isShown ? tr("Verbergen", "Hide") : tr("Anzeigen", "Show")}
+                  className="absolute right-2 rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:text-zinc-500 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
+                >
+                  {isShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {field.description && (
+                <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+                  {field.description}
+                </p>
+              )}
+            </div>
+          );
+        }
+
         return (
           <div key={field.key}>
             <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
               {field.label}
             </label>
             <input
-              type={field.type === "secret" ? "password" : "text"}
+              type="text"
               value={String(val)}
               onChange={(e) => onChange(field.key, e.target.value)}
               placeholder={field.placeholder}

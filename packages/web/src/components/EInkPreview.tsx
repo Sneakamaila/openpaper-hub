@@ -6,6 +6,8 @@ interface EInkPreviewProps {
   simSrc: string;
   origSrc: string;
   orientation: "portrait" | "landscape";
+  logicalWidth?: number;
+  logicalHeight?: number;
   loading?: boolean;
   caption?: string;
 }
@@ -14,6 +16,8 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
   simSrc,
   origSrc,
   orientation,
+  logicalWidth,
+  logicalHeight,
   loading = false,
   caption,
 }) => {
@@ -21,7 +25,12 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
   const [mode, setMode] = useState<"sim" | "orig" | "split">("sim");
   const [splitPct, setSplitPct] = useState(50);
 
-  const aspectClass = orientation === "landscape" ? "aspect-[4/3]" : "aspect-[3/4]";
+  const aspectClass =
+    logicalWidth && logicalHeight
+      ? ""
+      : orientation === "landscape"
+        ? "aspect-[4/3]"
+        : "aspect-[3/4]";
 
   return (
     <div className="space-y-3">
@@ -74,6 +83,11 @@ export const EInkPreview: React.FC<EInkPreviewProps> = ({
 
       <div className="gallery-stage flex items-center justify-center rounded-2xl border border-stone-200/80 p-5 sm:p-7 dark:border-white/[0.08]">
         <div
+          style={
+            logicalWidth && logicalHeight
+              ? { aspectRatio: `${logicalWidth} / ${logicalHeight}` }
+              : undefined
+          }
           className={`relative w-full ${
             orientation === "landscape" ? "max-w-[560px]" : "max-w-[380px]"
           } ${aspectClass} overflow-hidden rounded-lg border border-stone-300 bg-white shadow-2xl dark:border-white/15`}

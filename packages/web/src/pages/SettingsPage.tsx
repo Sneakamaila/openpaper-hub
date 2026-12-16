@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Download,
   ExternalLink,
   Globe,
   History,
@@ -162,18 +163,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
       {/* Row 1: Language & Server Status + Setup Endpoints */}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="studio-card min-w-0 space-y-4 p-5 sm:p-6">
-          <div className="flex items-center gap-2">
-            <Server className="h-5 w-5 text-stone-700 dark:text-zinc-300" />
-            <h2 className="text-base font-bold text-stone-900 dark:text-white">
-              {tr("Sprache & Server-Status", "Language & Server Status")}
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Server className="h-5 w-5 text-stone-700 dark:text-zinc-300" />
+              <h2 className="text-base font-bold text-stone-900 dark:text-white">
+                {tr("Sprache & Server-Status", "Language & Server Status")}
+              </h2>
+            </div>
+
+            <a
+              href="/api/system/export"
+              download
+              className="studio-btn-secondary !px-3 !py-1.5 text-[11px]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {tr("Konfiguration sichern", "Export Backup")}
+            </a>
           </div>
 
           {/* Persistent DE / EN Switcher affecting both Web UI and rendered screens */}
           <div className="studio-subcard flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-white">
-                <Globe className="h-3.5 w-3.5 text-blue-500" />
+                <Globe className="h-3.5 w-3.5 shrink-0 text-blue-500" />
                 {tr("Sprache für Oberfläche & Anzeigen", "Dashboard & Screen Language")}
               </div>
               <p className="mt-0.5 text-[11px] text-stone-500 dark:text-zinc-400">

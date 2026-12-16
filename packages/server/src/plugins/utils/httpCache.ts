@@ -2,12 +2,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-export const USER_AGENT = "OpenPaperHub/0.1 (+https://github.com/Sneakamaila/openpaper-hub)";
+export const USER_AGENT = "OpenPaperHub/0.3 (+https://github.com/Sneakamaila/openpaper-hub)";
 
 export async function fetchTextWithTimeout(
   url: string,
   timeoutMs = 12_000,
-  accept?: string
+  accept?: string,
+  headers?: Record<string, string>
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -17,6 +18,7 @@ export async function fetchTextWithTimeout(
       headers: {
         "User-Agent": USER_AGENT,
         ...(accept ? { Accept: accept } : {}),
+        ...(headers ?? {}),
       },
     });
     if (!res.ok) {
@@ -30,9 +32,10 @@ export async function fetchTextWithTimeout(
 
 export async function fetchJsonWithTimeout<T>(
   url: string,
-  timeoutMs = 12_000
+  timeoutMs = 12_000,
+  headers?: Record<string, string>
 ): Promise<T> {
-  const text = await fetchTextWithTimeout(url, timeoutMs, "application/json");
+  const text = await fetchTextWithTimeout(url, timeoutMs, "application/json", headers);
   return JSON.parse(text) as T;
 }
 

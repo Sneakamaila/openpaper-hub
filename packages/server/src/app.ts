@@ -67,7 +67,16 @@ export async function buildOpenPaperApp(
   registerDeviceApiRoutes(app, cfg, repo, renderService);
   registerModuleApiRoutes(app, repo, registry, secrets, renderService);
   registerScheduleApiRoutes(app, repo, renderService);
-  registerSystemApiRoutes(app, cfg, repo, registry, htmlRenderer, renderService, startedAtMs);
+  registerSystemApiRoutes(
+    app,
+    cfg,
+    repo,
+    registry,
+    secrets,
+    htmlRenderer,
+    renderService,
+    startedAtMs
+  );
 
   // Serve built React frontend if present
   const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

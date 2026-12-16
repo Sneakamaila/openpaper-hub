@@ -12,6 +12,7 @@ import type { HubRepository } from "../db/repositories.js";
 import type { HtmlRenderer } from "../imaging/htmlRenderer.js";
 import type { PluginRegistry } from "../plugins/registry.js";
 import type { RenderService } from "../scheduler/renderService.js";
+import type { SecretManager } from "../security/secrets.js";
 
 function listMediaSubdirs(rootDir: string, maxDepth = 3): string[] {
   if (!fs.existsSync(rootDir)) return [];
@@ -45,6 +46,7 @@ export function registerSystemApiRoutes(
   cfg: AppConfig,
   repo: HubRepository,
   registry: PluginRegistry,
+  secrets: SecretManager,
   htmlRenderer: HtmlRenderer,
   renderService: RenderService,
   startedAtMs: number
@@ -132,6 +134,34 @@ export function registerSystemApiRoutes(
       mediaDir: cfg.mediaDir,
       exists: fs.existsSync(cfg.mediaDir),
       folders: listMediaSubdirs(cfg.mediaDir),
+    };
+  });
+
+  app.get("/api/system/export", async (_req, reply) => {
+    const devices = repo.listDeviceRows();
+    const modules = repo.listModuleInstanceRows().map((row) => {
+      const plugin = registry.get(row.plugin_id);
+      const dto = repo.rowToModuleDto(row);
+      if (plugin) {
+        dto.config = secrets.maskPluginConfig(dto.config, plugin.manifest.fields);
+      }
+      return dto;
+    });
+    const schedules = devices.flatMap((d) => repo.listScheduleRulesForDevice(d.id));
+    const dateSlug = new Date().toISOString().slice(0, 10);
+
+    reply.header(
+      "Content-Disposition",
+      `attachment; filename="openpaper-hub-backup-${dateSlug}.json"`
+    );
+    return {
+      exportedAt: new Date().toISOString(),
+      version: cfg.version,
+      language: repo.getLanguage(),
+      timezone: cfg.timezone,
+      devices: devices.map((row) => repo.toDeviceDto(row)),
+      modules,
+      schedules,
     };
   });
 }

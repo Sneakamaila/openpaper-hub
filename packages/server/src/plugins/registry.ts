@@ -1,8 +1,10 @@
 import type { AppLanguage, PluginManifest } from "@openpaper/shared";
 import { animalPlugin } from "./animal/index.js";
 import { calendarPlugin } from "./calendar/index.js";
+import { commutePlugin } from "./commute/index.js";
 import { localizeManifest } from "./manifestI18n.js";
 import { newspaperPlugin } from "./newspaper/index.js";
+import { plexPlugin } from "./plex/index.js";
 import { slideshowPlugin } from "./slideshow/index.js";
 import { testcardPlugin } from "./testcard/index.js";
 import type { OpenPaperPlugin } from "./types.js";
@@ -16,6 +18,8 @@ export class PluginRegistry {
   constructor() {
     this.register(testcardPlugin);
     this.register(slideshowPlugin);
+    this.register(plexPlugin);
+    this.register(commutePlugin);
     this.register(weatherPlugin);
     this.register(newspaperPlugin);
     this.register(calendarPlugin);

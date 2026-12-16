@@ -60,8 +60,16 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
   async render(ctx) {
     const lang = ctx.language;
     const locale = lang === "en" ? "en-US" : "de-DE";
+    const dev = ctx.device;
     const isLandscape = ctx.logicalWidth > ctx.logicalHeight;
     const isSmall = Math.min(ctx.logicalWidth, ctx.logicalHeight) <= 500;
+    const inferredModel = isSmall ? "epd7" : dev?.model ?? "epd13";
+    const inferredDeviceName =
+      dev && (!isSmall || dev.model === "epd7")
+        ? dev.name
+        : isSmall
+          ? "paperlesspaper OpenPaper 7"
+          : "paperlesspaper OpenPaper L";
     const pad = isSmall ? 24 : 56;
     const nowText = new Intl.DateTimeFormat(locale, {
       timeZone: ctx.timezone,
@@ -69,7 +77,6 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
       timeStyle: "short",
     }).format(new Date());
 
-    const dev = ctx.device;
     const batteryLine = dev?.lastVoltageMv
       ? `${(dev.lastVoltageMv / 1000).toFixed(2)} V (${dev.battery.percent ?? "?"}%)`
       : lang === "en"
@@ -262,7 +269,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
             : ctx.orientation === "portrait"
               ? "HOCHFORMAT"
               : "QUERFORMAT"
-        } · ${escapeHtml(dev?.model ?? "epd13")}</span>
+        } · ${escapeHtml(inferredModel)}</span>
       </div>
     </div>
 
@@ -297,7 +304,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
               <div class="typo-card">
                 <div>
                   <div class="stat-label">${lang === "en" ? "Frame & Channel" : "Gerät & Kanal"}</div>
-                  <div class="stat-val accent-blue">${escapeHtml(dev?.name ?? "OpenPaper L")}</div>
+                  <div class="stat-val accent-blue">${escapeHtml(inferredDeviceName)}</div>
                 </div>
                 <div>
                   <div class="stat-label">${lang === "en" ? "Battery" : "Batterie"}</div>

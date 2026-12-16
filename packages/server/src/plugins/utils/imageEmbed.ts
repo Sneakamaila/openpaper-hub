@@ -14,25 +14,43 @@ export async function fetchImageAsDataUri(
     cacheRoot: string;
     cacheKey?: string;
     timeoutMs?: number;
+    headers?: Record<string, string>;
+    bypassDiskCache?: boolean;
+    format?: "jpeg" | "png";
   }
 ): Promise<string | null> {
   if (!url || !url.startsWith("http")) return null;
-  const { maxWidth, maxHeight, cacheRoot, cacheKey, timeoutMs = 12_000 } = options;
+  const {
+    maxWidth,
+    maxHeight,
+    cacheRoot,
+    cacheKey,
+    timeoutMs = 12_000,
+    headers,
+    bypassDiskCache = false,
+    format = "jpeg",
+  } = options;
 
   try {
-    fs.mkdirSync(cacheRoot, { recursive: true });
-    const hash = crypto
-      .createHash("sha256")
-      .update(`${cacheKey ?? url}:${maxWidth}x${maxHeight}`)
-      .digest("hex")
-      .slice(0, 24);
-    const cacheFile = path.join(cacheRoot, `img-${hash}.jpg`);
+    const ext = format === "png" ? "png" : "jpg";
+    const mime = format === "png" ? "image/png" : "image/jpeg";
+    let cacheFile: string | null = null;
 
-    if (fs.existsSync(cacheFile)) {
-      const stat = fs.statSync(cacheFile);
-      if (Date.now() - stat.mtimeMs < IMAGE_CACHE_TTL_MS && stat.size > 128) {
-        const buf = fs.readFileSync(cacheFile);
-        return `data:image/jpeg;base64,${buf.toString("base64")}`;
+    if (!bypassDiskCache) {
+      fs.mkdirSync(cacheRoot, { recursive: true });
+      const hash = crypto
+        .createHash("sha256")
+        .update(`${cacheKey ?? url}:${maxWidth}x${maxHeight}:${format}`)
+        .digest("hex")
+        .slice(0, 24);
+      cacheFile = path.join(cacheRoot, `img-${hash}.${ext}`);
+
+      if (fs.existsSync(cacheFile)) {
+        const stat = fs.statSync(cacheFile);
+        if (Date.now() - stat.mtimeMs < IMAGE_CACHE_TTL_MS && stat.size > 128) {
+          const buf = fs.readFileSync(cacheFile);
+          return `data:${mime};base64,${buf.toString("base64")}`;
+        }
       }
     }
 
@@ -42,7 +60,10 @@ export async function fetchImageAsDataUri(
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { "User-Agent": USER_AGENT },
+        headers: {
+          "User-Agent": USER_AGENT,
+          ...(headers ?? {}),
+        },
       });
       if (!res.ok) return null;
       rawBuf = Buffer.from(await res.arrayBuffer());
@@ -51,17 +72,21 @@ export async function fetchImageAsDataUri(
     }
 
     if (rawBuf.length < 128) return null;
-    const processed = await sharp(rawBuf)
+    const pipeline = sharp(rawBuf)
       .rotate()
-      .resize(maxWidth, maxHeight, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 88 })
-      .toBuffer();
+      .resize(maxWidth, maxHeight, { fit: "inside", withoutEnlargement: true });
+    const processed =
+      format === "png"
+        ? await pipeline.png({ compressionLevel: 6 }).toBuffer()
+        : await pipeline.jpeg({ quality: 88 }).toBuffer();
 
-    const tmpFile = `${cacheFile}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpFile, processed);
-    fs.renameSync(tmpFile, cacheFile);
+    if (!bypassDiskCache && cacheFile) {
+      const tmpFile = `${cacheFile}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpFile, processed);
+      fs.renameSync(tmpFile, cacheFile);
+    }
 
-    return `data:image/jpeg;base64,${processed.toString("base64")}`;
+    return `data:${mime};base64,${processed.toString("base64")}`;
   } catch {
     return null;
   }

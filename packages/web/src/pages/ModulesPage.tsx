@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from "react";
 import {
+  BookOpen,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  CloudSun,
   Eye,
+  Film,
+  Images,
+  Navigation,
+  Newspaper,
+  Palette,
+  PawPrint,
   Plus,
   RefreshCw,
   Save,
@@ -14,6 +23,7 @@ import {
 import {
   DITHER_PRESET_DEFAULTS,
   type AppLanguage,
+  type DisplayModel,
   type DitherPreset,
   type DitherSettings,
   type ModuleInstanceDto,
@@ -34,12 +44,40 @@ interface ModulesPageProps {
 const SHORT_BASE_NAMES: Record<string, { de: string; en: string }> = {
   testcard: { de: "Testbild", en: "Test Card" },
   slideshow: { de: "Bilder-Slideshow", en: "Photo Slideshow" },
+  plex: { de: "Plex Kino", en: "Plex Cinema" },
+  commute: { de: "Arbeitsweg", en: "Commute" },
   weather: { de: "Wetter", en: "Weather" },
   newspaper: { de: "Tageszeitung", en: "Newspaper" },
   calendar: { de: "Kalender", en: "Calendar" },
   wikipedia: { de: "Wikipedia", en: "Wikipedia" },
   animal: { de: "Tier des Tages", en: "Animal of the Day" },
 };
+
+const PLUGIN_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  Palette,
+  Images,
+  Film,
+  Navigation,
+  CloudSun,
+  Newspaper,
+  CalendarDays,
+  BookOpen,
+  PawPrint,
+};
+
+function getCategoryLabel(cat: PluginManifest["category"], lang: AppLanguage): string {
+  const isEn = lang === "en";
+  switch (cat) {
+    case "media":
+      return isEn ? "Photos & Gallery" : "Fotos & Galerie";
+    case "entertainment":
+      return isEn ? "Home Cinema" : "Heimkino & Kino";
+    case "info":
+      return isEn ? "Daily Briefing" : "Alltag & Info";
+    default:
+      return isEn ? "System & Calibration" : "System & Testbild";
+  }
+}
 
 function getShortPluginLabel(
   pluginId: string,
@@ -86,6 +124,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   const [dither, setDither] = useState<DitherSettings>(
     DITHER_PRESET_DEFAULTS["photo-calibrated"]
   );
+  const [previewModel, setPreviewModel] = useState<DisplayModel>("epd13");
   const [previewOrientation, setPreviewOrientation] = useState<"portrait" | "landscape">(
     "portrait"
   );
@@ -114,6 +153,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       selectedModule.name,
       selectedModule.config,
       selectedModule.ditherSettings,
+      previewModel,
       previewOrientation
     );
   }, [selectedModule?.id, lang]);
@@ -124,6 +164,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     instanceName: string,
     cfg: Record<string, unknown>,
     ditherCfg: DitherSettings,
+    mdl: DisplayModel,
     orient: "portrait" | "landscape"
   ) => {
     setPreviewLoading(true);
@@ -134,7 +175,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         instanceName,
         config: cfg,
         ditherSettings: ditherCfg,
-        model: "epd13",
+        model: mdl,
         orientationMode: orient,
       });
       setPreviewData(res);
@@ -192,6 +233,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         name,
         config,
         dither,
+        previewModel,
         previewOrientation
       );
     } catch (err) {
@@ -218,6 +260,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         name,
         config,
         dither,
+        previewModel,
         previewOrientation
       );
     } catch (err) {
@@ -618,6 +661,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       name,
                       config,
                       dither,
+                      previewModel,
                       previewOrientation
                     )
                   }
@@ -646,33 +690,69 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 <h3 className="text-sm font-bold text-stone-900 dark:text-white">
                   {tr("E-Ink Vorschau", "E-Ink Preview")}
                 </h3>
-                <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
-                  {(["portrait", "landscape"] as const).map((o) => (
-                    <button
-                      key={o}
-                      type="button"
-                      onClick={() => {
-                        setPreviewOrientation(o);
-                        void runPreview(
-                          selectedModule.pluginId,
-                          selectedModule.id,
-                          name,
-                          config,
-                          dither,
-                          o
-                        );
-                      }}
-                      className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                        previewOrientation === o
-                          ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
-                          : "text-stone-600 dark:text-zinc-400"
-                      }`}
-                    >
-                      {o === "portrait"
-                        ? tr("Hochformat", "Portrait")
-                        : tr("Querformat", "Landscape")}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                    {(
+                      [
+                        { id: "epd13", label: "OpenPaper L" },
+                        { id: "epd7", label: "OpenPaper 7" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setPreviewModel(m.id);
+                          void runPreview(
+                            selectedModule.pluginId,
+                            selectedModule.id,
+                            name,
+                            config,
+                            dither,
+                            m.id,
+                            previewOrientation
+                          );
+                        }}
+                        className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                          previewModel === m.id
+                            ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                            : "text-stone-600 dark:text-zinc-400"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-1 text-xs dark:border-white/[0.08] dark:bg-white/[0.04]">
+                    {(["portrait", "landscape"] as const).map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => {
+                          setPreviewOrientation(o);
+                          void runPreview(
+                            selectedModule.pluginId,
+                            selectedModule.id,
+                            name,
+                            config,
+                            dither,
+                            previewModel,
+                            o
+                          );
+                        }}
+                        className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                          previewOrientation === o
+                            ? "bg-white text-stone-950 shadow-sm dark:bg-zinc-100 dark:text-zinc-950"
+                            : "text-stone-600 dark:text-zinc-400"
+                        }`}
+                      >
+                        {o === "portrait"
+                          ? tr("Hochformat", "Portrait")
+                          : tr("Querformat", "Landscape")}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -681,6 +761,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   simSrc={`data:image/png;base64,${previewData.simPngBase64}`}
                   origSrc={`data:image/png;base64,${previewData.origPngBase64}`}
                   orientation={previewOrientation}
+                  logicalWidth={previewData.logicalWidth}
+                  logicalHeight={previewData.logicalHeight}
                   loading={previewLoading}
                   caption={`${previewData.logicalWidth}×${previewData.logicalHeight} px`}
                 />
@@ -733,27 +815,41 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
             </div>
 
             <div className="grid gap-3 overflow-y-auto p-5 sm:grid-cols-2">
-              {plugins.map((plugin) => (
-                <button
-                  key={plugin.id}
-                  type="button"
-                  disabled={creatingPluginId === plugin.id}
-                  onClick={() => void handleCreateFromPlugin(plugin)}
-                  className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-stone-900 dark:text-white">
-                        {plugin.name}
-                      </span>
-                      <Plus className="h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
+              {plugins.map((plugin) => {
+                const Icon = PLUGIN_ICON_MAP[plugin.icon] ?? Palette;
+                const catLabel = getCategoryLabel(plugin.category, lang);
+                return (
+                  <button
+                    key={plugin.id}
+                    type="button"
+                    disabled={creatingPluginId === plugin.id}
+                    onClick={() => void handleCreateFromPlugin(plugin)}
+                    className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900/5 text-stone-800 dark:bg-white/[0.08] dark:text-zinc-200">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
+                              {plugin.name}
+                            </div>
+                            <div className="text-[10.5px] font-semibold uppercase tracking-wide text-stone-500 dark:text-zinc-400">
+                              {catLabel}
+                            </div>
+                          </div>
+                        </div>
+                        <Plus className="mt-1 h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
+                      </div>
+                      <p className="text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
+                        {plugin.description}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
-                      {plugin.description}
-                    </p>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

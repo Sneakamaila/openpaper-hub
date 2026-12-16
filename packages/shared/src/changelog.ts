@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.3.0",
+    date: "2026-12-16",
+    title: {
+      de: "Plex Heimkino-Poster, Arbeitsweg & Verkehr (Maps) sowie OpenPaper 7 Vorschau",
+      en: "Plex Cinema Posters, Live Commute & Traffic (Maps), and OpenPaper 7 Studio Preview",
+    },
+    summary: {
+      de: "Ergänzt OpenPaper Hub um zwei neue Wunschmodule für Plex-Filmposter und die morgendliche Pendelroute inkl. Live-Verkehr, eine OpenPaper-7-Vorschau im Studio sowie einen Konfigurations-Export.",
+      en: "Introduces Plex Cinema Posters & Now Showing, Commute & Traffic Overview (Google Maps or OpenStreetMap), an interactive OpenPaper 7 Studio preview toggle, and one-click JSON config backups.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Neues Modul ‚Plex Heimkino & Filmposter‘: Zeigt laufende Streams (‚Läuft gerade‘ mit Fortschrittsbalken) sowie Neuzugänge oder zufällige Film-/Serienposter direkt von deinem Plex Server auf Unraid.",
+        en: "New 'Plex Cinema & Movie Posters' screen: displays live Now Showing streams with progress bar, Recently Added releases, or library posters straight from your Unraid Plex Media Server.",
+      },
+      {
+        tag: "new",
+        de: "Neues Modul ‚Arbeitsweg & Verkehr (Maps)‘: Berechnet Fahrzeit, Ankunft und Verzögerung mit Kartenausschnitt & Wetter am Ziel — wahlweise per Google Maps Live-Verkehr oder kostenlos via OpenStreetMap.",
+        en: "New 'Commute & Traffic (Maps)' screen: shows travel time, ETA, traffic delay banner, route map, and destination weather via Google Maps live traffic or zero-key OpenStreetMap.",
+      },
+      {
+        tag: "improved",
+        de: "Studio & Backup-Komfort: Vorlagen-Auswahl jetzt mit Symbolen & Kategorien, Umschalter zwischen OpenPaper L & OpenPaper 7 in der Live-Vorschau und sicherer Konfigurations-Export unter System.",
+        en: "Studio & backup upgrades: categorized icon template picker, OpenPaper L / OpenPaper 7 live aspect-ratio preview switcher, and masked JSON config export in System & Setup.",
+      },
+    ],
+  },
+  {
     version: "v0.2.5",
     date: "2026-12-16",
     title: {
@@ -69,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Sanfte Helligkeits- und Farbanhebung für eingebettete Fotos (‚Editorial Hybrid‘ & ‚Photo Calibrated‘) gegen das typisch dunklere E-Ink-Licht sowie ausgewogeneres Tierporträt-Layout.",
         en: "Gentle exposure and saturation lift on embedded photos ('Editorial Hybrid' & 'Photo Calibrated') for reflective E-Ink displays, plus tighter Animal card proportions and bolder blue subtitles.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.3",
-    date: "2026-12-16",
-    title: {
-      de: "Gestochen scharfe E-Ink Schrift, aufgeräumtes Dashboard & Layout-Feinschliff",
-      en: "Razor-Sharp E-Ink Typography, Cleaner Dashboard & Layout Polish",
-    },
-    summary: {
-      de: "Beseitigt ausgefranste und grünstichige Schriften auf dem echten Spectra-6 Display, entfernt Entwickler-Ballast aus dem Dashboard und glättet Rahmen-Plaketten sowie die Changelog-Ausrichtung.",
-      en: "Eliminates broken and green-fringed E-Ink typography on real Spectra-6 hardware, removes unneeded simulator chrome from the dashboard, and refines frame plaques and changelog alignment.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Gestochen scharfer E-Ink Textdruck: Deaktiviertes Chromium-Subpixel-Rendering (kein RGB-Grünstich) plus UI-Kantenschutz im ‚Editorial Hybrid‘-Modus für durchgängig satt-schwarze Buchstaben bei weiterhin fein geditherten Fotos.",
-        en: "Razor-sharp E-Ink typography: disabled Chromium LCD subpixel RGB fringes and added crisp UI/text edge protection in 'Editorial Hybrid' so text strokes stay jet black while embedded photos retain smooth Atkinson dithering.",
-      },
-      {
-        tag: "improved",
-        de: "Lesbarkeits-Upgrade über alle 6 HTML-Module: Kräftige Systemschriften (Noto Sans / Noto Serif / DejaVu Sans), größere Fließtexte ohne Blocksatz-Lücken und voller Vollton-Kontrast ohne graue E-Ink-Raster.",
-        en: "Typography upgrade across all 6 HTML modules using balanced Noto Sans / Noto Serif / DejaVu Sans typefaces, larger body copy without ragged justified gaps, and solid high-contrast text without halftone stippling.",
-      },
-      {
-        tag: "improved",
-        de: "Aufgeräumtes Dashboard (Entwickler-Button ‚Abruf simulieren‘ entfernt), harmonische zweizeilige paperlesspaper Rahmen-Plakette ohne hängende Trennpunkte und bündig ausgerichtetes Changelog.",
-        en: "Cleaner dashboard (removed developer 'Simulate Wakeup' button), balanced 2-line paperlesspaper gallery plaque without dangling middots, and aligned multi-tier changelog layout.",
       },
     ],
   },

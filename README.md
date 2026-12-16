@@ -20,15 +20,19 @@ Modular, battery-first Unraid Docker control hub with a studio Web UI for **pape
 - **Multi-Device & Portrait/Landscape Orientation:**
   - Manage multiple paperlesspaper frames via compact short slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
   - Supports **Portrait**, **Landscape** (with lossless 90°/270° clockwise pixel rotation into physical BMP coordinates), and automatic orientation-sensor switching.
-- **Modular Plugin System (7 Active Modules):**
+- **Modular Plugin System (9 Active Modules):**
   - **Spectra-6 Calibration Card** (`testcard`): High-contrast welcome card with 6 solid ink color bars and live frame telemetry.
   - **Photo Slideshow** (`slideshow`): Local Unraid share (`/media`) and/or publicly link-shared **Google Photos albums** synced in background via Headless Chromium, with museum mat framing, EXIF dates, and orientation filtering.
+  - **Plex Cinema & Movie Posters** (`plex`): Connects to your local Plex Media Server to showcase live **Now Showing** playback streams with progress bars, or rotates through recently added and library movie/series posters.
+  - **Commute & Traffic** (`commute`): Morning commute card with travel time, ETA, live traffic status banner, route map, alternatives, and destination weather — supports **Google Maps (Routes API v2 + Maps Static API)** or zero-key **OpenStreetMap + OSRM** routing.
   - **Weather** (`weather`): Keyless Open-Meteo local forecast featuring an 18-hour temperature/rain curve and multi-day outlook.
   - **Newspaper Front Page** (`newspaper`): Classic broadsheet front page built from any RSS/Atom feeds with lead article photo and top-right weather box.
   - **Calendar · iCal / ICS** (`calendar`): Up to 4 encrypted ICS calendar feeds in Agenda, Monthly Wall, or Weekly views with optional German public holidays.
   - **Wikipedia Featured Article** (`wikipedia`): Daily featured Wikipedia encyclopedia page with photo, "On This Day" history, and article QR code (follows system language or explicit DE/EN override).
-  - **Animal of the Day** (`animal`): Museum-style natural history plate featuring 60 curated species with live Wikipedia photography, habitat facts, IUCN status badge, and "Did You Know?" box.
-  - *Planned next (Milestone 3):* Plex (Now Playing & library posters), Google Maps commute route & traffic.
+  - **Animal of the Day** (`animal`): Museum-style natural history plate featuring 60 curated species with live Wikipedia photography, habitat facts, conservation status badge, and "Did You Know?" box.
+- **Studio Preview & Backup Comfort:**
+  - Switch live previews inside **Screens & Studio** directly between **OpenPaper L** (`13.3"`) and **OpenPaper 7** (`7.3"`) in both Portrait and Landscape orientations.
+  - Export your complete devices, modules, and schedule configuration as a masked JSON backup inside **System & Setup** (`/api/system/export`).
 
 ---
 
