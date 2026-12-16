@@ -14,6 +14,9 @@
 
 </div>
 
+> [!NOTE]
+> **Unofficial Community Project & Trademark Notice:** OpenPaper Hub is an independent, non-commercial open-source project and is **not affiliated with, endorsed by, or sponsored by paperlesspaper / Wirewire GmbH**, E Ink, Plex, Google, or any listed museum or data provider. All product names and trademarks belong to their respective owners and are used solely to indicate hardware compatibility.
+
 OpenPaper Hub replaces cloud dependencies with a fast, self-hosted controller engineered specifically for battery-powered **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) picture frames running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
 
 Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP NAS, Proxmox VE, Raspberry Pi, Portainer, Docker Desktop, or Unraid — and manage multiple frames, schedules, Spectra-6 calibration, and 10 built-in content modules from a responsive, bilingual (`DE` / `EN`) Web UI.
@@ -35,6 +38,7 @@ Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP N
 - [Development & Testing](#development--testing)
 - [Authoring Custom Plugins](#authoring-custom-plugins)
 - [Security & Privacy](#security--privacy)
+- [Legal, Trademarks & Safety Disclaimer](#legal-trademarks--safety-disclaimer)
 - [License](#license)
 
 ---
@@ -47,7 +51,7 @@ Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP N
   - **Quiet Hours & Battery Eco Mode:** Skips overnight wakeups completely and stretches sleep intervals automatically when battery voltage drops below configurable NiMH or Alkaline thresholds.
   - **Multi-Module Playlist Rotation:** Rotate any selection of enabled modules sequentially or via anti-repeat shuffle with live 24-hour wakeup timeline previews and instant manual advance controls.
 - **Hardware-Calibrated Spectra-6 Imaging:**
-  - **Direct 4-Bit BMP Fast Path:** Uses calibrated Spectra-6 color mapping (`new.json`) so the offline firmware displays pixels 1:1 without lossy on-device re-dithering.
+  - **Direct 4-Bit BMP Fast Path:** Uses calibrated 6-color Spectra-6 sRGB mapping so the offline firmware displays pixels 1:1 without lossy on-device re-dithering.
   - **Selectable Rendering Presets:** Choose between *Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid* (protects pure solid ink black/white/red/yellow/blue/green typography while dithering embedded photos), *Text / Crisp*, and *Poster / Atkinson*, plus an interactive **E-Ink vs. Original** comparison slider.
 - **True-to-Hardware Studio & Multi-Frame Control:**
   - **Realistic Frame Simulation:** Switch live previews between **OpenPaper L** (8 official frame finishes) and **OpenPaper 7** (3 solid ash wood finishes) with physical matboard proportions, cool slate panel reflectance, and glass sheen.
@@ -63,8 +67,8 @@ OpenPaper Hub ships with **10 modular plugins** ready out of the box:
 | Module | Plugin ID | Capabilities | Credentials / Keys |
 | --- | --- | --- | --- |
 | **Spectra-6 Calibration Card** | `testcard` | 6 native Spectra-6 ink bars, gradient strip, and live frame battery/Wi-Fi telemetry | None |
-| **Photo Slideshow** | `slideshow` | Local `/media` folder libraries and/or publicly link-shared **Google Photos albums**, EXIF dates, museum mat, and orientation filter | Optional shared album URL |
-| **Fine Art Gallery (CC0)** | `artgallery` | Keyless Open Access works from **The Met (NY)**, **Rijksmuseum (Amsterdam)** & **V&A (London)** with 12 style presets, epoch/medium/artist filters, QR codes & 3 gallery layouts | None |
+| **Photo Slideshow** | `slideshow` | Local `/media` folder libraries and/or publicly link-shared **Google Photos albums** *(experimental, user-supplied link)*, EXIF dates, museum mat, and orientation filter | Optional shared album URL |
+| **Fine Art Gallery** | `artgallery` | Keyless Open Access works from **The Met (NY · CC0)**, **Rijksmuseum (Amsterdam · CC0)** & **V&A (London · Non-Commercial)** with 12 style presets, epoch/medium/artist filters, QR codes & 3 gallery layouts | None |
 | **Plex Cinema & Movie Posters** | `plex` | Live *Now Showing* stream marquee + progress bar, *Recently Added*, or library posters in *Cinema Marquee*, *Gallery Plaque*, or borderless *Pure Movie Poster (Full-Bleed)* layouts | Local `X-Plex-Token` |
 | **Commute & Traffic (Maps)** | `commute` | Morning route ETA, delay alert banner, alternatives & destination weather via **Google Maps** (Routes API v2 + Static Maps live traffic) or keyless **OpenStreetMap + OSRM** | Optional Google Maps API Key |
 | **Weather** | `weather` | Local forecast via Open-Meteo featuring an 18-hour temperature/precipitation curve and multi-day outlook | None |
@@ -248,6 +252,19 @@ Each plugin lives in `packages/server/src/plugins/<plugin-id>/index.ts` and impl
 - **Encrypted Credentials:** Sensitive plugin fields (`plexToken`, `googleMapsApiKey`, ICS calendar URLs) and device Basic Auth passwords are encrypted at rest with **AES-256-GCM** using `APP_SECRET_KEY` (or the auto-generated key in `CONFIG_DIR/.secret.key`).
 - **Safe Config Exports:** `/api/system/export` automatically masks all encrypted/secret values (`••••••••`) before generating downloadable JSON backups.
 - **Zero Telemetry:** OpenPaper Hub phones home nowhere — external calls only occur for modules you actively enable (e.g., Open-Meteo weather, museum APIs, Wikipedia, or your configured RSS/ICS/Plex endpoints).
+
+---
+
+## Legal, Trademarks & Safety Disclaimer
+
+- **No Warranty & Limitation of Liability:** OpenPaper Hub is provided **"AS IS"** without any warranty of any kind, express or implied (including fitness for a particular purpose). Use of this software—including flashing third-party firmware onto hardware devices or running autonomous Docker containers—is **entirely at your own risk**. To the fullest extent permitted by applicable law, the author and contributors shall not be liable for any direct, indirect, incidental, or consequential damages arising from the use or inability to use this software.
+- **Independent Project & Trademarks:** `paperlesspaper`, `OpenPaper L`, `OpenPaper 7`, `E Ink`, `Plex`, `Google`, `Google Maps`, `Google Photos`, `Wikipedia`, `Unraid`, and all museum names are trademarks of their respective owners. Mentioning them implies no endorsement, partnership, or official support.
+- **Battery & Hardware Safety:** Always observe the hardware manufacturer's electrical and battery safety guidelines. Never charge non-rechargeable Alkaline cells or incompatible batteries (`s.json` intentionally serves `chargerMode: false`). You remain solely responsible for safe hardware operation and power management.
+- **User Responsibility for Third-Party Content, APIs & Experimental Features:**
+  - Self-hosted plugins access external URLs, RSS/Atom feeds, ICS calendars, media servers, and third-party APIs configured solely by you on your own hardware. You are solely responsible for complying with applicable copyrights, licensing terms, and third-party Terms of Service.
+  - **Google Photos Shared-Link Sync *(Experimental)*:** Uses a local headless browser session rather than an official Google Photos Library API and may stop working or violate Google's Terms of Service depending on upstream changes. Only use it on your own responsibility with albums you are authorized to display.
+  - **Museum & Encyclopedia Attributions:** Works from The Met and Rijksmuseum designate CC0 Public Domain; Victoria and Albert Museum works retain V&A copyright notices (`© Victoria and Albert Museum, London`) and non-commercial terms; Wikipedia summaries and extracts are governed by **CC BY-SA 4.0**.
+- **Third-Party Open-Source Notices:** Complete license notices for bundled npm packages (including `sharp` / `libvips` under LGPL-3.0-or-later), container OS packages (`Chromium`, fonts), and external APIs are documented in [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 
 ---
 

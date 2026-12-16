@@ -49,7 +49,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       googlePhotosUrl: {
         label: "Google Photos Album Link",
         description:
-          "Public link-shared Google Photos album. Periodically synced and cached in the background.",
+          "Experimental (unofficial local browser sync): Public link-shared Google Photos album. Use at your own responsibility in compliance with Google's Terms of Service and applicable image rights.",
       },
       syncIntervalMinutes: { label: "Album refresh interval (minutes)" },
       order: {
@@ -87,17 +87,17 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     },
   },
   artgallery: {
-    name: "Fine Art Gallery (CC0 Museums)",
+    name: "Fine Art Gallery (Museums)",
     description:
-      "Keyless Open Access masterpieces from The Metropolitan Museum of Art (New York), Rijksmuseum (Amsterdam), and Victoria and Albert Museum (London) with style, artist, epoch & orientation filters.",
+      "Keyless Open Access artworks from The Metropolitan Museum of Art (NY · CC0), Rijksmuseum (Amsterdam · CC0), and Victoria and Albert Museum (London · Non-Commercial) with style, artist, epoch & orientation filters.",
     fields: {
       source: {
-        label: "Museum Source (CC0 Open Access)",
+        label: "Museum Source (Open Access)",
         options: {
           all: "All Museums Combined (Met NY, Rijksmuseum, V&A London)",
-          met: "The Metropolitan Museum of Art (New York)",
-          rijksmuseum: "Rijksmuseum (Amsterdam)",
-          vam: "Victoria and Albert Museum (London)",
+          met: "The Metropolitan Museum of Art (New York · CC0)",
+          rijksmuseum: "Rijksmuseum (Amsterdam · CC0)",
+          vam: "Victoria and Albert Museum (London · Non-Commercial)",
         },
       },
       stylePreset: {

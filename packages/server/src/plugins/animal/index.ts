@@ -386,7 +386,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
 
       <footer class="footer">
         <span>${isEn ? `OpenPaper Hub · Wildlife Plate No. ${plateStr}` : `OpenPaper Hub · Tierporträt Nr. ${plateStr}`}</span>
-        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>${isEn ? "Source: Wikipedia / Nature Archive" : "Quelle: Wikipedia / Naturarchiv"}</span>`}
+        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>${isEn ? "Source: Wikipedia (CC BY-SA 4.0)" : "Quelle: Wikipedia (CC BY-SA 4.0)"}</span>`}
       </footer>
     </div>
   </div>

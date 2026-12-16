@@ -195,7 +195,7 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
         type: "text",
         placeholder: "https://photos.app.goo.gl/...",
         description:
-          "Öffentlich per Link geteiltes Google-Fotos-Album. Fotos werden regelmäßig im Hintergrund zwischengespeichert.",
+          "Experimentell (inoffizieller Abruf über lokalen Browser): Öffentlich geteiltes Google-Fotos-Album. Nutzung auf eigene Verantwortung unter Beachtung der Google-Nutzungsbedingungen und Bildrechte.",
         defaultValue: "",
       },
       {

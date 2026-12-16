@@ -56,6 +56,7 @@ COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder /app/packages/server/package.json ./packages/server/
 COPY --from=builder /app/packages/server/dist ./packages/server/dist
 COPY --from=builder /app/packages/server/public ./packages/server/public
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 
 RUN mkdir -p /config /media
 

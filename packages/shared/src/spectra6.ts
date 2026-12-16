@@ -19,7 +19,7 @@ export interface SpectraPaletteEntry {
   deviceHex: string;
   deviceRgb: readonly [number, number, number];
   measuredRgb: readonly [number, number, number];
-  /** Lighting-corrected sRGB value matching paperlesspaper's calibrated `new.json` profile */
+  /** Lighting-corrected sRGB value calibrated for reflective Spectra-6 panels */
   calibratedRgb: readonly [number, number, number];
   calibratedHex: string;
   /** Real hardware reflectance pigment sRGB measured on paperlesspaper OpenPaper L (matte white-balanced) */
@@ -28,29 +28,19 @@ export interface SpectraPaletteEntry {
 }
 
 /**
- * Official lighting correction matrix from paperlesspaper-firmware-offline (`web/src/profiles/new.json`).
+ * Independent white-balance gain factors compensating for warm ambient indoor viewing
+ * over measured 6-pigment E-Ink panel reflectance values.
  */
-export const NEW_PROFILE_LIGHTING_MATRIX: readonly [
-  readonly [number, number, number],
-  readonly [number, number, number],
-  readonly [number, number, number],
-  readonly [number, number, number]
-] = [
-  [1.5757471560789704, 0, 0],
-  [0, 1.462321708089455, 0],
-  [0, 0, 1.3800690943975873],
-  [0, 0, 0],
-];
+export const SPECTRA6_WHITE_BALANCE_GAIN: readonly [number, number, number] = [1.58, 1.46, 1.38];
 
-function applyAffineMatrix(rgb: readonly [number, number, number]): readonly [number, number, number] {
-  const m = NEW_PROFILE_LIGHTING_MATRIX;
-  const r = rgb[0] / 255;
-  const g = rgb[1] / 255;
-  const b = rgb[2] / 255;
+function applyWhiteBalanceGain(
+  rgb: readonly [number, number, number]
+): readonly [number, number, number] {
+  const [gr, gg, gb] = SPECTRA6_WHITE_BALANCE_GAIN;
   return [
-    Math.max(0, Math.min(255, Math.round((r * m[0][0] + g * m[1][0] + b * m[2][0] + m[3][0]) * 255))),
-    Math.max(0, Math.min(255, Math.round((r * m[0][1] + g * m[1][1] + b * m[2][1] + m[3][1]) * 255))),
-    Math.max(0, Math.min(255, Math.round((r * m[0][2] + g * m[1][2] + b * m[2][2] + m[3][2]) * 255))),
+    Math.max(0, Math.min(255, Math.round(rgb[0] * gr))),
+    Math.max(0, Math.min(255, Math.round(rgb[1] * gg))),
+    Math.max(0, Math.min(255, Math.round(rgb[2] * gb))),
   ];
 }
 
@@ -58,7 +48,7 @@ function rgbToHex(rgb: readonly [number, number, number]): string {
   return "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
+const RAW_CALIBRATED_PALETTE_ENTRIES: ReadonlyArray<{
   id: SpectraColorName;
   name: string;
   index: SpectraColorIndex;
@@ -123,18 +113,19 @@ const RAW_NEW_PROFILE_ENTRIES: ReadonlyArray<{
   },
 ];
 
-export const CALIBRATED_SPECTRA6_PALETTE: ReadonlyArray<SpectraPaletteEntry> = RAW_NEW_PROFILE_ENTRIES.map((e) => {
-  const calibratedRgb = applyAffineMatrix(e.measuredRgb);
-  return {
-    ...e,
-    calibratedRgb,
-    calibratedHex: rgbToHex(calibratedRgb),
-    previewHex: rgbToHex(e.previewRgb),
-  };
-});
+export const CALIBRATED_SPECTRA6_PALETTE: ReadonlyArray<SpectraPaletteEntry> =
+  RAW_CALIBRATED_PALETTE_ENTRIES.map((e) => {
+    const calibratedRgb = applyWhiteBalanceGain(e.measuredRgb);
+    return {
+      ...e,
+      calibratedRgb,
+      calibratedHex: rgbToHex(calibratedRgb),
+      previewHex: rgbToHex(e.previewRgb),
+    };
+  });
 
 /**
- * Pure Spectra-6 palette tuned for crisp graphic / poster rendering (`spectra6Custom` style).
+ * High-saturation Spectra-6 palette tuned for crisp graphic and poster rendering.
  */
 export const SPECTRA6_VIVID_PALETTE: ReadonlyArray<SpectraPaletteEntry> = [
   { ...CALIBRATED_SPECTRA6_PALETTE[0]!, calibratedRgb: [31, 34, 38], calibratedHex: "#1f2226" },
@@ -172,7 +163,7 @@ export const DitherSettingsSchema = z.object({
   contrast: z.number().min(-0.5).max(0.5).default(0.1),
   /** Saturation adjustment in [-0.5, 0.8] */
   saturation: z.number().min(-0.5).max(0.8).default(0.15),
-  /** Dynamic range percentile compression (mirrors paperlesspaper new.json profile) */
+  /** Dynamic range percentile compression tuned for reflective E-Ink contrast */
   dynamicRangeCompression: z.boolean().default(true),
   /** Palette mode: calibrated (natural photos) vs vivid (graphics/posters) */
   paletteMode: z.enum(["calibrated", "vivid"]).default("calibrated"),

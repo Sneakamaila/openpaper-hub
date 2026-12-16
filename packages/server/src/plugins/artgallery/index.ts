@@ -566,7 +566,7 @@ function renderCatalogCardHtml(params: {
   <div class="outer">
     <div class="plate">
       <header class="top-bar">
-        <span>${escapeHtml(artwork.museumName)} · ${escapeHtml(artwork.catalogNumber || "CC0")}</span>
+        <span>${escapeHtml(artwork.museumName)} · ${escapeHtml(artwork.catalogNumber || artwork.licenseShort)}</span>
         <span class="top-pill">${escapeHtml(styleName)}</span>
       </header>
 
@@ -596,8 +596,8 @@ function renderCatalogCardHtml(params: {
             ${
               !isSmall
                 ? `<div>
-                    <div class="fact-k">${isEn ? "License" : "Sammlung"}</div>
-                    <div class="fact-v">${isEn ? "CC0 Open Access" : "CC0 Gemeinfrei"}</div>
+                    <div class="fact-k">${isEn ? "Rights / License" : "Rechte / Lizenz"}</div>
+                    <div class="fact-v">${escapeHtml(truncateText(artwork.licenseLabel, 44))}</div>
                   </div>`
                 : ""
             }
@@ -612,7 +612,7 @@ function renderCatalogCardHtml(params: {
           <span>${isEn ? `OpenPaper Hub · Fine Art Gallery` : `OpenPaper Hub · Kunstgalerie`} · ${escapeHtml(artwork.museumShort)}</span>
           ${noteBadge ? `<span class="note-tag">${escapeHtml(noteBadge)}</span>` : ""}
         </div>
-        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>CC0 Open Access</span>`}
+        ${qrSvg ? `<div class="qr">${qrSvg}</div>` : `<span>${escapeHtml(artwork.licenseLabel)}</span>`}
       </footer>
     </div>
   </div>
@@ -851,7 +851,11 @@ function renderMuseumPlaqueHtml(params: {
 
         <div class="plaque-aside">
           <div>
-            ${artwork.catalogNumber ? `<div class="catalog-tag">CC0 · ${escapeHtml(truncateText(artwork.catalogNumber, 24))}</div>` : ""}
+            ${
+              artwork.catalogNumber
+                ? `<div class="catalog-tag">${escapeHtml(artwork.licenseShort)} · ${escapeHtml(truncateText(artwork.catalogNumber, 24))}</div>`
+                : `<div class="catalog-tag">${escapeHtml(artwork.licenseShort)}</div>`
+            }
             ${noteBadge ? `<div class="relaxed-tag">${escapeHtml(noteBadge)}</div>` : ""}
           </div>
           ${qrSvg ? `<div class="qr">${qrSvg}</div>` : ""}
@@ -866,9 +870,9 @@ function renderMuseumPlaqueHtml(params: {
 export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
   manifest: {
     id: "artgallery",
-    name: "Kunstgalerie (Museen · CC0)",
+    name: "Kunstgalerie (Museen)",
     description:
-      "Gemeinfreie Meisterwerke vom Metropolitan Museum (New York), Rijksmuseum (Amsterdam) und V&A (London) — ohne API-Key, mit Stil-, Künstler-, Epochen- & Ausrichtungsfilter.",
+      "Freie Meisterwerke vom Metropolitan Museum (NY · CC0), Rijksmuseum (Amsterdam · CC0) und V&A (London · Nichtkommerziell) — ohne API-Key, mit Stil-, Künstler-, Epochen- & Ausrichtungsfilter.",
     category: "media",
     icon: "Landmark",
     recommendedPreset: "editorial-hybrid",
@@ -876,14 +880,14 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
     fields: [
       {
         key: "source",
-        label: "Museums-Quelle (Open Access CC0)",
+        label: "Museums-Quelle (Open Access)",
         type: "select",
         defaultValue: "all",
         options: [
           { value: "all", label: "Alle Museen kombiniert (Met NY, Rijksmuseum, V&A London)" },
-          { value: "met", label: "The Metropolitan Museum of Art (New York)" },
-          { value: "rijksmuseum", label: "Rijksmuseum (Amsterdam)" },
-          { value: "vam", label: "Victoria and Albert Museum (London)" },
+          { value: "met", label: "The Metropolitan Museum of Art (New York · CC0)" },
+          { value: "rijksmuseum", label: "Rijksmuseum (Amsterdam · CC0)" },
+          { value: "vam", label: "Victoria and Albert Museum (London · Nichtkommerziell)" },
         ],
       },
       {

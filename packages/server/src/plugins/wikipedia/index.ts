@@ -420,7 +420,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
 
     <footer class="footer">
       <div class="footer-meta">
-        <div>${lang === "de" ? "Die freie Enzyklopädie" : "The Free Encyclopedia"} · ${lang}.wikipedia.org</div>
+        <div>${lang === "de" ? "Die freie Enzyklopädie" : "The Free Encyclopedia"} · Wikipedia (${lang}.wikipedia.org) · CC BY-SA 4.0</div>
         <div>OpenPaper Hub · Spectra-6 Edition</div>
       </div>
       ${

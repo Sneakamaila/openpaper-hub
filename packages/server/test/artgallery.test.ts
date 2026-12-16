@@ -111,6 +111,8 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(parsed!.artist).toBe("Vincent van Gogh");
     expect(parsed!.aspectRatio).toBeCloseTo(93.4 / 73.2, 2);
     expect(parsed!.tags).toEqual(["Landscapes", "Cypresses"]);
+    expect(parsed!.licenseShort).toBe("CC0");
+    expect(parsed!.licenseLabel).toBe("CC0 1.0 Public Domain");
   });
 
   it("parses Rijksmuseum single-hop Linked Art JSON cleanly and downsizes /full/max/ IIIF URLs", () => {
@@ -204,9 +206,11 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(rijks!.aspectRatio).toBeCloseTo(41 / 45.5, 2);
     expect(rijks!.imageUrl).toBe("https://iiif.micr.io/QkOGy/full/1400,/0/default.jpg");
     expect(rijks!.catalogNumber).toBe("SK-A-2344");
+    expect(rijks!.licenseShort).toBe("CC0");
+    expect(rijks!.licenseLabel).toBe("CC0 1.0 Public Domain");
   });
 
-  it("parses V&A v2 search + detail JSON and strips HTML tags cleanly", () => {
+  it("parses V&A v2 search + detail JSON, preserves non-CC0 museum copyright, and strips HTML tags", () => {
     const vam = parseVamRecord(
       {
         systemNumber: "O132458",
@@ -217,6 +221,11 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
         _primaryImageId: "2006AG6290",
       },
       {
+        meta: {
+          images: {
+            _images_meta: [{ copyright: "© Victoria and Albert Museum, London" }],
+          },
+        },
         record: {
           materialsAndTechniques: "Oil on canvas",
           styles: [{ text: "Venetian School" }],
@@ -233,6 +242,9 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(vam!.imageUrl).toBe(
       "https://framemark.vam.ac.uk/collections/2006AG6290/full/!1400,1400/0/default.jpg"
     );
+    expect(vam!.licenseLabel).toContain("© Victoria and Albert Museum, London");
+    expect(vam!.licenseLabel).not.toContain("CC0");
+    expect(vam!.licenseShort).not.toContain("CC0");
   });
 
   it("matches orientation and supports daily determinism plus anti-repeat rotation deck", () => {
@@ -255,6 +267,8 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
         imageUrl: "https://example.com/1.jpg",
         museumUrl: "https://example.com/1",
         aspectRatio: 0.85,
+        licenseLabel: "CC0 1.0 Public Domain",
+        licenseShort: "CC0",
       },
       {
         id: "art-landscape-1",
@@ -268,6 +282,8 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
         imageUrl: "https://example.com/2.jpg",
         museumUrl: "https://example.com/2",
         aspectRatio: 1.35,
+        licenseLabel: "CC0 1.0 Public Domain",
+        licenseShort: "CC0",
       },
     ];
 

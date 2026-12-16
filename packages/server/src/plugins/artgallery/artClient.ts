@@ -42,6 +42,8 @@ export interface ArtworkRecord {
   aspectRatio?: number;
   isHighlight?: boolean;
   tags?: string[];
+  licenseLabel: string;
+  licenseShort: string;
 }
 
 export interface ArtGalleryQueryConfig {
@@ -380,6 +382,8 @@ export function parseMetObject(raw: Record<string, unknown>): ArtworkRecord | nu
     aspectRatio,
     isHighlight: raw.isHighlight === true,
     tags,
+    licenseLabel: "CC0 1.0 Public Domain",
+    licenseShort: "CC0",
   };
 }
 
@@ -574,6 +578,8 @@ export function parseRijksmuseumLinkedArt(
       museumUrl || `https://www.rijksmuseum.nl/en/collection/${encodeURIComponent(catalogNumber)}`,
     aspectRatio,
     isHighlight: RIJKS_CURATED_MASTERPIECES.includes(uri),
+    licenseLabel: "CC0 1.0 Public Domain",
+    licenseShort: "CC0",
   };
 }
 
@@ -635,6 +641,20 @@ export function parseVamRecord(
       ? Number((iiifInfo.width / iiifInfo.height).toFixed(3))
       : undefined;
 
+  const detailMeta =
+    detail?.meta && typeof detail.meta === "object"
+      ? (detail.meta as Record<string, unknown>)
+      : null;
+  const metaImages =
+    detailMeta?.images && typeof detailMeta.images === "object"
+      ? (detailMeta.images as Record<string, unknown>)
+      : null;
+  const firstImgMeta = Array.isArray(metaImages?._images_meta)
+    ? (metaImages._images_meta[0] as Record<string, unknown> | undefined)
+    : undefined;
+  const vamCopyright =
+    cleanText(firstImgMeta?.copyright) || "© Victoria and Albert Museum, London";
+
   return {
     id: `vam-${sys}`,
     source: "vam",
@@ -651,6 +671,8 @@ export function parseVamRecord(
     imageUrl: `https://framemark.vam.ac.uk/collections/${encodeURIComponent(imageId)}/full/!1400,1400/0/default.jpg`,
     museumUrl: `https://collections.vam.ac.uk/item/${encodeURIComponent(sys)}`,
     aspectRatio,
+    licenseLabel: `${vamCopyright} (Non-Commercial)`,
+    licenseShort: "© V&A · Non-Commercial",
   };
 }
 
