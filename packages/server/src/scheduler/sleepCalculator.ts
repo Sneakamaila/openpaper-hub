@@ -1,4 +1,5 @@
 import type {
+  DeviceActiveRotationDto,
   DeviceTimelineDto,
   ScheduleRuleDto,
   TimelineSegment,
@@ -7,6 +8,128 @@ import type {
 
 export const MIN_SLEEP_SECONDS = 60;
 export const MAX_SLEEP_SECONDS = 86400;
+
+function fnv1a32(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function rawShufflePermutation(ruleId: string, length: number, cycle: number): number[] {
+  const indices = Array.from({ length }, (_, i) => i);
+  const rng = mulberry32(fnv1a32(`${ruleId}:${cycle}:${length}`));
+  for (let i = length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [indices[i], indices[j]] = [indices[j]!, indices[i]!];
+  }
+  return indices;
+}
+
+function getCyclePermutation(ruleId: string, ids: string[], cycle: number): number[] {
+  const n = ids.length;
+  if (cycle <= 0 || n <= 1) {
+    return rawShufflePermutation(ruleId, n, Math.max(0, cycle));
+  }
+
+  const hasDistinctChoices = new Set(ids).size > 1;
+  const startCycle = Math.max(0, cycle - 8);
+  let prevLastId: string | null = null;
+  let currentOrder = rawShufflePermutation(ruleId, n, startCycle);
+
+  for (let c = startCycle; c <= cycle; c++) {
+    const order = rawShufflePermutation(ruleId, n, c);
+    if (c > 0 && hasDistinctChoices && prevLastId !== null && ids[order[0]!] === prevLastId) {
+      let swapIdx = -1;
+      for (let k = 1; k < n - 1; k++) {
+        if (ids[order[k]!] !== prevLastId) {
+          swapIdx = k;
+          break;
+        }
+      }
+      if (swapIdx === -1 && ids[order[n - 1]!] !== prevLastId) {
+        swapIdx = n - 1;
+      }
+      if (swapIdx > 0) {
+        [order[0], order[swapIdx]] = [order[swapIdx]!, order[0]!];
+      }
+    }
+    prevLastId = ids[order[n - 1]!] ?? null;
+    currentOrder = order;
+  }
+
+  return currentOrder;
+}
+
+export function resolveRuleModuleAtStep(
+  rule: ScheduleRuleDto,
+  step: number
+): {
+  moduleInstanceId: string;
+  moduleName: string | null;
+  currentIndex: number;
+  totalModules: number;
+  nextModuleInstanceId: string;
+  nextModuleName: string;
+} {
+  const ids =
+    rule.moduleInstanceIds && rule.moduleInstanceIds.length > 0
+      ? rule.moduleInstanceIds
+      : [rule.moduleInstanceId];
+  const n = ids.length;
+  const safeStep = Math.max(0, Math.floor(step));
+
+  const nameAtPos = (pos: number): string =>
+    rule.modules?.[pos]?.name ?? rule.moduleName ?? ids[pos]!;
+
+  if (n === 1) {
+    return {
+      moduleInstanceId: ids[0]!,
+      moduleName: nameAtPos(0),
+      currentIndex: 0,
+      totalModules: 1,
+      nextModuleInstanceId: ids[0]!,
+      nextModuleName: nameAtPos(0),
+    };
+  }
+
+  const pickAt = (targetStep: number): { id: string; name: string } => {
+    if (rule.rotationMode === "shuffle") {
+      const cycle = Math.floor(targetStep / n);
+      const offset = targetStep % n;
+      const order = getCyclePermutation(rule.id, ids, cycle);
+      const pos = order[offset]!;
+      return { id: ids[pos]!, name: nameAtPos(pos) };
+    }
+    const pos = targetStep % n;
+    return { id: ids[pos]!, name: nameAtPos(pos) };
+  };
+
+  const cur = pickAt(safeStep);
+  const nxt = pickAt(safeStep + 1);
+
+  return {
+    moduleInstanceId: cur.id,
+    moduleName: cur.name,
+    currentIndex: safeStep % n,
+    totalModules: n,
+    nextModuleInstanceId: nxt.id,
+    nextModuleName: nxt.name,
+  };
+}
 
 export interface ScheduleDeviceInput {
   ecoModeEnabled: boolean;
@@ -161,6 +284,7 @@ export function isEcoModeActive(device: ScheduleDeviceInput): boolean {
 }
 
 export interface ActiveScheduleSelection {
+  ruleId: string | null;
   moduleInstanceId: string | null;
   moduleName: string | null;
   ruleName: string;
@@ -169,6 +293,8 @@ export interface ActiveScheduleSelection {
   effectiveIntervalSeconds: number;
   ecoActive: boolean;
   isPinned: boolean;
+  rotation: DeviceActiveRotationDto | null;
+  rotationLastServedAt: string | null;
 }
 
 export function resolveActiveSchedule(
@@ -176,7 +302,8 @@ export function resolveActiveSchedule(
   rules: ScheduleRuleDto[],
   now: Date,
   timeZone: string,
-  pinnedModuleName?: string | null
+  pinnedModuleName?: string | null,
+  stepOverrides?: Map<string, number>
 ): ActiveScheduleSelection {
   const ecoActive = isEcoModeActive(device);
   const local = getLocalClockParts(now, timeZone);
@@ -195,6 +322,7 @@ export function resolveActiveSchedule(
     const base = topRule?.intervalSeconds ?? device.defaultIntervalSec;
     const effective = ecoActive ? Math.round(base * device.ecoMultiplier) : base;
     return {
+      ruleId: null,
       moduleInstanceId: device.pinnedModuleInstanceId,
       moduleName: pinnedModuleName ?? "Angepinntes Modul",
       ruleName: "Manuell angepinnt",
@@ -203,6 +331,8 @@ export function resolveActiveSchedule(
       effectiveIntervalSeconds: Math.max(MIN_SLEEP_SECONDS, Math.min(MAX_SLEEP_SECONDS, effective)),
       ecoActive,
       isPinned: true,
+      rotation: null,
+      rotationLastServedAt: null,
     };
   }
 
@@ -210,15 +340,33 @@ export function resolveActiveSchedule(
     const effective = ecoActive
       ? Math.round(topRule.intervalSeconds * device.ecoMultiplier)
       : topRule.intervalSeconds;
+    const step = stepOverrides?.get(topRule.id) ?? topRule.rotationStep ?? 0;
+    const resolved = resolveRuleModuleAtStep(topRule, step);
+    const rotation: DeviceActiveRotationDto | null =
+      resolved.totalModules > 1
+        ? {
+            ruleId: topRule.id,
+            ruleName: topRule.name,
+            mode: topRule.rotationMode ?? "sequential",
+            currentIndex: resolved.currentIndex,
+            totalModules: resolved.totalModules,
+            nextModuleInstanceId: resolved.nextModuleInstanceId,
+            nextModuleName: resolved.nextModuleName,
+          }
+        : null;
+
     return {
-      moduleInstanceId: topRule.moduleInstanceId,
-      moduleName: topRule.moduleName ?? null,
+      ruleId: topRule.id,
+      moduleInstanceId: resolved.moduleInstanceId,
+      moduleName: resolved.moduleName,
       ruleName: topRule.name,
       rulePriority: topRule.priority,
       baseIntervalSeconds: topRule.intervalSeconds,
       effectiveIntervalSeconds: Math.max(MIN_SLEEP_SECONDS, Math.min(MAX_SLEEP_SECONDS, effective)),
       ecoActive,
       isPinned: false,
+      rotation,
+      rotationLastServedAt: topRule.rotationLastServedAt ?? null,
     };
   }
 
@@ -226,6 +374,7 @@ export function resolveActiveSchedule(
     ? Math.round(device.defaultIntervalSec * device.ecoMultiplier)
     : device.defaultIntervalSec;
   return {
+    ruleId: null,
     moduleInstanceId: null,
     moduleName: null,
     ruleName: "Standard-Intervall",
@@ -234,6 +383,8 @@ export function resolveActiveSchedule(
     effectiveIntervalSeconds: Math.max(MIN_SLEEP_SECONDS, Math.min(MAX_SLEEP_SECONDS, effective)),
     ecoActive,
     isPinned: false,
+    rotation: null,
+    rotationLastServedAt: null,
   };
 }
 
@@ -268,7 +419,7 @@ function findNextRuleTransitionMs(
 
     const changed =
       !currentSelection.isPinned &&
-      (nextTop?.moduleInstanceId !== currentSelection.moduleInstanceId ||
+      (nextTop?.id !== currentSelection.ruleId ||
         nextTop?.priority !== currentSelection.rulePriority);
 
     if (changed) {
@@ -328,10 +479,18 @@ export function calculateNextWakeup(
   rules: ScheduleRuleDto[],
   now: Date,
   timeZone: string,
-  pinnedModuleName?: string | null
+  pinnedModuleName?: string | null,
+  stepOverrides?: Map<string, number>
 ): NextWakeupPlan {
   const nowMs = now.getTime();
-  const selection = resolveActiveSchedule(device, rules, now, timeZone, pinnedModuleName);
+  const selection = resolveActiveSchedule(
+    device,
+    rules,
+    now,
+    timeZone,
+    pinnedModuleName,
+    stepOverrides
+  );
 
   let targetMs = nowMs + selection.effectiveIntervalSeconds * 1000;
 
@@ -392,9 +551,72 @@ export function simulate24HourTimeline(
   const quietStartMin = parseTimeMinutes(device.quietStart);
   const quietEndMin = parseTimeMinutes(device.quietEnd);
 
-  // Build 1-minute resolution segments for the day
+  // Walk wakeups first so rotation rules step deterministically across the simulated 24h day
+  const wakeups: TimelineWakeupPoint[] = [];
+  const simDevice: ScheduleDeviceInput = {
+    ...device,
+    pinnedModuleInstanceId: null,
+    pinnedUntil: null,
+  };
+
+  const simSteps = new Map<string, number>();
+  for (const r of rules) {
+    simSteps.set(r.id, r.rotationStep ?? 0);
+  }
+  const wakeupEvents: Array<{ minuteOfDay: number; ruleId: string; stepUsed: number }> = [];
+
+  let cursorMs = dayStartMs;
+  if (device.quietHoursEnabled) {
+    cursorMs = advancePastQuietHours(cursorMs, quietStartMin, quietEndMin, timeZone);
+  }
+
+  let guard = 0;
+  while (cursorMs < dayEndMs && guard < 1500) {
+    guard++;
+    const cursorDate = new Date(cursorMs);
+    const local = getLocalClockParts(cursorDate, timeZone);
+    const plan = calculateNextWakeup(simDevice, rules, cursorDate, timeZone, undefined, simSteps);
+
+    if (plan.selection.moduleInstanceId) {
+      wakeups.push({
+        timestamp: cursorDate.toISOString(),
+        minuteOfDay: local.minuteOfDay,
+        ruleName: plan.selection.ruleName,
+        moduleInstanceId: plan.selection.moduleInstanceId,
+        moduleName: plan.selection.moduleName ?? undefined,
+        sleepSecondsAfter: plan.sleepSeconds,
+        inEcoMode: plan.selection.ecoActive,
+      });
+
+      if (plan.selection.rotation && plan.selection.ruleId) {
+        const curStep = simSteps.get(plan.selection.ruleId) ?? 0;
+        wakeupEvents.push({
+          minuteOfDay: local.minuteOfDay,
+          ruleId: plan.selection.ruleId,
+          stepUsed: curStep,
+        });
+        simSteps.set(plan.selection.ruleId, curStep + 1);
+      }
+    }
+
+    cursorMs += plan.sleepSeconds * 1000;
+  }
+
+  // Build 1-minute resolution segments for the day, matching each active minute to the module shown on screen
+  const displaySteps = new Map<string, number>();
+  for (const r of rules) {
+    displaySteps.set(r.id, r.rotationStep ?? 0);
+  }
+  let eventIdx = 0;
+
   const segments: TimelineSegment[] = [];
   for (let m = 0; m < 1440; m++) {
+    while (eventIdx < wakeupEvents.length && wakeupEvents[eventIdx]!.minuteOfDay <= m) {
+      const ev = wakeupEvents[eventIdx]!;
+      displaySteps.set(ev.ruleId, ev.stepUsed);
+      eventIdx++;
+    }
+
     const probe = new Date(dayStartMs + m * 60_000);
     const inQuiet =
       device.quietHoursEnabled && isMinuteInQuietHours(m, quietStartMin, quietEndMin);
@@ -402,6 +624,8 @@ export function simulate24HourTimeline(
     let type: TimelineSegment["type"] = "idle";
     let label = "Leerlauf";
     let moduleInstanceId: string | undefined;
+    let moduleName: string | undefined;
+    let ruleName: string | undefined;
     let priority: number | undefined;
 
     if (inQuiet) {
@@ -409,15 +633,19 @@ export function simulate24HourTimeline(
       label = "Nachtruhe";
     } else {
       const sel = resolveActiveSchedule(
-        { ...device, pinnedModuleInstanceId: null, pinnedUntil: null },
+        simDevice,
         rules,
         probe,
-        timeZone
+        timeZone,
+        undefined,
+        displaySteps
       );
       if (sel.moduleInstanceId) {
         type = "rule";
-        label = sel.ruleName;
         moduleInstanceId = sel.moduleInstanceId;
+        moduleName = sel.moduleName ?? undefined;
+        ruleName = sel.ruleName;
+        label = sel.rotation ? (sel.moduleName ?? sel.ruleName) : sel.ruleName;
         priority = sel.rulePriority;
       }
     }
@@ -437,43 +665,11 @@ export function simulate24HourTimeline(
         type,
         label,
         moduleInstanceId,
+        moduleName,
+        ruleName,
         priority,
       });
     }
-  }
-
-  // Walk wakeups starting from 00:00 across the 24h day
-  const wakeups: TimelineWakeupPoint[] = [];
-  const simDevice: ScheduleDeviceInput = {
-    ...device,
-    pinnedModuleInstanceId: null,
-    pinnedUntil: null,
-  };
-
-  let cursorMs = dayStartMs;
-  if (device.quietHoursEnabled) {
-    cursorMs = advancePastQuietHours(cursorMs, quietStartMin, quietEndMin, timeZone);
-  }
-
-  let guard = 0;
-  while (cursorMs < dayEndMs && guard < 1500) {
-    guard++;
-    const cursorDate = new Date(cursorMs);
-    const local = getLocalClockParts(cursorDate, timeZone);
-    const plan = calculateNextWakeup(simDevice, rules, cursorDate, timeZone);
-
-    if (plan.selection.moduleInstanceId) {
-      wakeups.push({
-        timestamp: cursorDate.toISOString(),
-        minuteOfDay: local.minuteOfDay,
-        ruleName: plan.selection.ruleName,
-        moduleInstanceId: plan.selection.moduleInstanceId,
-        sleepSecondsAfter: plan.sleepSeconds,
-        inEcoMode: plan.selection.ecoActive,
-      });
-    }
-
-    cursorMs += plan.sleepSeconds * 1000;
   }
 
   return {

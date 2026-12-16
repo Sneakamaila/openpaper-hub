@@ -7,6 +7,7 @@ import {
   resolveDitherSettings,
   resolveFrameColorForModel,
   type AppLanguage,
+  type DeviceActiveRotationDto,
   type DeviceCreateInput,
   type DeviceDto,
   type DeviceRenderInfo,
@@ -14,8 +15,10 @@ import {
   type ModuleInstanceCreateInput,
   type ModuleInstanceDto,
   type ModuleInstanceUpdateInput,
+  type RotationMode,
   type ScheduleRuleCreateInput,
   type ScheduleRuleDto,
+  type ScheduleRuleModuleRef,
   type ScheduleRuleUpdateInput,
   type SystemLogCategory,
   type SystemLogEntryDto,
@@ -78,6 +81,10 @@ export interface ScheduleRuleRow {
   device_id: string;
   name: string;
   module_instance_id: string;
+  module_instance_ids_json: string;
+  rotation_mode: string;
+  rotation_step: number;
+  rotation_last_served_at: string | null;
   priority: number;
   enabled: number;
   days_of_week_json: string;
@@ -140,6 +147,7 @@ export class HubRepository {
       dailyWakeups?: number;
       activeModuleName?: string | null;
       activeModuleInstanceId?: string | null;
+      activeRotation?: DeviceActiveRotationDto | null;
       renderCache?: RenderCacheRow | null;
     }
   ): DeviceDto {
@@ -204,6 +212,7 @@ export class HubRepository {
       dailyWakeups,
       activeModuleName: extras?.activeModuleName ?? null,
       activeModuleInstanceId: extras?.activeModuleInstanceId ?? null,
+      activeRotation: extras?.activeRotation ?? null,
       renderCache,
     };
   }
@@ -557,11 +566,92 @@ export class HubRepository {
   }
 
   deleteModuleInstance(id: string): boolean {
-    const res = this.db.prepare("DELETE FROM module_instances WHERE id = ?").run(id);
-    return res.changes > 0;
+    let deleted = false;
+    this.db.transaction(() => {
+      const rules = this.db
+        .prepare("SELECT id, device_id, module_instance_id, module_instance_ids_json FROM schedule_rules")
+        .all() as Array<{
+        id: string;
+        device_id: string;
+        module_instance_id: string;
+        module_instance_ids_json: string;
+      }>;
+
+      for (const r of rules) {
+        const parsed = safeJsonParse<string[]>(r.module_instance_ids_json, []);
+        const currentIds = parsed.length > 0 ? parsed : [r.module_instance_id];
+        if (!currentIds.includes(id) && r.module_instance_id !== id) continue;
+
+        const remaining = currentIds.filter((mid) => mid !== id);
+        if (remaining.length > 0) {
+          this.db
+            .prepare(
+              `UPDATE schedule_rules
+               SET module_instance_id = ?, module_instance_ids_json = ?,
+                   rotation_step = 0, rotation_last_served_at = NULL, updated_at = ?
+               WHERE id = ?`
+            )
+            .run(remaining[0], JSON.stringify(remaining), new Date().toISOString(), r.id);
+        }
+        this.invalidateDeviceRenderCache(r.device_id);
+      }
+
+      const res = this.db.prepare("DELETE FROM module_instances WHERE id = ?").run(id);
+      deleted = res.changes > 0;
+    })();
+    return deleted;
   }
 
   // --- Schedule Rules ---
+
+  private hydrateScheduleRules(
+    rows: Array<ScheduleRuleRow & { module_name?: string | null; plugin_id?: string | null }>
+  ): ScheduleRuleDto[] {
+    if (rows.length === 0) return [];
+    const modRows = this.db
+      .prepare("SELECT id, name, plugin_id FROM module_instances")
+      .all() as Array<{ id: string; name: string; plugin_id: string }>;
+    const moduleMap = new Map(modRows.map((m) => [m.id, m]));
+
+    return rows.map((r) => {
+      const parsedIds = safeJsonParse<string[]>(r.module_instance_ids_json, []);
+      const rawIds = parsedIds.length > 0 ? parsedIds : [r.module_instance_id];
+      const modules: ScheduleRuleModuleRef[] = [];
+      const validIds: string[] = [];
+
+      for (const mid of rawIds) {
+        const mod = moduleMap.get(mid);
+        if (mod) {
+          validIds.push(mid);
+          modules.push({ id: mod.id, name: mod.name, pluginId: mod.plugin_id });
+        }
+      }
+
+      const finalIds = validIds.length > 0 ? validIds : [r.module_instance_id];
+      const mode: RotationMode = r.rotation_mode === "shuffle" ? "shuffle" : "sequential";
+      return {
+        id: r.id,
+        deviceId: r.device_id,
+        name: r.name,
+        moduleInstanceId: finalIds[0]!,
+        moduleInstanceIds: finalIds,
+        modules,
+        moduleName: modules[0]?.name ?? r.module_name ?? undefined,
+        pluginId: modules[0]?.pluginId ?? r.plugin_id ?? undefined,
+        rotationMode: mode,
+        rotationStep: Number.isFinite(r.rotation_step) ? Math.max(0, r.rotation_step) : 0,
+        rotationLastServedAt: r.rotation_last_served_at ?? null,
+        priority: r.priority,
+        enabled: Boolean(r.enabled),
+        daysOfWeek: safeJsonParse<number[]>(r.days_of_week_json, [0, 1, 2, 3, 4, 5, 6]),
+        startTime: r.start_time,
+        endTime: r.end_time,
+        intervalSeconds: r.interval_seconds,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+      };
+    });
+  }
 
   listScheduleRulesForDevice(deviceId: string): ScheduleRuleDto[] {
     const rows = this.db
@@ -576,22 +666,7 @@ export class HubRepository {
       ScheduleRuleRow & { module_name: string | null; plugin_id: string | null }
     >;
 
-    return rows.map((r) => ({
-      id: r.id,
-      deviceId: r.device_id,
-      name: r.name,
-      moduleInstanceId: r.module_instance_id,
-      moduleName: r.module_name ?? undefined,
-      pluginId: r.plugin_id ?? undefined,
-      priority: r.priority,
-      enabled: Boolean(r.enabled),
-      daysOfWeek: safeJsonParse<number[]>(r.days_of_week_json, [0, 1, 2, 3, 4, 5, 6]),
-      startTime: r.start_time,
-      endTime: r.end_time,
-      intervalSeconds: r.interval_seconds,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-    }));
+    return this.hydrateScheduleRules(rows);
   }
 
   getScheduleRule(id: string): ScheduleRuleDto | null {
@@ -607,39 +682,33 @@ export class HubRepository {
       | undefined;
 
     if (!r) return null;
-    return {
-      id: r.id,
-      deviceId: r.device_id,
-      name: r.name,
-      moduleInstanceId: r.module_instance_id,
-      moduleName: r.module_name ?? undefined,
-      pluginId: r.plugin_id ?? undefined,
-      priority: r.priority,
-      enabled: Boolean(r.enabled),
-      daysOfWeek: safeJsonParse<number[]>(r.days_of_week_json, [0, 1, 2, 3, 4, 5, 6]),
-      startTime: r.start_time,
-      endTime: r.end_time,
-      intervalSeconds: r.interval_seconds,
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-    };
+    return this.hydrateScheduleRules([r])[0] ?? null;
   }
 
   createScheduleRule(input: ScheduleRuleCreateInput): ScheduleRuleDto {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
+    const ids =
+      input.moduleInstanceIds && input.moduleInstanceIds.length > 0
+        ? input.moduleInstanceIds
+        : [input.moduleInstanceId!];
     this.db
       .prepare(
         `INSERT INTO schedule_rules (
-          id, device_id, name, module_instance_id, priority, enabled,
-          days_of_week_json, start_time, end_time, interval_seconds, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          id, device_id, name, module_instance_id, module_instance_ids_json,
+          rotation_mode, rotation_step, rotation_last_served_at,
+          priority, enabled, days_of_week_json, start_time, end_time, interval_seconds, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
         input.deviceId,
         input.name,
-        input.moduleInstanceId,
+        ids[0],
+        JSON.stringify(ids),
+        input.rotationMode ?? "sequential",
+        0,
+        null,
         input.priority,
         input.enabled ? 1 : 0,
         JSON.stringify(input.daysOfWeek),
@@ -656,16 +725,47 @@ export class HubRepository {
     const existing = this.getScheduleRule(id);
     if (!existing) return null;
     const now = new Date().toISOString();
+    const requestedIds =
+      input.moduleInstanceIds && input.moduleInstanceIds.length > 0
+        ? input.moduleInstanceIds
+        : input.moduleInstanceId
+          ? [input.moduleInstanceId]
+          : null;
+    const nextIds = requestedIds ?? existing.moduleInstanceIds;
+    const nextRotationMode = input.rotationMode ?? existing.rotationMode;
+    const playlistChanged =
+      requestedIds !== null &&
+      JSON.stringify(requestedIds) !== JSON.stringify(existing.moduleInstanceIds);
+    const modeChanged =
+      input.rotationMode !== undefined && input.rotationMode !== existing.rotationMode;
+
+    const nextRotationStep =
+      input.rotationStep !== undefined
+        ? input.rotationStep
+        : playlistChanged || modeChanged
+          ? 0
+          : existing.rotationStep;
+    const nextLastServedAt =
+      input.rotationStep !== undefined || playlistChanged || modeChanged
+        ? null
+        : existing.rotationLastServedAt;
+
     this.db
       .prepare(
         `UPDATE schedule_rules SET
-          name = ?, module_instance_id = ?, priority = ?, enabled = ?,
+          name = ?, module_instance_id = ?, module_instance_ids_json = ?,
+          rotation_mode = ?, rotation_step = ?, rotation_last_served_at = ?,
+          priority = ?, enabled = ?,
           days_of_week_json = ?, start_time = ?, end_time = ?, interval_seconds = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
         input.name ?? existing.name,
-        input.moduleInstanceId ?? existing.moduleInstanceId,
+        nextIds[0],
+        JSON.stringify(nextIds),
+        nextRotationMode,
+        nextRotationStep,
+        nextLastServedAt,
         input.priority ?? existing.priority,
         (input.enabled ?? existing.enabled) ? 1 : 0,
         JSON.stringify(input.daysOfWeek ?? existing.daysOfWeek),
@@ -676,6 +776,26 @@ export class HubRepository {
         id
       );
     return this.getScheduleRule(id);
+  }
+
+  advanceScheduleRuleRotation(ruleId: string): ScheduleRuleDto | null {
+    const existing = this.getScheduleRule(ruleId);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `UPDATE schedule_rules
+         SET rotation_step = rotation_step + 1, rotation_last_served_at = NULL, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(now, ruleId);
+    return this.getScheduleRule(ruleId);
+  }
+
+  markScheduleRuleServed(ruleId: string, servedAtIso: string): void {
+    this.db
+      .prepare(`UPDATE schedule_rules SET rotation_last_served_at = ? WHERE id = ?`)
+      .run(servedAtIso, ruleId);
   }
 
   deleteScheduleRule(id: string): boolean {

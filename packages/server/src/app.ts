@@ -66,7 +66,7 @@ export async function buildOpenPaperApp(
   registerDeviceGatewayRoutes(app, cfg, repo, renderService);
   registerDeviceApiRoutes(app, cfg, repo, renderService);
   registerModuleApiRoutes(app, repo, registry, secrets, renderService);
-  registerScheduleApiRoutes(app, repo);
+  registerScheduleApiRoutes(app, repo, renderService);
   registerSystemApiRoutes(app, cfg, repo, registry, htmlRenderer, renderService, startedAtMs);
 
   // Serve built React frontend if present

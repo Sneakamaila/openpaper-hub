@@ -8,6 +8,7 @@ Modular, battery-first Unraid Docker control hub with a studio Web UI for **pape
   - **Predictive Pre-Rendering:** Renders upcoming artwork into native `4-bit BMP` ahead of scheduled device wakeups so the ESP32 is served in under 50 ms (eliminating 10 s fetch timeouts and minimizing Wi-Fi radio awake time).
   - **`HTTP 304 Not Modified` + Dynamic `X-OpenPaper-Sleep-Seconds`:** Unchanged screens skip BMP downloads, SPI flash writes, and full E-Ink panel refreshes.
   - **Quiet Hours & Eco Mode:** Skips overnight wakeups completely and automatically stretches sleep intervals when battery voltage falls below a configurable NiMH / Alkaline threshold.
+  - **Multi-Module Playlist Rotation:** Rotate any number of enabled modules automatically on each wakeup (e.g., hourly) either sequentially or via anti-repeat shuffle, with predictive pre-rendering ahead of scheduled wakeups and instant "Next Module" controls.
   - **Live Telemetry & 7-Day Rolling System Log:** Tracks battery voltage (mV), Wi-Fi RSSI, firmware version, wakeup reason, orientation sensor state, and continuous 7-day diagnostic logs (info/warnings/errors) inside **System & Setup**.
 - **True-to-Life paperlesspaper Frame Preview & Bilingual UI:**
   - **Authentic Frame Hardware Finishes:** Select and preview all official paperlesspaper solid wood and painted finishes (**OpenPaper L**: 8 finishes incl. Solid Ash, Matte Black Grain, White, Wenge, Mint Green, Bright Red, Gray, Solid Oak; **OpenPaper 7**: 3 ash wood finishes) with accurate proportions, white matboard passepartout, and UV70 glass sheen.

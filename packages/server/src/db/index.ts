@@ -23,6 +23,39 @@ function migrateDatabase(db: Database.Database): void {
     db.exec("ALTER TABLE devices ADD COLUMN frame_color TEXT NOT NULL DEFAULT 'natural-ash'");
   }
 
+  const ruleCols = db
+    .prepare("PRAGMA table_info(schedule_rules)")
+    .all() as Array<{ name: string }>;
+  const ruleColNames = new Set(ruleCols.map((c) => c.name));
+  if (!ruleColNames.has("module_instance_ids_json")) {
+    db.exec(
+      "ALTER TABLE schedule_rules ADD COLUMN module_instance_ids_json TEXT NOT NULL DEFAULT '[]'"
+    );
+  }
+  if (!ruleColNames.has("rotation_mode")) {
+    db.exec(
+      "ALTER TABLE schedule_rules ADD COLUMN rotation_mode TEXT NOT NULL DEFAULT 'sequential'"
+    );
+  }
+  if (!ruleColNames.has("rotation_step")) {
+    db.exec("ALTER TABLE schedule_rules ADD COLUMN rotation_step INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!ruleColNames.has("rotation_last_served_at")) {
+    db.exec("ALTER TABLE schedule_rules ADD COLUMN rotation_last_served_at TEXT");
+  }
+
+  const unbackfilled = db
+    .prepare(
+      "SELECT id, module_instance_id FROM schedule_rules WHERE module_instance_ids_json IS NULL OR trim(module_instance_ids_json) = '' OR trim(module_instance_ids_json) = '[]'"
+    )
+    .all() as Array<{ id: string; module_instance_id: string }>;
+  if (unbackfilled.length > 0) {
+    const stmt = db.prepare("UPDATE schedule_rules SET module_instance_ids_json = ? WHERE id = ?");
+    for (const r of unbackfilled) {
+      stmt.run(JSON.stringify([r.module_instance_id]), r.id);
+    }
+  }
+
   const now = new Date().toISOString();
   db.prepare(
     "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('language', 'de', ?)"
@@ -95,14 +128,19 @@ function seedInitialData(db: Database.Database): void {
 
     db.prepare(
       `INSERT INTO schedule_rules (
-        id, device_id, name, module_instance_id, priority, enabled,
-        days_of_week_json, start_time, end_time, interval_seconds, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        id, device_id, name, module_instance_id, module_instance_ids_json,
+        rotation_mode, rotation_step, rotation_last_served_at,
+        priority, enabled, days_of_week_json, start_time, end_time, interval_seconds, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       ruleId,
       deviceId,
       "Standard (Ganztags)",
       moduleId,
+      JSON.stringify([moduleId]),
+      "sequential",
+      0,
+      null,
       10,
       1,
       JSON.stringify([0, 1, 2, 3, 4, 5, 6]),

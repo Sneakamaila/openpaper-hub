@@ -72,6 +72,7 @@ export class RenderService {
       dailyWakeups: timeline.dailyWakeups,
       activeModuleName: selection.moduleName,
       activeModuleInstanceId: selection.moduleInstanceId,
+      activeRotation: selection.rotation,
     });
   }
 
@@ -89,13 +90,17 @@ export class RenderService {
     );
   }
 
-  async ensureDeviceRendered(deviceId: string, force = false): Promise<RenderCacheRow | null> {
+  async ensureDeviceRendered(
+    deviceId: string,
+    force = false,
+    referenceDate = new Date()
+  ): Promise<RenderCacheRow | null> {
     const existingFlight = this.inFlightDevices.get(deviceId);
     if (existingFlight) {
       return existingFlight;
     }
 
-    const task = this.renderDeviceInternal(deviceId, force).finally(() => {
+    const task = this.renderDeviceInternal(deviceId, force, referenceDate).finally(() => {
       this.inFlightDevices.delete(deviceId);
     });
     this.inFlightDevices.set(deviceId, task);
@@ -104,13 +109,13 @@ export class RenderService {
 
   private async renderDeviceInternal(
     deviceId: string,
-    force: boolean
+    force: boolean,
+    referenceDate = new Date()
   ): Promise<RenderCacheRow | null> {
     const row = this.repo.getDeviceRowById(deviceId);
     if (!row) return null;
 
-    const now = new Date();
-    const plan = this.getActivePlanForDevice(row, now);
+    const plan = this.getActivePlanForDevice(row, referenceDate);
     const dims = getLogicalDimensions(
       row.model,
       row.orientation_mode,
@@ -159,7 +164,7 @@ export class RenderService {
     const ditherSettings = resolveDitherSettings(moduleDto.ditherSettings);
 
     let mutableState = { ...moduleDto.state };
-    const deviceDto = this.buildEnrichedDeviceDto(row, now);
+    const deviceDto = this.buildEnrichedDeviceDto(row, referenceDate);
     const language = this.repo.getLanguage();
 
     try {

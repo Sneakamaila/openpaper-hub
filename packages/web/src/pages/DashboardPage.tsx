@@ -7,7 +7,9 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Repeat,
   Settings2,
+  SkipForward,
   Sparkles,
   Wifi,
   X,
@@ -70,6 +72,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { lang, tr } = useI18n();
   const [renderingId, setRenderingId] = useState<string | null>(null);
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [simDevice, setSimDevice] = useState<DeviceDto | null>(null);
   const [previewMode, setPreviewMode] = useState<"sim" | "orig">("sim");
   const [heroTimeline, setHeroTimeline] = useState<DeviceTimelineDto | null>(null);
@@ -116,6 +119,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       await onRefresh();
     } finally {
       setRenderingId(null);
+    }
+  };
+
+  const handleRotateNext = async (id: string) => {
+    setRotatingId(id);
+    try {
+      await api.rotateNextDevice(id);
+      await onRefresh();
+    } finally {
+      setRotatingId(null);
     }
   };
 
@@ -338,6 +351,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         ? tr("Rendere…", "Rendering…")
                         : tr("Jetzt neu rendern", "Render Now")}
                     </button>
+                    {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                      <button
+                        type="button"
+                        disabled={rotatingId === dev.id}
+                        onClick={() => void handleRotateNext(dev.id)}
+                        className="studio-btn-secondary"
+                        title={tr("Zum nächsten Modul der Rotation wechseln", "Advance to next module in rotation")}
+                      >
+                        <SkipForward className="h-3.5 w-3.5" />
+                        {rotatingId === dev.id
+                          ? tr("Wechsle…", "Switching…")
+                          : tr("Nächstes Motiv", "Next Module")}
+                      </button>
+                    )}
                     <a
                       href={`/api/devices/${dev.id}/preview/image.bmp`}
                       className="studio-btn-secondary"
@@ -377,6 +404,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         )}
                       </p>
+                      {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                        <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                          <Repeat className="h-3 w-3 shrink-0" />
+                          <span>
+                            Rotation {dev.activeRotation.currentIndex + 1}/
+                            {dev.activeRotation.totalModules} ·{" "}
+                            {tr("Nächstes:", "Next:")} {dev.activeRotation.nextModuleName}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -563,6 +600,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
                           {dev.activeModuleName ?? tr("Kein Modul", "No module")}
                         </p>
+                        {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                          <p className="mt-0.5 inline-flex items-center gap-1 truncate text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                            <Repeat className="h-3 w-3 shrink-0" />
+                            Rotation {dev.activeRotation.currentIndex + 1}/
+                            {dev.activeRotation.totalModules} · {tr("Nächstes:", "Next:")}{" "}
+                            {dev.activeRotation.nextModuleName}
+                          </p>
+                        )}
                       </div>
 
                       <button
@@ -625,6 +670,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         ? tr("Rendere…", "Rendering…")
                         : tr("Neu rendern", "Re-render")}
                     </button>
+                    {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                      <button
+                        type="button"
+                        disabled={rotatingId === dev.id}
+                        onClick={() => void handleRotateNext(dev.id)}
+                        className="studio-btn-secondary"
+                      >
+                        <SkipForward className="h-3.5 w-3.5" />
+                        {rotatingId === dev.id ? "…" : tr("Nächstes Motiv", "Next Module")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSimDevice(dev)}

@@ -13,6 +13,9 @@ const RULE_PALETTE = [
   { bg: "bg-amber-500/90 dark:bg-amber-400/85", dot: "bg-amber-400" },
   { bg: "bg-rose-600/85 dark:bg-rose-500/80", dot: "bg-rose-500" },
   { bg: "bg-indigo-600/85 dark:bg-indigo-500/80", dot: "bg-indigo-500" },
+  { bg: "bg-cyan-600/85 dark:bg-cyan-500/80", dot: "bg-cyan-500" },
+  { bg: "bg-violet-600/85 dark:bg-violet-500/80", dot: "bg-violet-500" },
+  { bg: "bg-orange-600/85 dark:bg-orange-500/80", dot: "bg-orange-500" },
 ];
 
 function formatMinute(m: number): string {
@@ -50,14 +53,16 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
   let colorIdx = 0;
 
   for (const seg of timeline.segments) {
-    if (
-      seg.type === "rule" &&
-      seg.moduleInstanceId &&
-      !moduleColorMap.has(seg.moduleInstanceId)
-    ) {
-      const palette = RULE_PALETTE[colorIdx % RULE_PALETTE.length]!;
-      moduleColorMap.set(seg.moduleInstanceId, { ...palette, label: seg.label });
-      colorIdx++;
+    if (seg.type === "rule") {
+      const key = seg.moduleInstanceId ?? seg.label;
+      if (!moduleColorMap.has(key)) {
+        const palette = RULE_PALETTE[colorIdx % RULE_PALETTE.length]!;
+        moduleColorMap.set(key, {
+          ...palette,
+          label: seg.moduleName ?? seg.label,
+        });
+        colorIdx++;
+      }
     }
   }
 
@@ -95,8 +100,8 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
             <span className="h-2.5 w-2.5 rounded-sm bg-stone-800 dark:bg-zinc-700" />
             {tr("Nachtruhe", "Quiet hours")}
           </span>
-          {Array.from(moduleColorMap.values()).map((entry) => (
-            <span key={entry.label} className="inline-flex items-center gap-1.5">
+          {Array.from(moduleColorMap.entries()).map(([key, entry]) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-sm ${entry.dot}`} />
               {entry.label}
             </span>
@@ -154,11 +159,15 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
               );
             }
 
-            const style = moduleColorMap.get(seg.moduleInstanceId ?? "");
+            const style = moduleColorMap.get(seg.moduleInstanceId ?? seg.label);
+            const segTooltip =
+              seg.ruleName && seg.moduleName && seg.ruleName !== seg.moduleName
+                ? `${seg.ruleName} → ${seg.moduleName}`
+                : seg.label;
             return (
               <div
                 key={`${seg.startMinute}-${i}`}
-                title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: ${seg.label}`}
+                title={`${formatMinute(seg.startMinute)}–${formatMinute(seg.endMinute)}: ${segTooltip}`}
                 style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                 className={`absolute inset-y-0 flex items-center overflow-hidden border-r border-black/15 px-2 text-[11px] font-semibold text-white ${
                   style?.bg ?? "bg-blue-600/85"
@@ -186,7 +195,11 @@ export const WakeupTimeline: React.FC<WakeupTimelineProps> = ({
           {timeline.wakeups.map((w, idx) => (
             <div
               key={`${w.timestamp}-${idx}`}
-              title={`Wakeup ${formatMinute(w.minuteOfDay)} · ${w.ruleName}`}
+              title={`Wakeup ${formatMinute(w.minuteOfDay)} · ${
+                w.moduleName && w.moduleName !== w.ruleName
+                  ? `${w.ruleName} → ${w.moduleName}`
+                  : w.ruleName
+              }`}
               style={{ left: `${(w.minuteOfDay / 1440) * 100}%` }}
               className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.75)] transition-transform hover:scale-125 dark:border-[#0a0c10] dark:bg-cyan-400"
             />

@@ -8,7 +8,9 @@ import {
   PinOff,
   Play,
   RefreshCw,
+  Repeat,
   Save,
+  SkipForward,
   Trash2,
 } from "lucide-react";
 import {
@@ -43,6 +45,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const { lang, tr } = useI18n();
   const [telemetry, setTelemetry] = useState<TelemetryLogDto[]>([]);
   const [rendering, setRendering] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [showSim, setShowSim] = useState(false);
@@ -155,6 +158,16 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
     }
   };
 
+  const handleRotateNext = async () => {
+    setRotating(true);
+    try {
+      await api.rotateNextDevice(device.id);
+      await onUpdated();
+    } finally {
+      setRotating(false);
+    }
+  };
+
   const handleApplyPin = async (targetId: string | null) => {
     setRendering(true);
     try {
@@ -199,6 +212,14 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               /{device.slug} · ETag {device.renderCache?.etag ?? "—"} ·{" "}
               {device.renderCache?.renderDurationMs ?? "—"} ms
             </p>
+            {device.activeRotation && !device.pinnedModuleInstanceId && (
+              <div className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                <Repeat className="h-3 w-3" />
+                Rotation {device.activeRotation.currentIndex + 1}/
+                {device.activeRotation.totalModules} · {tr("Nächstes:", "Next:")}{" "}
+                {device.activeRotation.nextModuleName}
+              </div>
+            )}
           </div>
         </div>
 
@@ -212,6 +233,19 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <RefreshCw className={`h-3.5 w-3.5 ${rendering ? "animate-spin" : ""}`} />
             {tr("Jetzt neu rendern", "Render Now")}
           </button>
+          {device.activeRotation && !device.pinnedModuleInstanceId && (
+            <button
+              type="button"
+              onClick={() => void handleRotateNext()}
+              disabled={rotating}
+              className="studio-btn-secondary"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              {rotating
+                ? tr("Wechsle…", "Switching…")
+                : tr("Nächstes Motiv", "Next Module")}
+            </button>
+          )}
           <a
             href={`/api/devices/${device.id}/preview/image.bmp`}
             className="studio-btn-secondary"

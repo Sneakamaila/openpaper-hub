@@ -124,6 +124,42 @@ export function registerDeviceApiRoutes(
     return renderService.buildEnrichedDeviceDto(refreshed);
   });
 
+  app.post<{ Params: { id: string } }>("/api/devices/:id/rotate-next", async (req, reply) => {
+    const row = repo.getDeviceRowById(req.params.id);
+    if (!row) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+
+    const plan = renderService.getActivePlanForDevice(row);
+    if (plan.selection.isPinned) {
+      return reply
+        .code(400)
+        .send({ error: "Schnell-Pin ist aktiv — bitte zuerst Pin lösen, um weiterzuschalten." });
+    }
+    if (!plan.selection.ruleId || !plan.selection.rotation) {
+      return reply
+        .code(400)
+        .send({ error: "Aktuelle Regel enthält keine Modul-Rotation." });
+    }
+
+    const updatedRule = repo.advanceScheduleRuleRotation(plan.selection.ruleId);
+    repo.invalidateDeviceRenderCache(row.id);
+    await renderService.ensureDeviceRendered(row.id, true);
+
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      deviceId: row.id,
+      message: `Manually rotated /${row.slug} (${plan.selection.ruleName}) -> ${plan.selection.rotation.nextModuleName}`,
+      details: {
+        ruleId: plan.selection.ruleId,
+        rotationStep: updatedRule?.rotationStep,
+        nextModuleInstanceId: plan.selection.rotation.nextModuleInstanceId,
+      },
+    });
+
+    const refreshed = repo.getDeviceRowById(row.id)!;
+    return renderService.buildEnrichedDeviceDto(refreshed);
+  });
+
   app.post<{ Params: { id: string } }>("/api/devices/:id/pin", async (req, reply) => {
     const parsed = PinBodySchema.safeParse(req.body);
     if (!parsed.success) {

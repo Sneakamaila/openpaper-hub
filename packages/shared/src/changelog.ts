@@ -15,6 +15,40 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.2.2",
+    date: "2026-12-16",
+    title: {
+      de: "Modul-Rotation (Playlisten), Regel-Bearbeitung & Nächstes-Motiv-Steuerung",
+      en: "Module Rotation Playlists, Rule Editing & Next-Module Controls",
+    },
+    summary: {
+      de: "Mehrere Module automatisch bei jedem Aufwachen (z. B. stündlich) der Reihe nach oder zufällig rotieren lassen – inklusive Vorab-Rendering vor dem Wakeup und Live-Vorschau im Zeitstrahl.",
+      en: "Automatically rotate across multiple modules on each wakeup (e.g. hourly) in sequence or shuffle—with predictive pre-rendering before wakeup and multi-color timeline previews.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Rotation (Playlist) in Zeitplänen: Beliebig viele Module (bis zu 32 Einträge) in einer Regel kombinieren – ‚Der Reihe nach‘ oder ‚Zufällig ohne Direkt-Wiederholung‘.",
+        en: "Playlist rotations in Schedules: combine multiple modules (up to 32 steps) inside a single rule—sequentially or shuffled without consecutive repeats.",
+      },
+      {
+        tag: "new",
+        de: "Zeitplan-Regeln lassen sich jetzt direkt bearbeiten und bestehende Module mit 2 Klicks als stündliche Rotation anlegen.",
+        en: "Schedule rules can now be edited directly, plus a 2-click helper creates an hourly rotation across all active modules.",
+      },
+      {
+        tag: "new",
+        de: "Direkte Steuerung ‚Nächstes Motiv‘ auf Dashboard, Gerätedetails & Zeitplan-Karten sowie mehrfarbiger 24h-Rotations-Zeitstrahl.",
+        en: "Direct 'Next Module' skip controls across Dashboard, Device Detail, and Schedule cards, paired with a multi-color 24-hour rotation timeline.",
+      },
+      {
+        tag: "improved",
+        de: "Prädiktiver Worker rendert das nächste Rotations-Motiv schon 3 Minuten vor dem Aufwachen vor – Auslieferung weiterhin in unter 50 ms bei maximaler Akkuschonung.",
+        en: "Predictive worker pre-renders the upcoming rotation screen ahead of scheduled wakeups so ESP32 delivery stays under 50 ms with full battery savings.",
+      },
+    ],
+  },
+  {
     version: "v0.2.1",
     date: "2026-12-16",
     title: {
@@ -74,35 +108,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "fix",
         de: "Zeitzonenunabhängige Verarbeitung ganztägiger iCal-Kalendereinträge (VALUE=DATE) und erhöhte CI-Timeouts.",
         en: "Host-timezone-independent parsing of all-day iCal VALUE=DATE events and hardened CI integration test timeouts.",
-      },
-    ],
-  },
-  {
-    version: "v0.1.5",
-    date: "2026-12-16",
-    title: {
-      de: "Obsidian Gallery Studio Design & Batterie-First Zeitsteuerung",
-      en: "Obsidian Gallery Studio Redesign & Battery-First Scheduler",
-    },
-    summary: {
-      de: "Hochwertiges Studio-Interface mit eigenem Docker-Icon, Dark/Light-Switch, Einzelgerät-Hero-Bühne und überlappungsfreiem 24-Stunden-Zeitstrahl.",
-      en: "Obsidian Gallery Studio interface with custom Docker emblem, dark/light theme switcher, single-device hero stage, and multi-track 24-hour wakeup timeline.",
-    },
-    highlights: [
-      {
-        tag: "improved",
-        de: "Komplett überarbeitetes Dashboard mit echtem Museums-Passepartout, Split-Vergleich (E-Ink vs. Original) und Signalstärken-Anzeige.",
-        en: "Redesigned Studio dashboard with museum mat preview, interactive E-Ink vs. Original split comparison slider, and Wi-Fi signal bars.",
-      },
-      {
-        tag: "new",
-        de: "Eigenes Unraid-Docker-Icon und vollständige Favicon-/Web-App-Manifest-Suite.",
-        en: "Custom Unraid Docker application icon and full favicon/web-manifest suite.",
-      },
-      {
-        tag: "new",
-        de: "24-Stunden-Zeitstrahl mit Nachtruhe-Fenster, Eco-Modus-Prognose und separater Wakeup-Spur.",
-        en: "Multi-track 24-hour schedule timeline with quiet-hours window, Eco-mode battery forecast, and dedicated wakeup track.",
       },
     ],
   },

@@ -83,6 +83,8 @@ export const api = {
     request<{ deleted: boolean }>(`/api/devices/${id}`, { method: "DELETE" }),
   renderDevice: (id: string) =>
     request<DeviceDto>(`/api/devices/${id}/render`, { method: "POST" }),
+  rotateNextDevice: (id: string) =>
+    request<DeviceDto>(`/api/devices/${id}/rotate-next`, { method: "POST" }),
   pinDeviceModule: (id: string, moduleInstanceId: string | null, durationMinutes?: number) =>
     request<DeviceDto>(`/api/devices/${id}/pin`, {
       method: "POST",
@@ -135,6 +137,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
+  advanceSchedule: (id: string) =>
+    request<ScheduleRuleDto>(`/api/schedules/${id}/advance`, { method: "POST" }),
   deleteSchedule: (id: string) =>
     request<{ deleted: boolean }>(`/api/schedules/${id}`, { method: "DELETE" }),
 };

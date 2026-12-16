@@ -53,6 +53,19 @@ export interface DeviceRenderInfo {
   meta: Record<string, unknown> | null;
 }
 
+export const RotationModeSchema = z.enum(["sequential", "shuffle"]);
+export type RotationMode = z.infer<typeof RotationModeSchema>;
+
+export interface DeviceActiveRotationDto {
+  ruleId: string;
+  ruleName: string;
+  mode: RotationMode;
+  currentIndex: number;
+  totalModules: number;
+  nextModuleInstanceId: string;
+  nextModuleName: string;
+}
+
 export interface DeviceDto {
   id: string;
   slug: string;
@@ -91,6 +104,7 @@ export interface DeviceDto {
   dailyWakeups: number;
   activeModuleName: string | null;
   activeModuleInstanceId: string | null;
+  activeRotation: DeviceActiveRotationDto | null;
   renderCache: DeviceRenderInfo | null;
 }
 
@@ -143,10 +157,18 @@ export interface ModuleInstanceDto {
   updatedAt: string;
 }
 
-export const ScheduleRuleCreateSchema = z.object({
+export interface ScheduleRuleModuleRef {
+  id: string;
+  name: string;
+  pluginId: string;
+}
+
+const ScheduleRuleBaseSchema = z.object({
   deviceId: z.string().min(1),
   name: z.string().min(1).max(80),
-  moduleInstanceId: z.string().min(1),
+  moduleInstanceId: z.string().min(1).optional(),
+  moduleInstanceIds: z.array(z.string().min(1)).min(1).max(32).optional(),
+  rotationMode: RotationModeSchema.default("sequential"),
   priority: z.number().int().min(0).max(1000).default(10),
   enabled: z.boolean().default(true),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).default([0, 1, 2, 3, 4, 5, 6]),
@@ -154,9 +176,18 @@ export const ScheduleRuleCreateSchema = z.object({
   endTime: z.string().regex(/^\d{2}:\d{2}$/).default("24:00"),
   intervalSeconds: z.number().int().min(60).max(86400).default(3600),
 });
+
+export const ScheduleRuleCreateSchema = ScheduleRuleBaseSchema.refine(
+  (d) => Boolean(d.moduleInstanceId) || Boolean(d.moduleInstanceIds && d.moduleInstanceIds.length > 0),
+  { message: "At least one moduleInstanceId is required" }
+);
 export type ScheduleRuleCreateInput = z.infer<typeof ScheduleRuleCreateSchema>;
 
-export const ScheduleRuleUpdateSchema = ScheduleRuleCreateSchema.partial().omit({ deviceId: true });
+export const ScheduleRuleUpdateSchema = ScheduleRuleBaseSchema.partial()
+  .omit({ deviceId: true })
+  .extend({
+    rotationStep: z.number().int().min(0).optional(),
+  });
 export type ScheduleRuleUpdateInput = z.infer<typeof ScheduleRuleUpdateSchema>;
 
 export interface ScheduleRuleDto {
@@ -164,8 +195,13 @@ export interface ScheduleRuleDto {
   deviceId: string;
   name: string;
   moduleInstanceId: string;
+  moduleInstanceIds: string[];
+  modules?: ScheduleRuleModuleRef[];
   moduleName?: string;
   pluginId?: string;
+  rotationMode: RotationMode;
+  rotationStep: number;
+  rotationLastServedAt: string | null;
   priority: number;
   enabled: boolean;
   daysOfWeek: number[];
@@ -181,6 +217,7 @@ export interface TimelineWakeupPoint {
   minuteOfDay: number;
   ruleName: string;
   moduleInstanceId: string;
+  moduleName?: string;
   sleepSecondsAfter: number;
   inEcoMode: boolean;
 }
@@ -191,6 +228,8 @@ export interface TimelineSegment {
   type: "rule" | "quiet" | "idle";
   label: string;
   moduleInstanceId?: string;
+  moduleName?: string;
+  ruleName?: string;
   priority?: number;
 }
 

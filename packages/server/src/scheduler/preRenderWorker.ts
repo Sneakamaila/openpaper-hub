@@ -105,32 +105,67 @@ export class PreRenderWorker {
     for (const device of devices) {
       try {
         const cache = this.repo.getRenderCache(device.id);
+        const sleepSec = device.last_sleep_seconds ?? device.default_interval_sec ?? 3600;
+        const leadMs = Math.min(600_000, Math.max(PREDICTIVE_LEAD_MS, Math.round(sleepSec * 1000 * 0.1)));
+        const nextWakeMs = device.next_expected_wake_at
+          ? new Date(device.next_expected_wake_at).getTime()
+          : null;
+        const inPreRenderLeadWindow =
+          nextWakeMs !== null &&
+          nextWakeMs - nowMs <= leadMs &&
+          nextWakeMs - nowMs >= -60_000;
+
+        const evalDate =
+          inPreRenderLeadWindow && nextWakeMs !== null
+            ? new Date(Math.max(nowMs, nextWakeMs))
+            : new Date(nowMs);
+
+        const plan = this.renderService.getActivePlanForDevice(device, evalDate);
+
+        if (
+          inPreRenderLeadWindow &&
+          !plan.selection.isPinned &&
+          plan.selection.ruleId &&
+          plan.selection.rotation &&
+          plan.selection.rotationLastServedAt !== null
+        ) {
+          this.repo.advanceScheduleRuleRotation(plan.selection.ruleId);
+          this.repo.addSystemLog({
+            level: "info",
+            category: "worker",
+            deviceId: device.id,
+            message: `Pre-advanced rotation "${plan.selection.ruleName}" for /${device.slug} -> ${plan.selection.rotation.nextModuleName}`,
+            details: {
+              ruleId: plan.selection.ruleId,
+              nextModuleInstanceId: plan.selection.rotation.nextModuleInstanceId,
+              nextModuleName: plan.selection.rotation.nextModuleName,
+            },
+          });
+          await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
+          continue;
+        }
+
         if (!cache) {
-          await this.renderService.ensureDeviceRendered(device.id, false);
+          await this.renderService.ensureDeviceRendered(device.id, false, evalDate);
           continue;
         }
 
-        const plan = this.renderService.getActivePlanForDevice(device, new Date(nowMs));
         if (cache.module_instance_id !== plan.selection.moduleInstanceId) {
-          await this.renderService.ensureDeviceRendered(device.id, true);
+          await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
           continue;
         }
 
-        if (device.next_expected_wake_at) {
-          const nextWakeMs = new Date(device.next_expected_wake_at).getTime();
+        if (inPreRenderLeadWindow) {
           const renderedMs = new Date(cache.rendered_at).getTime();
           const leadThresholdMs = Math.max(
             PREDICTIVE_LEAD_MS,
-            Math.min(600_000, plan.selection.effectiveIntervalSeconds * 350)
+            Math.min(600_000, plan.selection.effectiveIntervalSeconds * 350),
+            leadMs + 60_000
           );
 
           // Pre-render once right before the device wakes up if the current cache wasn't just rendered
-          if (
-            nextWakeMs - nowMs <= PREDICTIVE_LEAD_MS &&
-            nextWakeMs - nowMs >= -60_000 &&
-            nowMs - renderedMs >= leadThresholdMs
-          ) {
-            await this.renderService.ensureDeviceRendered(device.id, true);
+          if (nowMs - renderedMs >= leadThresholdMs) {
+            await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
           }
         }
       } catch (err) {

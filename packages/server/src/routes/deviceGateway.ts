@@ -157,7 +157,34 @@ export async function executeDeviceImageRequest(params: {
     repo.invalidateDeviceRenderCache(device.id);
   }
 
-  const cache = await renderService.ensureDeviceRendered(device.id, false);
+  // Fallback rotation advance on real wakeups (e.g. button press / early RTC wake) with 30s retry debounce
+  if (!isSimulated) {
+    const prePlan = renderService.getActivePlanForDevice(effectiveDeviceRow, now);
+    if (
+      !prePlan.selection.isPinned &&
+      prePlan.selection.ruleId &&
+      prePlan.selection.rotation &&
+      prePlan.selection.rotationLastServedAt !== null
+    ) {
+      const elapsedMs =
+        now.getTime() - new Date(prePlan.selection.rotationLastServedAt).getTime();
+      if (elapsedMs >= 30_000) {
+        repo.advanceScheduleRuleRotation(prePlan.selection.ruleId);
+        repo.addSystemLog({
+          level: "info",
+          category: "gateway",
+          deviceId: device.id,
+          message: `Advanced rotation "${prePlan.selection.ruleName}" on wakeup for /${device.slug} -> ${prePlan.selection.rotation.nextModuleName}`,
+          details: {
+            ruleId: prePlan.selection.ruleId,
+            nextModuleInstanceId: prePlan.selection.rotation.nextModuleInstanceId,
+          },
+        });
+      }
+    }
+  }
+
+  const cache = await renderService.ensureDeviceRendered(device.id, false, now);
   const rules = repo.listScheduleRulesForDevice(device.id);
   const pinnedRow = effectiveDeviceRow.pinned_module_instance_id
     ? repo.getModuleInstanceRow(effectiveDeviceRow.pinned_module_instance_id)
@@ -169,6 +196,10 @@ export async function executeDeviceImageRequest(params: {
     cfg.timezone,
     pinnedRow?.name ?? null
   );
+
+  if (!isSimulated && !plan.selection.isPinned && plan.selection.ruleId && plan.selection.rotation) {
+    repo.markScheduleRuleServed(plan.selection.ruleId, now.toISOString());
+  }
 
   const etag = cache?.etag ?? "empty";
   const quotedEtag = `"${etag}"`;
