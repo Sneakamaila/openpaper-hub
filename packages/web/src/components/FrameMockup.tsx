@@ -165,17 +165,32 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
         </div>
       </div>
 
-      {/* Hardware Spec Plaque */}
-      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-stone-200/90 bg-white/85 px-3 py-1 text-[11px] font-medium text-stone-600 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-zinc-400">
-        <span className="font-semibold text-stone-900 dark:text-zinc-100">
+      {/* Hardware Spec Plaque — 2 balanced museum placard lines without dangling middots */}
+      <div className="flex flex-col items-center rounded-2xl border border-stone-200/90 bg-white/85 px-4 py-2 text-center shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+        <div className="text-[11px] font-bold tracking-tight text-stone-900 dark:text-zinc-100">
           paperlesspaper {profile.shortName}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>{colorLabel}</span>
-        <span aria-hidden="true">·</span>
-        <span>{isLandscape ? tr("Querformat", "Landscape") : tr("Hochformat", "Portrait")}</span>
-        <span aria-hidden="true">·</span>
-        <span className="font-mono tabular-nums">{dimsLabel}</span>
+        </div>
+        {size === "hero" ? (
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-stone-500 dark:text-zinc-400">
+            <span>{colorLabel}</span>
+            <span className="opacity-40" aria-hidden="true">
+              ·
+            </span>
+            <span>{isLandscape ? tr("Querformat", "Landscape") : tr("Hochformat", "Portrait")}</span>
+            <span className="opacity-40" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono tabular-nums">{dimsLabel}</span>
+          </div>
+        ) : (
+          <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[10.5px] font-medium text-stone-500 dark:text-zinc-400">
+            <span>{colorLabel}</span>
+            <span className="opacity-40" aria-hidden="true">
+              ·
+            </span>
+            <span>{isLandscape ? tr("Querformat", "Landscape") : tr("Hochformat", "Portrait")}</span>
+          </div>
+        )}
       </div>
     </div>
   );

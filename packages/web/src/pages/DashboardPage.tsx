@@ -4,7 +4,6 @@ import {
   Clock,
   Download,
   Eye,
-  Play,
   Plus,
   RefreshCw,
   Repeat,
@@ -26,7 +25,6 @@ import { api, formatDurationSeconds, formatRelativeTime } from "../api";
 import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
 import { CopyPill } from "../components/ui";
-import { WakeupSimulatorModal } from "../components/WakeupSimulatorModal";
 import { WakeupTimeline } from "../components/WakeupTimeline";
 import { useI18n } from "../i18n";
 
@@ -73,7 +71,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const { lang, tr } = useI18n();
   const [renderingId, setRenderingId] = useState<string | null>(null);
   const [rotatingId, setRotatingId] = useState<string | null>(null);
-  const [simDevice, setSimDevice] = useState<DeviceDto | null>(null);
   const [previewMode, setPreviewMode] = useState<"sim" | "orig">("sim");
   const [heroTimeline, setHeroTimeline] = useState<DeviceTimelineDto | null>(null);
   const [switchingChem, setSwitchingChem] = useState(false);
@@ -419,14 +416,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setSimDevice(dev)}
-                        className="studio-btn-secondary"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        {tr("Abruf simulieren", "Simulate Wakeup")}
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => onOpenDevice(dev.id)}
                         className="studio-btn-primary"
                       >
@@ -681,28 +670,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         {rotatingId === dev.id ? "…" : tr("Nächstes Motiv", "Next Module")}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setSimDevice(dev)}
-                      className="studio-btn-secondary"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      {tr("Simulieren", "Simulate")}
-                    </button>
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
-      )}
-
-      {simDevice && (
-        <WakeupSimulatorModal
-          device={simDevice}
-          onClose={() => setSimDevice(null)}
-          onCompleted={() => void onRefresh()}
-        />
       )}
 
       {showAddModal && (

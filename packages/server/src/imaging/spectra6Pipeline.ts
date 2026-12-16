@@ -150,6 +150,141 @@ function applyToneMapping(
   return work;
 }
 
+/**
+ * Detects antialiased UI and text edges rendered against solid Spectra-6 backgrounds
+ * and snaps them directly to crisp ink colors before error diffusion, eliminating
+ * LCD subpixel fringes, green grayscale quantization artifacts, and halftone gaps.
+ */
+function buildCrispUiSnapMap(
+  rgbBytes: Uint8Array,
+  width: number,
+  height: number,
+  palette: ReadonlyArray<SpectraPaletteEntry>
+): Int8Array {
+  const total = width * height;
+  const snapMap = new Int8Array(total);
+  snapMap.fill(-1);
+
+  const whiteIdx = palette.find((p) => p.id === "white")!.index;
+  const blackIdx = palette.find((p) => p.id === "black")!.index;
+  const redIdx = palette.find((p) => p.id === "red")!.index;
+  const blueIdx = palette.find((p) => p.id === "blue")!.index;
+  const greenIdx = palette.find((p) => p.id === "green")!.index;
+  const yellowIdx = palette.find((p) => p.id === "yellow")!.index;
+
+  // Pass 1: Classify exact pure background/foreground pixels
+  // 0=other, 1=white, 2=black, 3=red, 4=blue, 5=green, 6=yellow
+  const pureCode = new Uint8Array(total);
+  for (let p = 0; p < total; p++) {
+    const i = p * 3;
+    const r = rgbBytes[i]!;
+    const g = rgbBytes[i + 1]!;
+    const b = rgbBytes[i + 2]!;
+    if (r >= 252 && g >= 252 && b >= 252) pureCode[p] = 1;
+    else if (r <= 3 && g <= 3 && b <= 3) pureCode[p] = 2;
+    else if (r >= 252 && g <= 3 && b <= 3) pureCode[p] = 3;
+    else if (r <= 3 && g <= 3 && b >= 252) pureCode[p] = 4;
+    else if (r <= 3 && g >= 252 && b <= 3) pureCode[p] = 5;
+    else if (r >= 252 && g >= 252 && b <= 3) pureCode[p] = 6;
+  }
+
+  // Pass 2: Snap linear 2-color antialiased glyph edges backed by pure UI fills
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.max(0, y - 2);
+    const y1 = Math.min(height - 1, y + 2);
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      if (pureCode[p] !== 0) continue;
+
+      const i = p * 3;
+      const r = rgbBytes[i]!;
+      const g = rgbBytes[i + 1]!;
+      const b = rgbBytes[i + 2]!;
+
+      const isAchromatic = Math.max(r, g, b) - Math.min(r, g, b) <= 6;
+      const isBlackYellow = !isAchromatic && b <= 6 && Math.abs(r - g) <= 6;
+      const isBlueWhite = !isAchromatic && b >= 249 && Math.abs(r - g) <= 6;
+      const isRedWhite = !isAchromatic && r >= 249 && Math.abs(g - b) <= 6;
+      const isGreenWhite = !isAchromatic && g >= 249 && Math.abs(r - b) <= 6;
+      const isGreenBlack = !isAchromatic && r <= 6 && b <= 6;
+
+      if (
+        !isAchromatic &&
+        !isBlackYellow &&
+        !isBlueWhite &&
+        !isRedWhite &&
+        !isGreenWhite &&
+        !isGreenBlack
+      ) {
+        continue;
+      }
+
+      let whiteCnt = 0;
+      let blackCnt = 0;
+      let redCnt = 0;
+      let blueCnt = 0;
+      let greenCnt = 0;
+      let yellowCnt = 0;
+
+      const x0 = Math.max(0, x - 2);
+      const x1 = Math.min(width - 1, x + 2);
+      for (let ny = y0; ny <= y1; ny++) {
+        const rowOff = ny * width;
+        for (let nx = x0; nx <= x1; nx++) {
+          const code = pureCode[rowOff + nx]!;
+          if (code === 1) whiteCnt++;
+          else if (code === 2) blackCnt++;
+          else if (code === 3) redCnt++;
+          else if (code === 4) blueCnt++;
+          else if (code === 5) greenCnt++;
+          else if (code === 6) yellowCnt++;
+        }
+      }
+
+      if (isAchromatic) {
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (whiteCnt >= 4 && whiteCnt >= blackCnt) {
+          snapMap[p] = luma <= 155 ? blackIdx : whiteIdx;
+        } else if (blackCnt >= 4 && blackCnt > whiteCnt) {
+          snapMap[p] = luma <= 115 ? blackIdx : whiteIdx;
+        }
+      } else if (isBlackYellow) {
+        if (yellowCnt >= 4 && yellowCnt >= blackCnt) {
+          snapMap[p] = r <= 165 ? blackIdx : yellowIdx;
+        } else if (blackCnt >= 4) {
+          snapMap[p] = r <= 128 ? blackIdx : yellowIdx;
+        }
+      } else if (isBlueWhite) {
+        if (whiteCnt >= 4 && whiteCnt >= blueCnt) {
+          snapMap[p] = r <= 170 ? blueIdx : whiteIdx;
+        } else if (blueCnt >= 4) {
+          snapMap[p] = r <= 115 ? blueIdx : whiteIdx;
+        }
+      } else if (isRedWhite) {
+        if (whiteCnt >= 4 && whiteCnt >= redCnt) {
+          snapMap[p] = g <= 170 ? redIdx : whiteIdx;
+        } else if (redCnt >= 4) {
+          snapMap[p] = g <= 115 ? redIdx : whiteIdx;
+        }
+      } else if (isGreenWhite) {
+        if (whiteCnt >= 4 && whiteCnt >= greenCnt) {
+          snapMap[p] = r <= 170 ? greenIdx : whiteIdx;
+        } else if (greenCnt >= 4) {
+          snapMap[p] = r <= 115 ? greenIdx : whiteIdx;
+        }
+      } else if (isGreenBlack) {
+        if (greenCnt >= 4 && greenCnt >= blackCnt) {
+          snapMap[p] = g >= 90 ? greenIdx : blackIdx;
+        } else if (blackCnt >= 4) {
+          snapMap[p] = g >= 128 ? greenIdx : blackIdx;
+        }
+      }
+    }
+  }
+
+  return snapMap;
+}
+
 export interface Spectra6PipelineOptions {
   logicalWidth: number;
   logicalHeight: number;
@@ -222,6 +357,13 @@ export async function processImageToSpectra6(
   const greenEntry = palette.find((p) => p.id === "green")!;
   const yellowEntry = palette.find((p) => p.id === "yellow")!;
   const snapPure = Boolean(settings.snapPureColors);
+  const snappedByColorIdx = new Map<number, SpectraPaletteEntry>();
+  for (const entry of palette) {
+    snappedByColorIdx.set(entry.index, entry);
+  }
+  const preSnapMap = snapPure
+    ? buildCrispUiSnapMap(rgbBytes, logicalWidth, logicalHeight, palette)
+    : null;
 
   const pLen = palette.length;
   const pR = new Int32Array(pLen);
@@ -267,7 +409,10 @@ export async function processImageToSpectra6(
       let suppressDiffusion = false;
 
       let snappedEntry: SpectraPaletteEntry | null = null;
-      if (r >= 249 && g >= 249 && b >= 249) {
+      const forcedIdx = preSnapMap ? preSnapMap[pIdx]! : -1;
+      if (forcedIdx >= 0) {
+        snappedEntry = snappedByColorIdx.get(forcedIdx) ?? null;
+      } else if (r >= 249 && g >= 249 && b >= 249) {
         snappedEntry = whiteEntry;
       } else if (r <= 6 && g <= 6 && b <= 6) {
         snappedEntry = blackEntry;

@@ -233,7 +233,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     height: ${ctx.logicalHeight}px;
     background: #FFFFFF;
     color: #000000;
-    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     overflow: hidden;
   }
   .page {
@@ -258,7 +258,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
   .ear-left {
     border: 2px solid #000000;
     padding: 8px 12px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 14px;
     line-height: 1.35;
   }
@@ -269,12 +269,13 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
   }
   .ear-wx-temp { font-size: 17px; font-weight: 900; }
   .ear-wx-sub { font-size: 13px; font-weight: 600; }
   .title-wrap { text-align: center; }
   .title {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 30 : isLandscape ? 54 : 52}px;
     font-weight: 900;
     letter-spacing: 0.03em;
@@ -283,7 +284,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
   }
   .subtitle {
     margin-top: 6px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 11 : 14}px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -295,7 +296,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     border-top: 2px solid #000000;
     display: flex;
     justify-content: space-between;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 11 : 14}px;
     font-weight: 800;
     text-transform: uppercase;
@@ -313,7 +314,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     display: inline-block;
     background: #FF0000;
     color: #FFFFFF;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 11 : 14}px;
     font-weight: 900;
     letter-spacing: 0.12em;
@@ -322,18 +323,19 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     margin-bottom: 8px;
   }
   .lead h1 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 24 : isLandscape ? 42 : 44}px;
     line-height: 1.08;
     font-weight: 900;
     margin-bottom: 10px;
   }
   .lead p {
-    font-size: ${isSmall ? 14 : 21}px;
-    line-height: 1.42;
+    font-size: ${isSmall ? 15 : 22}px;
+    line-height: 1.44;
   }
   .lead-meta {
     margin-top: 8px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 13px;
     font-weight: 700;
   }
@@ -374,7 +376,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
   }
   .col-article:last-child { border-right: none; padding-right: 0; }
   .art-tag {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 12px;
     font-weight: 900;
     color: #0000FF;
@@ -382,13 +384,14 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     letter-spacing: 0.08em;
   }
   .col-article h2 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 17 : 25}px;
     line-height: 1.15;
     font-weight: 900;
   }
   .col-article p {
-    font-size: ${isSmall ? 13 : 18}px;
-    line-height: 1.38;
+    font-size: ${isSmall ? 14 : 19}px;
+    line-height: 1.4;
   }
   .ticker-box {
     border-top: ${isLandscape ? "none" : "3px solid #000000"};
@@ -396,7 +399,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     grid-column: ${!isLandscape && ticker.length > 0 ? "1 / -1" : "auto"};
   }
   .ticker-head {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 14px;
     font-weight: 900;
     letter-spacing: 0.12em;
@@ -419,11 +422,11 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
   .ticker-item:last-child { border-bottom: none; }
   .ticker-item strong {
     display: block;
-    font-size: 18px;
-    line-height: 1.2;
+    font-size: 19px;
+    line-height: 1.24;
   }
   .ticker-item span {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 12px;
     font-weight: 700;
   }
@@ -432,7 +435,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
     padding-top: 8px;
     display: flex;
     justify-content: space-between;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 10 : 14}px;
     font-weight: 700;
   }

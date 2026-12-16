@@ -159,7 +159,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
       month: "long",
     }).format(now);
 
-    const trimmedExtract = truncateText(extract, isSmall ? 260 : isLandscape ? 650 : 780);
+    const trimmedExtract = truncateText(extract, isSmall ? 230 : isLandscape ? 580 : 690);
     const firstChar = trimmedExtract.slice(0, 1);
     const restExtract = trimmedExtract.slice(1);
 
@@ -174,7 +174,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     height: ${ctx.logicalHeight}px;
     background: #FFFFFF;
     color: #000000;
-    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     overflow: hidden;
   }
   .page {
@@ -194,7 +194,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     align-items: flex-end;
   }
   .kicker {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 11 : 16}px;
     font-weight: 900;
     letter-spacing: 0.14em;
@@ -203,18 +203,19 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     margin-bottom: 6px;
   }
   h1 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 28 : isLandscape ? 52 : 56}px;
     line-height: 1.04;
     font-weight: 900;
   }
   .subtitle {
     margin-top: 6px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 13 : 21}px;
     font-weight: 600;
   }
   .date-pill {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     border: 3px solid #000000;
     padding: ${isSmall ? "4px 8px" : "8px 16px"};
     font-size: ${isSmall ? 12 : 18}px;
@@ -244,13 +245,15 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     align-items: start;
   }
   .extract {
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 15 : isLandscape ? 23 : 24}px;
     line-height: 1.48;
-    text-align: justify;
-    hyphens: auto;
+    text-align: left;
+    hyphens: none;
   }
   .dropcap {
     float: left;
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 44 : 68}px;
     line-height: 0.85;
     font-weight: 900;
@@ -278,7 +281,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     gap: 12px;
   }
   .otd-title {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: 16px;
     font-weight: 900;
     letter-spacing: 0.12em;
@@ -293,14 +296,14 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     display: flex;
     gap: 16px;
     align-items: baseline;
-    font-size: 19px;
+    font-size: 20px;
     line-height: 1.35;
     border-bottom: 1px solid #000000;
     padding-bottom: 10px;
   }
   .otd-row:last-child { border-bottom: none; padding-bottom: 0; }
   .otd-year {
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-weight: 900;
     font-size: 21px;
     color: #0000FF;
@@ -314,7 +317,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
   }
   .footer-meta {
     font-size: ${isSmall ? 11 : 15}px;

@@ -168,7 +168,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
 
     const bodyText = truncateText(
       summaryData?.extract || displayFallbackSummary,
-      isSmall ? 200 : isLandscape ? 430 : 460
+      isSmall ? 185 : isLandscape ? 390 : 410
     );
     const iucn = getIucnMeta(entry.iucnStatus, lang);
     const plateStr = String(plateNumber).padStart(3, "0");
@@ -184,7 +184,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     height: ${ctx.logicalHeight}px;
     background: #FFFFFF;
     color: #000000;
-    font-family: "Liberation Serif", "DejaVu Serif", Georgia, serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     overflow: hidden;
   }
   .outer {
@@ -208,7 +208,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     align-items: center;
     border-bottom: 2px solid #000000;
     padding-bottom: ${isSmall ? 6 : 10}px;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 11 : 15}px;
     font-weight: 900;
     letter-spacing: 0.14em;
@@ -249,12 +249,14 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     gap: ${isSmall ? 8 : 16}px;
   }
   .title-block h1 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 30 : isLandscape ? 54 : 58}px;
     line-height: 1.02;
     font-weight: 900;
   }
   .latin {
     margin-top: 4px;
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
     font-size: ${isSmall ? 15 : 25}px;
     font-style: italic;
     font-weight: 600;
@@ -267,7 +269,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     border-top: 3px solid #000000;
     border-bottom: 3px solid #000000;
     padding: ${isSmall ? "6px 0" : "12px 0"};
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
   }
   .fact-k {
     font-size: ${isSmall ? 10 : 13}px;
@@ -277,22 +279,23 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   }
   .fact-v {
     margin-top: 3px;
-    font-size: ${isSmall ? 12 : 17}px;
+    font-size: ${isSmall ? 13 : 18}px;
     font-weight: 700;
     line-height: 1.25;
   }
   .portrait-copy {
-    font-size: ${isSmall ? 14 : 21}px;
-    line-height: 1.44;
-    text-align: justify;
-    hyphens: auto;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
+    font-size: ${isSmall ? 15 : 23}px;
+    line-height: 1.46;
+    text-align: left;
+    hyphens: none;
   }
   .fun-box {
     border: 3px solid #000000;
     background: #FFFF00;
     color: #000000;
     padding: ${isSmall ? "8px 10px" : "14px 18px"};
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
   }
   .fun-k {
     font-size: ${isSmall ? 10 : 13}px;
@@ -302,9 +305,9 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     margin-bottom: 4px;
   }
   .fun-v {
-    font-size: ${isSmall ? 13 : 18}px;
+    font-size: ${isSmall ? 13 : 19}px;
     font-weight: 700;
-    line-height: 1.32;
+    line-height: 1.34;
   }
   .footer {
     border-top: 2px solid #000000;
@@ -312,7 +315,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     font-size: ${isSmall ? 10 : 14}px;
     font-weight: 700;
   }

@@ -55,6 +55,8 @@ export class HtmlRenderer {
             "--disable-setuid-sandbox",
             "--disable-dev-shm-usage",
             "--disable-gpu",
+            "--disable-lcd-text",
+            "--font-render-hinting=medium",
             "--no-first-run",
             "--no-zygote",
           ],

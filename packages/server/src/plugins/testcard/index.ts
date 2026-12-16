@@ -115,7 +115,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
     height: ${ctx.logicalHeight}px;
     background: #FFFFFF;
     color: #000000;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     overflow: hidden;
   }
   .frame {

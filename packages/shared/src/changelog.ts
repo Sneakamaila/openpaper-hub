@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.2.3",
+    date: "2026-12-16",
+    title: {
+      de: "Gestochen scharfe E-Ink Schrift, aufgeräumtes Dashboard & Layout-Feinschliff",
+      en: "Razor-Sharp E-Ink Typography, Cleaner Dashboard & Layout Polish",
+    },
+    summary: {
+      de: "Beseitigt ausgefranste und grünstichige Schriften auf dem echten Spectra-6 Display, entfernt Entwickler-Ballast aus dem Dashboard und glättet Rahmen-Plaketten sowie die Changelog-Ausrichtung.",
+      en: "Eliminates broken and green-fringed E-Ink typography on real Spectra-6 hardware, removes unneeded simulator chrome from the dashboard, and refines frame plaques and changelog alignment.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Gestochen scharfer E-Ink Textdruck: Deaktiviertes Chromium-Subpixel-Rendering (kein RGB-Grünstich) plus UI-Kantenschutz im ‚Editorial Hybrid‘-Modus für durchgängig satt-schwarze Buchstaben bei weiterhin fein geditherten Fotos.",
+        en: "Razor-sharp E-Ink typography: disabled Chromium LCD subpixel RGB fringes and added crisp UI/text edge protection in 'Editorial Hybrid' so text strokes stay jet black while embedded photos retain smooth Atkinson dithering.",
+      },
+      {
+        tag: "improved",
+        de: "Lesbarkeits-Upgrade über alle 6 HTML-Module: Kräftige Systemschriften (Noto Sans / Noto Serif / DejaVu Sans), größere Fließtexte ohne Blocksatz-Lücken und voller Vollton-Kontrast ohne graue E-Ink-Raster.",
+        en: "Typography upgrade across all 6 HTML modules using balanced Noto Sans / Noto Serif / DejaVu Sans typefaces, larger body copy without ragged justified gaps, and solid high-contrast text without halftone stippling.",
+      },
+      {
+        tag: "improved",
+        de: "Aufgeräumtes Dashboard (Entwickler-Button ‚Abruf simulieren‘ entfernt), harmonische zweizeilige paperlesspaper Rahmen-Plakette ohne hängende Trennpunkte und bündig ausgerichtetes Changelog.",
+        en: "Cleaner dashboard (removed developer 'Simulate Wakeup' button), balanced 2-line paperlesspaper gallery plaque without dangling middots, and aligned multi-tier changelog layout.",
+      },
+    ],
+  },
+  {
     version: "v0.2.2",
     date: "2026-12-16",
     title: {
@@ -79,35 +108,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "new",
         de: "Übersichtliches Changelog der letzten 3 Updates direkt in der Web-Oberfläche.",
         en: "Clear release changelog covering the latest 3 updates directly inside the web UI.",
-      },
-    ],
-  },
-  {
-    version: "v0.2.0",
-    date: "2026-12-16",
-    title: {
-      de: "5 neue Alltags- & Redaktionsmodule + Editorial-Hybrid Dithering",
-      en: "5 Everyday & Editorial Modules + Editorial-Hybrid Dithering",
-    },
-    summary: {
-      de: "Wetter, Zeitungs-Titelseite, Kalender, Wikipedia Artikel des Tages und Tier des Tages sowie farbreiner Text-/Foto-Hybridmodus.",
-      en: "Weather, Broadsheet Newspaper, Calendar, Wikipedia Featured Article, Animal of the Day, plus pure-color-safe Editorial-Hybrid dithering.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "5 neue Module: Wetter (Open-Meteo/DWD), Zeitung (RSS/Atom Titelseite), iCal/ICS Kalender mit Feiertagen, Wikipedia Artikel des Tages & Tier des Tages (60 Arten).",
-        en: "5 new modules: Weather (Open-Meteo), Front-Page Newspaper (RSS/Atom), iCal/ICS Calendar with public holidays, Wikipedia Featured Article & Animal of the Day (60 species).",
-      },
-      {
-        tag: "improved",
-        de: "Neuer Spectra-6 Modus ‚Editorial Hybrid‘ schützt reine Vollfarben (Schwarz, Weiß, Rot, Gelb, Blau, Grün) vor Dither-Rauschen und dithert nur eingebettete Fotos.",
-        en: "New Spectra-6 'Editorial Hybrid' preset snaps pure ink colors cleanly while applying Atkinson dithering only to photographs.",
-      },
-      {
-        tag: "fix",
-        de: "Zeitzonenunabhängige Verarbeitung ganztägiger iCal-Kalendereinträge (VALUE=DATE) und erhöhte CI-Timeouts.",
-        en: "Host-timezone-independent parsing of all-day iCal VALUE=DATE events and hardened CI integration test timeouts.",
       },
     ],
   },

@@ -160,7 +160,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
             <div className="studio-subcard p-3.5">
               <dt className="text-stone-500 dark:text-zinc-400">{tr("Version", "Version")}</dt>
               <dd className="mt-1 font-mono font-bold text-stone-900 dark:text-white">
-                v{systemInfo?.version ?? "0.2.1"}
+                v{systemInfo?.version ?? "0.2.3"}
               </dd>
             </div>
             <div className="studio-subcard p-3.5">
@@ -303,72 +303,98 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
             </div>
           </div>
           <span className="rounded-full bg-stone-100 px-3 py-1 font-mono text-xs font-semibold text-stone-700 dark:bg-white/[0.06] dark:text-zinc-300">
-            {tr("Aktuell installiert:", "Installed:")} v{systemInfo?.version ?? "0.2.1"}
+            {tr("Aktuell installiert:", "Installed:")} v{systemInfo?.version ?? "0.2.3"}
           </span>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          {(systemInfo?.changelog ?? []).slice(0, 3).map((release, idx) => (
-            <article
-              key={release.version}
-              className={`studio-subcard flex flex-col justify-between gap-3 p-4 ${
-                idx === 0 ? "ring-1 ring-blue-500/35 dark:ring-blue-400/30" : ""
-              }`}
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
-                      {release.version}
-                    </span>
-                    {idx === 0 && (
-                      <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                        {tr("Aktuell", "Current")}
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[11px] text-stone-500 dark:text-zinc-400">
-                    {release.date}
+        {(() => {
+          const releases = (systemInfo?.changelog ?? []).slice(0, 3);
+          const featured = releases[0];
+          const previous = releases.slice(1, 3);
+
+          const renderHighlightRow = (hl: { tag: "new" | "improved" | "fix"; de: string; en: string }, i: number) => {
+            const badgeClass =
+              hl.tag === "new"
+                ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                : hl.tag === "improved"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300";
+            const tagLabel =
+              hl.tag === "new"
+                ? tr("Neu", "New")
+                : hl.tag === "improved"
+                  ? tr("Optimiert", "Improved")
+                  : "Fix";
+            return (
+              <li key={i} className="grid grid-cols-[72px_1fr] items-start gap-2.5 text-xs leading-relaxed">
+                <span
+                  className={`mt-0.5 inline-flex justify-center rounded-md px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${badgeClass}`}
+                >
+                  {tagLabel}
+                </span>
+                <span className="text-stone-700 dark:text-zinc-300">{hl[lang]}</span>
+              </li>
+            );
+          };
+
+          const renderReleaseHeader = (
+            release: (typeof releases)[number],
+            isCurrent: boolean
+          ) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-lg bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-950">
+                    {release.version}
                   </span>
+                  {isCurrent && (
+                    <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                      {tr("Aktuell", "Current")}
+                    </span>
+                  )}
                 </div>
-
-                <h3 className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
-                  {release.title[lang]}
-                </h3>
-                <p className="text-xs leading-relaxed text-stone-600 dark:text-zinc-400">
-                  {release.summary[lang]}
-                </p>
-
-                <ul className="space-y-2 border-t border-stone-200/80 pt-2.5 dark:border-white/[0.06]">
-                  {release.highlights.map((hl, i) => {
-                    const badgeClass =
-                      hl.tag === "new"
-                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
-                        : hl.tag === "improved"
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300";
-                    const tagLabel =
-                      hl.tag === "new"
-                        ? tr("Neu", "New")
-                        : hl.tag === "improved"
-                          ? tr("Optimiert", "Improved")
-                          : "Fix";
-                    return (
-                      <li key={i} className="flex items-start gap-2 text-xs leading-snug">
-                        <span
-                          className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${badgeClass}`}
-                        >
-                          {tagLabel}
-                        </span>
-                        <span className="text-stone-700 dark:text-zinc-300">{hl[lang]}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <span className="font-mono text-[11px] text-stone-500 dark:text-zinc-400">
+                  {release.date}
+                </span>
               </div>
-            </article>
-          ))}
-        </div>
+              <h3 className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
+                {release.title[lang]}
+              </h3>
+              <p className="text-xs leading-relaxed text-stone-600 dark:text-zinc-400">
+                {release.summary[lang]}
+              </p>
+            </div>
+          );
+
+          return (
+            <div className="space-y-4">
+              {featured && (
+                <article className="studio-subcard space-y-3.5 p-5 ring-1 ring-blue-500/35 dark:ring-blue-400/30">
+                  {renderReleaseHeader(featured, true)}
+                  <ul className="grid gap-3 border-t border-stone-200/80 pt-3.5 md:grid-cols-2 dark:border-white/[0.06]">
+                    {featured.highlights.map(renderHighlightRow)}
+                  </ul>
+                </article>
+              )}
+
+              {previous.length > 0 && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {previous.map((release) => (
+                    <article
+                      key={release.version}
+                      className="studio-subcard flex flex-col justify-start gap-3 p-5"
+                    >
+                      {renderReleaseHeader(release, false)}
+                      <ul className="space-y-2.5 border-t border-stone-200/80 pt-3 dark:border-white/[0.06]">
+                        {release.highlights.map(renderHighlightRow)}
+                      </ul>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       {/* Row 3: 7-Day Rolling System Log */}

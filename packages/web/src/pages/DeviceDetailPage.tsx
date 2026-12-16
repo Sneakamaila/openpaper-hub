@@ -6,7 +6,6 @@ import {
   Layers,
   Pin,
   PinOff,
-  Play,
   RefreshCw,
   Repeat,
   Save,
@@ -26,7 +25,6 @@ import { EInkPreview } from "../components/EInkPreview";
 import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
 import { Switch } from "../components/ui";
-import { WakeupSimulatorModal } from "../components/WakeupSimulatorModal";
 import { useI18n } from "../i18n";
 
 interface DeviceDetailPageProps {
@@ -48,7 +46,6 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const [rotating, setRotating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [showSim, setShowSim] = useState(false);
   const [previewKind, setPreviewKind] = useState<"frame" | "split">("frame");
 
   const [name, setName] = useState(device.name);
@@ -253,14 +250,6 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
             <Download className="h-3.5 w-3.5" />
             {tr("4-Bit BMP laden", "Download 4-Bit BMP")}
           </a>
-          <button
-            type="button"
-            onClick={() => setShowSim(true)}
-            className="studio-btn-secondary"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {tr("Abruf simulieren", "Simulate Wakeup")}
-          </button>
         </div>
       </div>
 
@@ -718,14 +707,6 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           </div>
         )}
       </div>
-
-      {showSim && (
-        <WakeupSimulatorModal
-          device={device}
-          onClose={() => setShowSim(false)}
-          onCompleted={() => void onUpdated()}
-        />
-      )}
     </div>
   );
 };

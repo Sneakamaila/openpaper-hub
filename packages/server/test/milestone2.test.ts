@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { SPECTRA6_COLOR_INDICES } from "@openpaper/shared";
+import { HtmlRenderer } from "../src/imaging/htmlRenderer.js";
 import { processImageToSpectra6 } from "../src/imaging/spectra6Pipeline.js";
 import { ANIMAL_CATALOG } from "../src/plugins/animal/catalog.js";
 import { getGermanHolidaysForYear } from "../src/plugins/calendar/holidays.js";
@@ -50,6 +51,66 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     expect(res.logicalIndices[40 * 120 + 20]).toBe(SPECTRA6_COLOR_INDICES.white);
     expect(res.logicalIndices[40 * 120 + 60]).toBe(SPECTRA6_COLOR_INDICES.red);
     expect(res.logicalIndices[40 * 120 + 100]).toBe(SPECTRA6_COLOR_INDICES.blue);
+  });
+
+  it("editorial-hybrid keeps antialiased text on white and yellow free of green/chromatic fringes while dithering photos", async () => {
+    const renderer = new HtmlRenderer();
+    if (renderer.isAvailable()) {
+      try {
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body { width: 320px; height: 220px; background: #FFFFFF; color: #000000; font-family: "Noto Sans", "DejaVu Sans", sans-serif; }
+          .white-zone { height: 110px; padding: 14px; font-size: 22px; line-height: 1.4; }
+          .yellow-zone { height: 55px; padding: 12px 14px; background: #FFFF00; font-size: 19px; font-weight: 700; }
+          .photo-zone { height: 55px; background: linear-gradient(90deg, #dc2626 0%, #eab308 35%, #16a34a 70%, #2563eb 100%); }
+        </style></head><body>
+          <div class="white-zone">Die Spezies wurde 1758 beschrieben: Bergnarr &amp; Regenmolch.</div>
+          <div class="yellow-zone">Wusstest du schon? Scharf!</div>
+          <div class="photo-zone"></div>
+        </body></html>`;
+
+        const rawPng = await renderer.renderHtmlToPng(html, 320, 220);
+        const res = await processImageToSpectra6(rawPng, {
+          logicalWidth: 320,
+          logicalHeight: 220,
+          physicalRotation: 0,
+          ditherSettings: { preset: "editorial-hybrid" },
+        });
+
+        let blackOnWhiteCount = 0;
+        for (let y = 10; y < 105; y++) {
+          for (let x = 10; x < 310; x++) {
+            const c = res.logicalIndices[y * 320 + x]!;
+            expect(
+              c === SPECTRA6_COLOR_INDICES.black || c === SPECTRA6_COLOR_INDICES.white,
+              `Unexpected chromatic index ${c} inside white text area at (${x},${y})`
+            ).toBe(true);
+            if (c === SPECTRA6_COLOR_INDICES.black) blackOnWhiteCount++;
+          }
+        }
+        expect(blackOnWhiteCount).toBeGreaterThan(250);
+
+        for (let y = 115; y < 160; y++) {
+          for (let x = 10; x < 310; x++) {
+            const c = res.logicalIndices[y * 320 + x]!;
+            expect(
+              c === SPECTRA6_COLOR_INDICES.black || c === SPECTRA6_COLOR_INDICES.yellow,
+              `Unexpected non-yellow/black index ${c} inside yellow text area at (${x},${y})`
+            ).toBe(true);
+          }
+        }
+
+        const photoIndices = new Set<number>();
+        for (let y = 170; y < 215; y++) {
+          for (let x = 10; x < 310; x++) {
+            photoIndices.add(res.logicalIndices[y * 320 + x]!);
+          }
+        }
+        expect(photoIndices.size).toBeGreaterThanOrEqual(4);
+      } finally {
+        await renderer.close();
+      }
+    }
   });
 
   it("parses German RSS feeds including content:encoded lead photos", () => {

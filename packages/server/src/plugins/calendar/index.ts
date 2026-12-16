@@ -473,7 +473,7 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
     height: ${ctx.logicalHeight}px;
     background: #FFFFFF;
     color: #000000;
-    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
     overflow: hidden;
   }
   .page {
@@ -687,7 +687,7 @@ export const calendarPlugin: OpenPaperPlugin<CalendarConfig> = {
   .ev-card { padding-left: 8px; }
   .ev-time { font-size: 13px; font-weight: 900; }
   .ev-title { font-size: 15px; font-weight: 700; line-height: 1.25; }
-  .empty-day { font-size: 13px; font-weight: 600; opacity: 0.6; }
+  .empty-day { font-size: 14px; font-weight: 600; font-style: italic; }
 
   .footer {
     border-top: 3px solid #000000;
