@@ -15,7 +15,7 @@
 </div>
 
 > [!NOTE]
-> **Unofficial Community Project & Trademark Notice:** OpenPaper Hub is an independent, non-commercial open-source project and is **not affiliated with, endorsed by, or sponsored by paperlesspaper / Wirewire GmbH**, E Ink, Plex, Google, or any listed museum or data provider. All product names and trademarks belong to their respective owners and are used solely to indicate hardware compatibility.
+> **Unofficial Community Project & Trademark Notice:** OpenPaper Hub is an independent, non-commercial open-source project and is **not affiliated with, endorsed by, or sponsored by paperlesspaper, The Wire UG (haftungsbeschränkt), Polyxo Studios GmbH**, E Ink, Plex, Google, or any listed museum or data provider. All product names and trademarks belong to their respective owners and are used solely to indicate hardware compatibility.
 
 OpenPaper Hub replaces cloud dependencies with a fast, self-hosted controller engineered specifically for battery-powered **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) picture frames running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
 
