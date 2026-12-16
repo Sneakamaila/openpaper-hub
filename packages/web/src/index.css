@@ -3,6 +3,18 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+    background-color: #f4f3ef;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 108, 0.35) transparent;
+  }
+
+  html.dark {
+    background-color: #0a0c10;
+    scrollbar-color: rgba(161, 161, 170, 0.28) transparent;
+  }
+
   input[type="range"] {
     @apply accent-stone-900 dark:accent-amber-400 cursor-pointer;
   }

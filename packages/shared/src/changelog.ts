@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.3",
+    date: "2026-12-16",
+    title: {
+      de: "Aufgeräumte Dashboard-Kopfzeile, Deep-Sleep-Status & ruhiges Layout",
+      en: "Cleaner Header, Honest Sleep Status Badge & Zero-Shift Layout Polish",
+    },
+    summary: {
+      de: "Entfernt irreführende Online-Punkte sowie überflüssige Untertitel, verhindert das Springen beim Erscheinen von Browser-Scrollbars und löst die Rahmen-Info-Box optisch aus dem Rahmenschatten.",
+      en: "Replaces misleading online indicators with honest check-in timestamps, declutters subtitles, eliminates horizontal jumps when scrollbars appear, and separates the frame placard from the drop shadow.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Realistischer Abruf-Status: Neutrales Uhr-Symbol mit ‚Letzter Abruf · vor …‘ statt grünem Online-Punkt — passend zum Batterie-Deep-Sleep.",
+        en: "Honest battery check-in badge: neutral clock icon with 'Last check-in · …' instead of a misleading green online dot during Deep Sleep.",
+      },
+      {
+        tag: "fix",
+        de: "Kein Layout-Springen durch Scrollbars: Stabile Scrollbar-Rinne (`scrollbar-gutter: stable`) hält Seitenwechsel zwischen kurzen und langen Tabs exakt an Ort und Stelle.",
+        en: "Zero-jump scrollbars: `scrollbar-gutter: stable` with thin subtle scrollbars keeps tab transitions completely steady.",
+      },
+      {
+        tag: "improved",
+        de: "Aufgeräumter Header & schärfere Rahmen-Plakette: Schlanke neutrale Versions-Anzeige ohne grünen Punkt, entfernte Untertitel sowie größerer Abstand zwischen Holzrahmen-Schatten und Info-Plakette.",
+        en: "Decluttered header & crisp frame placard: understated neutral version pill, streamlined headings, and clearer separation below the frame drop shadow.",
+      },
+    ],
+  },
+  {
     version: "v0.4.2",
     date: "2026-12-16",
     title: {
@@ -64,35 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Optimierte Transcode-Auflösung bei randloser Darstellung (1,25× Displaymaß), damit Kinoposter im Vollformat gestochen scharf gedithert werden.",
         en: "Higher-resolution Plex poster fetch (1.25× frame size) in full-bleed mode for crisp Spectra-6 poster dithering without upscaling artifacts.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.0",
-    date: "2026-12-16",
-    title: {
-      de: "Kunstgalerie-Modul (Met, Rijksmuseum & V&A)",
-      en: "Fine Art Gallery Module (The Met, Rijksmuseum & V&A)",
-    },
-    summary: {
-      de: "Bringt Tausende gemeinfreie Kunstwerke großer Weltmuseen kostenlos und ohne API-Key direkt auf deinen OpenPaper-Rahmen – inklusive Stil-, Künstler-, Epochen-, Werkart- & Formatfilter.",
-      en: "Brings thousands of Open Access artworks from world-renowned museums to your OpenPaper frames with zero API keys required — complete with style, artist, epoch, medium, and orientation filters.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Neues Modul ‚Kunstgalerie (Museen)‘: Verknüpft das Metropolitan Museum (New York · CC0), Rijksmuseum (Amsterdam · CC0) und Victoria and Albert Museum (London · Nichtkommerziell).",
-        en: "New 'Fine Art Gallery (Museums)' module: connects directly to The Metropolitan Museum of Art (NY · CC0), Rijksmuseum (Amsterdam · CC0), and Victoria and Albert Museum (London · Non-Commercial).",
-      },
-      {
-        tag: "new",
-        de: "Umfangreiche Kuratierungs-Filter: 12 Stilrichtungen (Impressionismus, Renaissance, Ukiyo-e, Niederländische Meister, Jugendstil…), Epochen, Werkarten, freie Künstler-/Motivsuche sowie Hoch-/Querformat-Abgleich.",
-        en: "Rich curation filters: 12 art style presets (Impressionism, Renaissance, Ukiyo-e, Dutch Golden Age, Art Nouveau…), epochs, mediums, artist & keyword search, plus Portrait/Landscape frame matching.",
-      },
-      {
-        tag: "improved",
-        de: "Drei Galerie-Darstellungen im ‚Editorial Hybrid‘-Schliff: Museums-Ausstellung (Gemälde + Plakette & QR-Code), Maximales Kunstwerk (nur Signaturzeile) und Katalogseite mit Werkbeschreibung.",
-        en: "Three museum-grade E-Ink layouts: Museum Exhibition (framed painting + wall plaque & QR), Gallery Full-Frame (subtle signature footer), and Exhibition Catalog Plate with curatorial notes.",
       },
     ],
   },

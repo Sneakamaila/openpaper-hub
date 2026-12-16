@@ -270,12 +270,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-white">
             {tr("Deine OpenPaper Rahmen", "Your OpenPaper Frames")}
           </h1>
-          <p className="text-sm text-stone-500 dark:text-zinc-400">
-            {tr(
-              "Realistische Rahmenvorschau, Batteriestatus und Zeitsteuerung für OpenPaper L & 7.",
-              "True-to-hardware preview, battery status, and schedules for OpenPaper L & 7."
-            )}
-          </p>
         </div>
 
         <button
@@ -305,13 +299,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <div className="gallery-stage flex flex-col items-center justify-between gap-5 border-b border-stone-200/80 p-5 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r dark:border-white/[0.08]">
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900/5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 dark:bg-white/[0.07] dark:text-zinc-300">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          dev.lastSeenAt ? "bg-emerald-500" : "bg-amber-400"
+                      <Clock
+                        className={`h-3 w-3 shrink-0 ${
+                          dev.lastSeenAt
+                            ? "text-stone-500 dark:text-zinc-400"
+                            : "text-amber-600 dark:text-amber-400"
                         }`}
                       />
                       {dev.lastSeenAt
-                        ? `${tr("Verbunden", "Online")} · ${formatRelativeTime(dev.lastSeenAt, lang)}`
+                        ? `${tr("Letzter Abruf", "Last check-in")} · ${formatRelativeTime(dev.lastSeenAt, lang)}`
                         : tr("Wartet auf ersten Abruf", "Waiting for first check-in")}
                     </span>
 

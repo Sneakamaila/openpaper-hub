@@ -135,15 +135,9 @@ export const App: React.FC = () => {
                     <span className="truncate text-sm font-bold tracking-tight text-stone-900 sm:text-base dark:text-white">
                       OpenPaper Hub
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-stone-200/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-stone-600 dark:bg-white/[0.08] dark:text-zinc-400">
                       v{systemInfo?.version ?? APP_VERSION}
                     </span>
-                  </div>
-                  <div className="hidden text-[11px] text-stone-500 sm:block dark:text-zinc-400">
-                    {isEn
-                      ? "OpenPaper Control · Battery-Friendly"
-                      : "OpenPaper Zentrale · Batterieschonend"}
                   </div>
                 </div>
               </button>

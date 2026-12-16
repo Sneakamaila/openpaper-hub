@@ -107,7 +107,11 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
   const isDarkFrame = colorId === "matte-black-grain" || colorId === "wenge";
 
   return (
-    <div className={`flex flex-col items-center justify-center gap-3 ${className}`}>
+    <div
+      className={`flex flex-col items-center justify-center ${
+        size === "hero" ? "gap-6" : "gap-4"
+      } ${className}`}
+    >
       {/* Real paperlesspaper Wood/Matte Gallery Frame (crisp mitered gallery corners) */}
       <div
         style={{
@@ -115,7 +119,7 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
           padding: `${bezelPadPx}px`,
           backgroundColor: colorSpec.swatchHex,
         }}
-        className={`relative w-full ${maxWClass} rounded-[3px] shadow-[0_30px_65px_-16px_rgba(0,0,0,0.68),0_4px_14px_rgba(0,0,0,0.3)] ring-1 ${
+        className={`relative w-full ${maxWClass} rounded-[3px] shadow-[0_16px_32px_-12px_rgba(0,0,0,0.48),0_4px_12px_rgba(0,0,0,0.22)] ring-1 ${
           isLightFrame ? "ring-stone-400/70" : "ring-black/35 dark:ring-white/15"
         }`}
       >
@@ -166,7 +170,7 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
       </div>
 
       {/* Hardware Spec Plaque — 2 balanced museum placard lines without dangling middots */}
-      <div className="flex flex-col items-center rounded-2xl border border-stone-200/90 bg-white/85 px-4 py-2 text-center shadow-sm dark:border-white/[0.08] dark:bg-white/[0.04]">
+      <div className="relative z-10 flex flex-col items-center rounded-2xl border border-stone-200/90 bg-white px-4 py-2 text-center shadow-sm dark:border-white/[0.08] dark:bg-[#141821]">
         <div className="text-[11px] font-bold tracking-tight text-stone-900 dark:text-zinc-100">
           paperlesspaper {profile.shortName}
         </div>
