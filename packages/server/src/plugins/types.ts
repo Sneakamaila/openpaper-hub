@@ -50,7 +50,6 @@ export interface PluginSyncResult {
 
 export interface OpenPaperPlugin<TConfig = Record<string, unknown>> {
   manifest: PluginManifest;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   configSchema: ZodType<TConfig, ZodTypeDef, any>;
   defaultConfig: TConfig;
   render: (ctx: PluginRenderContext<TConfig>) => Promise<PluginRenderResult>;

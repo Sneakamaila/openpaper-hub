@@ -11,7 +11,7 @@ import {
 } from "./plexClient.js";
 
 export const PlexConfigSchema = z.object({
-  serverUrl: z.string().default("http://192.168.178.47:32400"),
+  serverUrl: z.string().default("http://192.168.1.100:32400"),
   plexToken: z.string().default(""),
   mode: z
     .enum(["now-playing-or-recent", "recently-added", "random-library"])
@@ -667,8 +667,8 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
         key: "serverUrl",
         label: "Plex Server-Adresse",
         type: "text",
-        placeholder: "http://192.168.178.47:32400",
-        defaultValue: "http://192.168.178.47:32400",
+        placeholder: "http://192.168.1.100:32400",
+        defaultValue: "http://192.168.1.100:32400",
       },
       {
         key: "plexToken",
@@ -768,8 +768,8 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
           badge: isEn ? "SETUP REQUIRED" : "EINRICHTUNG ERFORDERLICH",
           headline: isEn ? "Connect Your Plex Server" : "Plex Server verbinden",
           body: isEn
-            ? "Enter your Unraid Plex server address and X-Plex-Token in Screens & Studio to showcase Now Showing streams and movie posters."
-            : "Trage unter „Anzeigen & Studio“ deine Plex-Server-Adresse (z. B. http://192.168.178.47:32400) und deinen Plex-Token ein.",
+            ? "Enter your Plex Media Server address and X-Plex-Token in Screens & Studio to showcase Now Showing streams and movie posters."
+            : "Trage unter „Anzeigen & Studio“ deine Plex-Server-Adresse (z. B. http://192.168.1.100:32400) und deinen Plex-Token ein.",
           hint: isEn
             ? "Tip: Find your X-Plex-Token in Plex Web → Item Details (⋮) → Get Info → View XML."
             : "Tipp: Den Plex-Token findest du in Plex Web → Film öffnen → ⋮ → Informationen → XML anzeigen (X-Plex-Token=...).",
@@ -896,7 +896,7 @@ export const plexPlugin: OpenPaperPlugin<PlexConfig> = {
           body: msg,
           hint: isEn
             ? "Check your Plex Server URL and X-Plex-Token in Screens & Studio."
-            : "Prüfe die Plex Server-Adresse (z. B. http://192.168.178.47:32400) und den Plex-Token unter „Anzeigen & Studio“.",
+            : "Prüfe die Plex Server-Adresse (z. B. http://192.168.1.100:32400) und den Plex-Token unter „Anzeigen & Studio“.",
         }),
         meta: { error: msg },
       };

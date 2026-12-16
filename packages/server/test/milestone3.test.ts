@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { APP_VERSION } from "@openpaper/shared";
 import { buildOpenPaperApp, type OpenPaperAppContext } from "../src/app.js";
 import { HtmlRenderer } from "../src/imaging/htmlRenderer.js";
 import { commutePlugin } from "../src/plugins/commute/index.js";
@@ -495,7 +496,7 @@ describe("Milestone 3: Plex Cinema, Google Maps Commute & Config Export", () => 
         pluginId: "plex",
         name: "Wohnzimmer Kino",
         config: {
-          serverUrl: "http://192.168.178.47:32400",
+          serverUrl: "http://192.168.1.100:32400",
           plexToken: "my-top-secret-plex-token-123",
         },
       },
@@ -519,7 +520,7 @@ describe("Milestone 3: Plex Cinema, Google Maps Commute & Config Export", () => 
       modules: Array<{ pluginId: string; config: Record<string, unknown> }>;
       schedules: unknown[];
     };
-    expect(parsed.version).toBe("0.4.1");
+    expect(parsed.version).toBe(APP_VERSION);
     expect(parsed.devices.length).toBeGreaterThanOrEqual(1);
     expect(parsed.schedules.length).toBeGreaterThanOrEqual(1);
     const plexMod = parsed.modules.find((m) => m.pluginId === "plex");

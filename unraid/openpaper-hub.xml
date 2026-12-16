@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Sneakamaila/openpaper-hub/issues</Support>
   <Project>https://github.com/Sneakamaila/openpaper-hub</Project>
-  <Overview>Modular, battery-first Unraid control hub with Web GUI for paperlesspaper OpenPaper L &amp; OpenPaper 7 E-Paper frames running Offline Firmware. Features 10 modules including CC0 Fine Art Gallery (Met, Rijksmuseum &amp; V&amp;A), Plex Cinema Posters, Google Maps / OpenStreetMap Commute, Photo Slideshow (Google Photos + Unraid), Weather, News, Calendar, Wikipedia &amp; Animal of the Day.</Overview>
+  <Overview>Modular, battery-first Docker control hub with Web GUI for paperlesspaper OpenPaper L &amp; OpenPaper 7 E-Paper frames running Offline Firmware. Features 10 modules including CC0 Fine Art Gallery (Met, Rijksmuseum &amp; V&amp;A), Plex Cinema Posters (incl. Pure Full-Bleed mode), Google Maps / OpenStreetMap Commute, Photo Slideshow (Google Photos + local media), Weather, News, Calendar, Wikipedia &amp; Animal of the Day.</Overview>
   <Category>HomeAutomation: MediaApp:Photos</Category>
   <WebUI>http://[IP]:[PORT:8765]</WebUI>
   <Icon>https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/assets/icon.png</Icon>
@@ -18,5 +18,5 @@
   <Config Name="Config &amp; Render Cache (/config)" Target="/config" Default="/mnt/user/appdata/openpaper-hub" Mode="rw" Description="Persistent SQLite database, encrypted secrets, and Spectra-6 render cache" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/openpaper-hub</Config>
   <Config Name="Photo Share (/media)" Target="/media" Default="/mnt/user/photo" Mode="ro" Description="Read-only mount for local photo slideshow libraries" Type="Path" Display="always" Required="false" Mask="false">/mnt/user/photo</Config>
   <Config Name="Timezone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Local timezone for schedules and quiet hours" Type="Variable" Display="always" Required="true" Mask="false">Europe/Berlin</Config>
-  <Config Name="Public Base URL" Target="PUBLIC_BASE_URL" Default="http://192.168.178.47:8765" Mode="" Description="Reachable LAN URL of your Unraid host for OpenPaper frames" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.178.47:8765</Config>
+  <Config Name="Public Base URL" Target="PUBLIC_BASE_URL" Default="http://192.168.1.100:8765" Mode="" Description="Reachable LAN URL of your Unraid host for OpenPaper frames" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.1.100:8765</Config>
 </Container>

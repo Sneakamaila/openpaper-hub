@@ -32,19 +32,19 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
   slideshow: {
     name: "Photo Slideshow",
     description:
-      "High-resolution photo gallery from your Unraid share (/media) or a shared Google Photos album with museum mat and orientation filtering.",
+      "High-resolution photo gallery from a local media folder (/media) or a shared Google Photos album with museum mat and orientation filtering.",
     fields: {
       source: {
         label: "Photo Source",
         options: {
-          local: "Local Unraid folder (/media)",
+          local: "Local media folder (/media)",
           "google-photos": "Shared Google Photos album",
-          combined: "Combined (Unraid + Google Photos)",
+          combined: "Combined (Local + Google Photos)",
         },
       },
       localSubfolder: {
         label: "Subfolder in /media",
-        placeholder: "e.g. Vacation/2026 (empty = entire /media share)",
+        placeholder: "e.g. Vacation/2026 (empty = entire /media folder)",
       },
       googlePhotosUrl: {
         label: "Google Photos Album Link",
@@ -324,7 +324,7 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     fields: {
       serverUrl: {
         label: "Plex Server URL",
-        placeholder: "http://192.168.178.47:32400",
+        placeholder: "http://192.168.1.100:32400",
       },
       plexToken: {
         label: "Plex Token (encrypted)",

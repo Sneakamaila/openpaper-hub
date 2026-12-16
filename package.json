@@ -2,7 +2,8 @@
   "name": "openpaper-hub",
   "version": "0.1.0",
   "private": true,
-  "description": "Modular, battery-first Unraid Docker hub for paperlesspaper Open Paper E-Ink frames",
+  "license": "MIT",
+  "description": "Modular, battery-first Docker control hub with studio Web UI for paperlesspaper OpenPaper E-Ink frames",
   "workspaces": [
     "packages/shared",
     "packages/server",

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { APP_VERSION } from "@openpaper/shared";
 
 export interface AppConfig {
   port: number;
@@ -62,7 +63,7 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     publicBaseUrl: (overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? `http://localhost:${port}`).replace(/\/+$/, ""),
     chromePath: overrides.chromePath !== undefined ? overrides.chromePath : detectChromePath(),
     appSecretKey: overrides.appSecretKey ?? (process.env.APP_SECRET_KEY?.trim() || null),
-    version: "0.4.1",
+    version: APP_VERSION,
   };
 }
 

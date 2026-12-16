@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CalendarClock, Globe, Layers, LayoutGrid, Moon, Settings, Sun } from "lucide-react";
-import type { AppLanguage, DeviceDto, ModuleInstanceDto, SystemInfoDto } from "@openpaper/shared";
+import { APP_VERSION, type AppLanguage, type DeviceDto, type ModuleInstanceDto, type SystemInfoDto } from "@openpaper/shared";
 import { api } from "./api";
 import { BrandEmblem } from "./components/ui";
 import { I18nProvider } from "./i18n";
@@ -137,7 +137,7 @@ export const App: React.FC = () => {
                     </span>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      v{systemInfo?.version ?? "0.4.1"}
+                      v{systemInfo?.version ?? APP_VERSION}
                     </span>
                   </div>
                   <div className="hidden text-[11px] text-stone-500 sm:block dark:text-zinc-400">

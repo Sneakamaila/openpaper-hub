@@ -13,7 +13,6 @@ import { weatherPlugin } from "./weather/index.js";
 import { wikipediaPlugin } from "./wikipedia/index.js";
 
 export class PluginRegistry {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private readonly plugins = new Map<string, OpenPaperPlugin<any>>();
 
   constructor() {
@@ -29,12 +28,10 @@ export class PluginRegistry {
     this.register(animalPlugin);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   register(plugin: OpenPaperPlugin<any>): void {
     this.plugins.set(plugin.manifest.id, plugin);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   get(pluginId: string): OpenPaperPlugin<any> | undefined {
     return this.plugins.get(pluginId);
   }

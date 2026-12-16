@@ -4,7 +4,7 @@ async function main() {
   const ctx = await buildOpenPaperApp();
 
   const shutdown = async (signal: string) => {
-    console.log(`[OpenPaper Hub] Beende (${signal})...`);
+    console.log(`[OpenPaper Hub] Shutting down (${signal})...`);
     await ctx.close();
     process.exit(0);
   };
@@ -14,11 +14,11 @@ async function main() {
 
   await ctx.app.listen({ port: ctx.cfg.port, host: ctx.cfg.host });
   console.log(
-    `[OpenPaper Hub v${ctx.cfg.version}] Läuft auf http://${ctx.cfg.host}:${ctx.cfg.port} (TZ=${ctx.cfg.timezone}, Chrome=${ctx.cfg.chromePath ?? "nicht gefunden"})`
+    `[OpenPaper Hub v${ctx.cfg.version}] Listening on http://${ctx.cfg.host}:${ctx.cfg.port} (TZ=${ctx.cfg.timezone}, Chrome=${ctx.cfg.chromePath ?? "not found"})`
   );
 }
 
 main().catch((err) => {
-  console.error("[OpenPaper Hub] Startfehler:", err);
+  console.error("[OpenPaper Hub] Startup failed:", err);
   process.exit(1);
 });

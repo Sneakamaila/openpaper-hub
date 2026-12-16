@@ -1,93 +1,258 @@
+<div align="center">
+
+<img src="assets/icon.png" alt="OpenPaper Hub" width="96" />
+
 # OpenPaper Hub
 
-Modular, battery-first Unraid Docker control hub with a studio Web UI for **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
+**Modular, battery-first Docker control hub and Web Studio for paperlesspaper OpenPaper L & OpenPaper 7 E-Ink frames.**
 
-## Highlights
+[![CI & Docker Image](https://github.com/Sneakamaila/openpaper-hub/actions/workflows/ci-and-docker.yml/badge.svg)](https://github.com/Sneakamaila/openpaper-hub/actions/workflows/ci-and-docker.yml)
+[![GHCR Image](https://img.shields.io/badge/ghcr.io-openpaper--hub-blue?logo=docker)](https://github.com/Sneakamaila/openpaper-hub/pkgs/container/openpaper-hub)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2020-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Monorepo-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-- **100% Battery-First Architecture:**
-  - **Predictive Pre-Rendering:** Renders upcoming artwork into native `4-bit BMP` ahead of scheduled device wakeups so the ESP32 is served in under 50 ms (eliminating 10 s fetch timeouts and minimizing Wi-Fi radio awake time).
-  - **`HTTP 304 Not Modified` + Dynamic `X-OpenPaper-Sleep-Seconds`:** Unchanged screens skip BMP downloads, SPI flash writes, and full E-Ink panel refreshes.
-  - **Quiet Hours & Eco Mode:** Skips overnight wakeups completely and automatically stretches sleep intervals when battery voltage falls below a configurable NiMH / Alkaline threshold.
-  - **Multi-Module Playlist Rotation:** Rotate any number of enabled modules automatically on each wakeup (e.g., hourly) either sequentially or via anti-repeat shuffle, with predictive pre-rendering ahead of scheduled wakeups and instant "Next Module" controls.
-  - **Live Telemetry & 7-Day Rolling System Log:** Tracks battery voltage (mV), Wi-Fi RSSI, firmware version, wakeup reason, orientation sensor state, and continuous 7-day diagnostic logs (info/warnings/errors) inside **System & Setup**.
-- **True-to-Life paperlesspaper Frame Preview & Bilingual UI:**
-  - **Authentic Frame Hardware Finishes:** Select and preview all official paperlesspaper solid wood and painted finishes (**OpenPaper L**: 8 finishes incl. Solid Ash, Matte Black Grain, White, Wenge, Mint Green, Bright Red, Gray, Solid Oak; **OpenPaper 7**: 3 ash wood finishes) with accurate proportions, white matboard passepartout, and UV70 glass sheen.
-  - **Bilingual Dashboard & Module Output (`DE` / `EN`):** Switch seamlessly between German and English across both the Web UI and all rendered E-Ink module screens.
-  - **In-App Changelog:** Displays a clear, user-friendly summary of the latest 3 updates directly in **System & Setup**.
-- **Native Spectra-6 Color & Dithering Pipeline:**
-  - Exact **4-bit top-down BMP** fast-path output compatible with the offline firmware (no lossy re-dithering on the ESP32).
-  - Calibrated Spectra-6 ink profile (`new.json`) plus selectable presets (*Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid* with pure accent color protection, *Text / Crisp*, *Poster / Atkinson*) and an interactive **E-Ink vs. Original** split slider.
-- **Multi-Device & Portrait/Landscape Orientation:**
-  - Manage multiple paperlesspaper frames via compact short slugs (`/d/1/i.bmp`, `/d/2/i.bmp`).
-  - Supports **Portrait**, **Landscape** (with lossless 90°/270° clockwise pixel rotation into physical BMP coordinates), and automatic orientation-sensor switching.
-- **Modular Plugin System (10 Active Modules):**
-  - **Spectra-6 Calibration Card** (`testcard`): High-contrast welcome card with 6 solid ink color bars and live frame telemetry.
-  - **Photo Slideshow** (`slideshow`): Local Unraid share (`/media`) and/or publicly link-shared **Google Photos albums** synced in background via Headless Chromium, with museum mat framing, EXIF dates, and orientation filtering.
-  - **Fine Art Gallery · CC0 Museums** (`artgallery`): Zero-API-key Open Access museum gallery querying **The Metropolitan Museum of Art (NY)**, **Rijksmuseum (Amsterdam)**, and **Victoria and Albert Museum (London)** — with style presets, artist & keyword search, epoch & medium filters, Portrait/Landscape frame matching, daily or anti-repeat rotation, and museum plaque, full-frame, or catalog card layouts with QR links.
-  - **Plex Cinema & Movie Posters** (`plex`): Connects to your local Plex Media Server to showcase live **Now Showing** playback streams with progress bars, or rotates through recently added and library movie/series posters.
-  - **Commute & Traffic** (`commute`): Morning commute card with travel time, ETA, live traffic status banner, route map, alternatives, and destination weather — supports **Google Maps (Routes API v2 + Maps Static API)** or zero-key **OpenStreetMap + OSRM** routing.
-  - **Weather** (`weather`): Keyless Open-Meteo local forecast featuring an 18-hour temperature/rain curve and multi-day outlook.
-  - **Newspaper Front Page** (`newspaper`): Classic broadsheet front page built from any RSS/Atom feeds with lead article photo and top-right weather box.
-  - **Calendar · iCal / ICS** (`calendar`): Up to 4 encrypted ICS calendar feeds in Agenda, Monthly Wall, or Weekly views with optional German public holidays.
-  - **Wikipedia Featured Article** (`wikipedia`): Daily featured Wikipedia encyclopedia page with photo, "On This Day" history, and article QR code (follows system language or explicit DE/EN override).
-  - **Animal of the Day** (`animal`): Museum-style natural history plate featuring 60 curated species with live Wikipedia photography, habitat facts, conservation status badge, and "Did You Know?" box.
-- **Studio Preview & Backup Comfort:**
-  - Switch live previews inside **Screens & Studio** directly between **OpenPaper L** (`13.3"`) and **OpenPaper 7** (`7.3"`) in both Portrait and Landscape orientations.
-  - Export your complete devices, modules, and schedule configuration as a masked JSON backup inside **System & Setup** (`/api/system/export`).
+</div>
+
+OpenPaper Hub replaces cloud dependencies with a fast, self-hosted controller engineered specifically for battery-powered **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) picture frames running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
+
+Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP NAS, Proxmox VE, Raspberry Pi, Portainer, Docker Desktop, or Unraid — and manage multiple frames, schedules, Spectra-6 calibration, and 10 built-in content modules from a responsive, bilingual (`DE` / `EN`) Web UI.
 
 ---
 
-## Unraid Deployment (Docker / Compose Manager)
+## Table of Contents
 
-1. Create `/mnt/user/appdata/openpaper-hub` for persistent SQLite data, encryption keys, and render caches (populated automatically on first start).
-2. Deploy via Unraid's **Docker Compose Manager** with [`docker-compose.yml`](./docker-compose.yml) or import the Community Applications XML template [`unraid/openpaper-hub.xml`](./unraid/openpaper-hub.xml):
-
-```yaml
-services:
-  openpaper-hub:
-    image: ghcr.io/sneakamaila/openpaper-hub:latest
-    container_name: openpaper-hub
-    restart: unless-stopped
-    ports:
-      - "8765:8765"
-    environment:
-      TZ: Europe/Berlin
-      PORT: 8765
-      CONFIG_DIR: /config
-      MEDIA_DIR: /media
-      PUBLIC_BASE_URL: http://192.168.178.47:8765
-    volumes:
-      - /mnt/user/appdata/openpaper-hub:/config
-      - /mnt/user/photo:/media:ro
-```
-
-Then open `http://192.168.178.47:8765` in your browser.
+- [Key Capabilities](#key-capabilities)
+- [Built-in Modules](#built-in-modules)
+- [Quick Start (Docker)](#quick-start-docker)
+  - [Option A: Docker Compose (Recommended)](#option-a-docker-compose-recommended)
+  - [Option B: Docker CLI (`docker run`)](#option-b-docker-cli-docker-run)
+  - [Option C: Unraid (Community Applications / Compose Manager)](#option-c-unraid-community-applications--compose-manager)
+  - [Option D: Building Locally (ARM64 / Raspberry Pi / Custom)](#option-d-building-locally-arm64--raspberry-pi--custom)
+- [Configuration](#configuration)
+- [Connecting Your paperlesspaper Frame](#connecting-your-paperlesspaper-frame)
+- [Project Architecture](#project-architecture)
+- [Development & Testing](#development--testing)
+- [Authoring Custom Plugins](#authoring-custom-plugins)
+- [Security & Privacy](#security--privacy)
+- [License](#license)
 
 ---
 
-## Connecting Your paperlesspaper Frame (Offline Firmware)
+## Key Capabilities
 
-> **Important before flashing:** Back up your frame's factory device certificates (`spiffs`) via USB cable inside the [paperlesspaper Offline Web Flasher](https://paperlesspaper.github.io/paperlesspaper-firmware-offline/) (**Firmware -> USB Cable -> Backup Certificates**) in case you ever wish to restore manufacturer cloud mode.
-
-1. Flash the **Offline Firmware** using the web flasher (press Reset once -> Connect -> Flash Offline Firmware).
-2. Configure your Wi-Fi credentials under **Device**.
-3. Enter the short gateway endpoints for device `1` (both well within firmware's 128-character limit):
-   - **Download URL:** `http://192.168.178.47:8765/d/1/i.bmp`
-   - **Settings JSON URL:** `http://192.168.178.47:8765/d/1/s.json`
-4. Save — schedules, intervals, quiet hours, and modules are now controlled 100% locally in OpenPaper Hub without needing Bluetooth.
+- **Battery-First Firmware Gateway:**
+  - **Predictive Pre-Rendering:** Renders scheduled artwork into native **4-bit top-down BMP** ahead of wakeup windows so ESP32 frames receive images in milliseconds rather than waiting through headless renders or HTTP timeouts.
+  - **`HTTP 304 Not Modified` + `X-OpenPaper-Sleep-Seconds`:** Unchanged screens skip BMP transfers, flash writes, and unnecessary full E-Ink panel refreshes while dynamically pacing sleep intervals.
+  - **Quiet Hours & Battery Eco Mode:** Skips overnight wakeups completely and stretches sleep intervals automatically when battery voltage drops below configurable NiMH or Alkaline thresholds.
+  - **Multi-Module Playlist Rotation:** Rotate any selection of enabled modules sequentially or via anti-repeat shuffle with live 24-hour wakeup timeline previews and instant manual advance controls.
+- **Hardware-Calibrated Spectra-6 Imaging:**
+  - **Direct 4-Bit BMP Fast Path:** Uses calibrated Spectra-6 color mapping (`new.json`) so the offline firmware displays pixels 1:1 without lossy on-device re-dithering.
+  - **Selectable Rendering Presets:** Choose between *Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid* (protects pure solid ink black/white/red/yellow/blue/green typography while dithering embedded photos), *Text / Crisp*, and *Poster / Atkinson*, plus an interactive **E-Ink vs. Original** comparison slider.
+- **True-to-Hardware Studio & Multi-Frame Control:**
+  - **Realistic Frame Simulation:** Switch live previews between **OpenPaper L** (8 official frame finishes) and **OpenPaper 7** (3 solid ash wood finishes) with physical matboard proportions, cool slate panel reflectance, and glass sheen.
+  - **Portrait, Landscape & Auto-Rotation:** Lossless `90°` / `270°` rotation transforms plus automatic adaptation to frame orientation sensor headers.
+  - **Bilingual UI & Screens (`DE` / `EN`):** Switch dashboard copy and module rendering language simultaneously, backed by a 7-day rolling diagnostic log and one-click masked JSON config backups.
 
 ---
 
-## Development & Tests
+## Built-in Modules
+
+OpenPaper Hub ships with **10 modular plugins** ready out of the box:
+
+| Module | Plugin ID | Capabilities | Credentials / Keys |
+| --- | --- | --- | --- |
+| **Spectra-6 Calibration Card** | `testcard` | 6 native Spectra-6 ink bars, gradient strip, and live frame battery/Wi-Fi telemetry | None |
+| **Photo Slideshow** | `slideshow` | Local `/media` folder libraries and/or publicly link-shared **Google Photos albums**, EXIF dates, museum mat, and orientation filter | Optional shared album URL |
+| **Fine Art Gallery (CC0)** | `artgallery` | Keyless Open Access works from **The Met (NY)**, **Rijksmuseum (Amsterdam)** & **V&A (London)** with 12 style presets, epoch/medium/artist filters, QR codes & 3 gallery layouts | None |
+| **Plex Cinema & Movie Posters** | `plex` | Live *Now Showing* stream marquee + progress bar, *Recently Added*, or library posters in *Cinema Marquee*, *Gallery Plaque*, or borderless *Pure Movie Poster (Full-Bleed)* layouts | Local `X-Plex-Token` |
+| **Commute & Traffic (Maps)** | `commute` | Morning route ETA, delay alert banner, alternatives & destination weather via **Google Maps** (Routes API v2 + Static Maps live traffic) or keyless **OpenStreetMap + OSRM** | Optional Google Maps API Key |
+| **Weather** | `weather` | Local forecast via Open-Meteo featuring an 18-hour temperature/precipitation curve and multi-day outlook | None |
+| **Newspaper Front Page** | `newspaper` | Broadsheet editorial front page from one or more RSS/Atom feeds with lead photograph and weather box | None |
+| **Calendar (iCal / ICS)** | `calendar` | Up to 4 encrypted ICS calendar feeds rendered as Agenda, Monthly Wall, or 7-Day Week view + optional German public holidays | ICS feed URLs |
+| **Wikipedia Featured Article** | `wikipedia` | Daily featured encyclopedia article with lead photo, historical *"On This Day"* section, and QR link | None |
+| **Animal of the Day** | `animal` | Natural history plate of 60 curated species with live Wikipedia photography, habitat facts, conservation badge & trivia | None |
+
+---
+
+## Quick Start (Docker)
+
+> **Important:** Make sure `PUBLIC_BASE_URL` matches a LAN IP or hostname that your OpenPaper frames can reach on port `8765` (never `localhost` or `127.0.0.1`), otherwise firmware endpoints returned in `s.json` will not be reachable from Wi-Fi.
+
+### Option A: Docker Compose (Recommended)
+
+Works on **any Linux host, Synology/QNAP NAS, Proxmox LXC/VM, Docker Desktop, or Portainer**:
+
+1. Download [`docker-compose.yml`](./docker-compose.yml) (and optionally copy [`.env.example`](./.env.example) to `.env`):
 
 ```bash
-npm install
-npm run typecheck
-npm test
-npm run build
-npm run dev
+mkdir -p openpaper-hub/data/config openpaper-hub/data/media
+cd openpaper-hub
+curl -fsSLO https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/docker-compose.yml
 ```
 
-### Adding New Plugins
+2. Review `PUBLIC_BASE_URL` (and volume paths if your photos live elsewhere), then start the stack:
 
-Each plugin lives under `packages/server/src/plugins/<plugin-id>/index.ts`, exports an `OpenPaperPlugin<TConfig>` object with a declarative `manifest.fields` schema (for automatic form generation in the Web UI), a Zod `configSchema`, and a bilingual `render(ctx)` returning `{ kind: "html" }` or `{ kind: "image" }`, registered in `packages/server/src/plugins/registry.ts`.
+```bash
+PUBLIC_BASE_URL=http://192.168.1.100:8765 docker compose up -d
+```
+
+3. Open **`http://<YOUR-HOST-IP>:8765`** in your browser.
+
+To update later:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+### Option B: Docker CLI (`docker run`)
+
+```bash
+docker run -d \
+  --name openpaper-hub \
+  --restart unless-stopped \
+  -p 8765:8765 \
+  -e TZ=Europe/Berlin \
+  -e PUBLIC_BASE_URL=http://192.168.1.100:8765 \
+  -v /path/to/openpaper-hub/config:/config \
+  -v /path/to/photos:/media:ro \
+  ghcr.io/sneakamaila/openpaper-hub:latest
+```
+
+### Option C: Unraid (Community Applications / Compose Manager)
+
+Dedicated Unraid files are provided in [`unraid/`](./unraid):
+
+- **Docker Compose Manager:** Use [`unraid/docker-compose.unraid.yml`](./unraid/docker-compose.unraid.yml), which pre-configures `/mnt/user/appdata/openpaper-hub`, `/mnt/user/photo`, and native Unraid WebUI/icon labels.
+- **Unraid XML Template:** Import [`unraid/openpaper-hub.xml`](./unraid/openpaper-hub.xml) directly in the Unraid Docker UI and adjust `Public Base URL` to your Unraid LAN IP.
+
+### Option D: Building Locally (ARM64 / Raspberry Pi / Custom)
+
+The prebuilt GHCR container image targets `linux/amd64`. On ARM64 hosts (such as Raspberry Pi or Apple Silicon) or for custom builds, uncomment `build: .` in [`docker-compose.yml`](./docker-compose.yml) after cloning the repository:
+
+```bash
+git clone https://github.com/Sneakamaila/openpaper-hub.git
+cd openpaper-hub
+PUBLIC_BASE_URL=http://192.168.1.100:8765 docker compose up -d --build
+```
+
+---
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `8765` | Internal HTTP server port for Web UI, REST API, and frame gateway |
+| `HOST` | `0.0.0.0` | Network interface bind address inside the container |
+| `TZ` | `Europe/Berlin` | IANA timezone used for schedules, quiet hours, holidays, and daily rotations |
+| `CONFIG_DIR` | `/config` *(Docker)* / `./local-config` *(Dev)* | Persistent directory for SQLite DB (`data.db`), auto-generated encryption key (`.secret.key`), and caches |
+| `MEDIA_DIR` | `/media` *(Docker)* / `./local-media` *(Dev)* | Local photo library directory mounted for the `slideshow` plugin |
+| `PUBLIC_BASE_URL` | `http://localhost:8765` | Reachable LAN base URL advertised to frames in `s.json` and the setup guide |
+| `CHROME_PATH` | `/usr/bin/chromium` *(Docker)* / auto-detected | Optional explicit path to Chromium or Google Chrome for HTML-to-E-Ink rendering |
+| `APP_SECRET_KEY` | *(auto-generated)* | Optional 32-byte key string for AES-256-GCM encryption of stored tokens/ICS URLs; generated and persisted automatically in `CONFIG_DIR/.secret.key` if unset |
+
+### Volumes
+
+| Container Path | Mode | Purpose |
+| --- | --- | --- |
+| `/config` | `rw` | SQLite database, `.secret.key`, rendered BMP cache, and synced album/museum caches |
+| `/media` | `ro` | Local photo folders scanned by the Photo Slideshow plugin (supports subfolders) |
+
+---
+
+## Connecting Your paperlesspaper Frame
+
+> **Before first flashing:** Connect your frame via USB and back up its factory certificates (`spiffs`) in the [paperlesspaper Offline Web Flasher](https://paperlesspaper.github.io/paperlesspaper-firmware-offline/) (**Firmware -> USB Cable -> Backup Certificates**) so you can restore cloud mode at any time.
+
+1. Open the Web Flasher in Chrome or Edge, press **Reset** once on your frame, click **Connect**, and flash the **Offline Firmware**.
+2. Enter your **Wi-Fi credentials** in the firmware's **Device** section.
+3. Configure the short gateway endpoints for Frame `1` (well within the 128-character firmware limit):
+   - **Download URL:** `http://<YOUR-HOST-IP>:8765/d/1/i.bmp`
+   - **Settings JSON URL:** `http://<YOUR-HOST-IP>:8765/d/1/s.json`
+4. Optionally enable **HTTP Basic Auth** on the frame in **Frames -> Details**, or scan `s.json` remotely from OpenPaper Hub.
+
+Once saved, refresh intervals, quiet hours, battery eco multipliers, rotation playlists, and active modules are managed centrally without touching the frame over Bluetooth again.
+
+### Firmware Protocol Summary
+
+- `GET /d/:slug/i.bmp` *(alias `/d/:slug/image.bmp`)*: Returns a `4-bit top-down BMP` matching the frame's configured dimensions and physical rotation (`960,118` bytes for `1200×1600`, `192,118` bytes for `800×480`), `ETag`, and `X-OpenPaper-Sleep-Seconds`. Responds `304 Not Modified` when `If-None-Match` matches the current render hash (still returning updated sleep duration headers).
+- Ingests hardware telemetry headers when sent by firmware: `X-OpenPaper-Battery-Millivolts`, `X-OpenPaper-USB-Connected`, `X-OpenPaper-Charging`, `X-OpenPaper-WiFi-RSSI`, `X-OpenPaper-Firmware-Version`, `X-OpenPaper-Display`, `X-OpenPaper-Wakeup`, and `X-OpenPaper-Orientation`.
+- `GET /d/:slug/s.json` *(alias `/d/:slug/settings.json`)*: Returns compact remote firmware configuration (`< 4 KB`) with `timeout`, `motionWakeup`, `chargerMode`, `autoRotation`, `downloadUrl`, and optional Basic Auth credentials, plus `ETag` / `304` support.
+
+---
+
+## Project Architecture
+
+```text
+openpaper-hub/
+├── packages/
+│   ├── shared/                 # Shared TypeScript types, display presets, Spectra-6 calibration, changelog, APP_VERSION
+│   ├── server/                 # Fastify API + ESP32 firmware gateway + SQLite + Scheduler + Spectra-6 pipeline + 10 plugins
+│   │   ├── src/
+│   │   │   ├── db/             # SQLite schema, migrations, encrypted repository layer
+│   │   │   ├── imaging/        # Headless Chromium renderer, Floyd/Atkinson dithering & 4-bit BMP encoder
+│   │   │   ├── plugins/        # Built-in modular content plugins & registry
+│   │   │   ├── routes/         # REST API (/api/*) & frame gateway (/d/:slug/*)
+│   │   │   ├── scheduler/      # Battery sleep calculator, quiet hours, playlists & predictive PreRenderWorker
+│   │   │   └── security/       # AES-256-GCM secrets manager & config masking
+│   │   └── test/               # Vitest unit & integration test suites
+│   └── web/                    # React + Tailwind CSS Studio Web UI (mobile-first, Dark/Light, DE/EN)
+├── unraid/                     # Unraid Community Applications XML template & Unraid compose file
+├── scripts/                    # Asset sync & icon generation helpers
+├── Dockerfile                  # Multi-stage Debian Slim image with Chromium & DejaVu/Noto/Liberation fonts
+└── docker-compose.yml          # Portable Docker Compose setup for general hosts
+```
+
+---
+
+## Development & Testing
+
+**Prerequisites:** Node.js `>= 20`, npm, and Chromium or Google Chrome available locally for live HTML rendering.
+
+```bash
+# Install dependencies across all npm workspaces
+npm ci
+
+# Run strict TypeScript typechecking across shared, server & web
+npm run typecheck
+
+# Run full Vitest unit & integration test suite
+npm test
+
+# Build shared library, server bundle & production Web UI assets
+npm run build
+
+# Start development servers
+npm run dev       # Backend API + gateway on :8765 (tsx watch)
+npm run dev:web   # Vite frontend dev server on :5173
+```
+
+---
+
+## Authoring Custom Plugins
+
+Each plugin lives in `packages/server/src/plugins/<plugin-id>/index.ts` and implements `OpenPaperPlugin<TConfig>` ([`types.ts`](./packages/server/src/plugins/types.ts)):
+
+1. **Configuration Schema (`Zod`):** Validates and supplies defaults for plugin settings.
+2. **Declarative Manifest (`PluginManifest`):** Defines fields (`text`, `secret`, `number`, `boolean`, `select`, `textarea`, `folder`) so the Web UI generates configuration forms and masks secrets automatically. Add English strings under `EN_MANIFESTS` in [`manifestI18n.ts`](./packages/server/src/plugins/manifestI18n.ts).
+3. **Renderer (`render(ctx)`):** Receives target `logicalWidth`, `logicalHeight`, `orientation`, persisted `state`, `language` (`"de" | "en"`), `timezone`, and `pluginCacheDir`, returning either `{ kind: "html", html }` or `{ kind: "image", buffer }`.
+4. **Registration:** Register the plugin in [`registry.ts`](./packages/server/src/plugins/registry.ts) and add its icon/short label in [`ModulesPage.tsx`](./packages/web/src/pages/ModulesPage.tsx).
+
+---
+
+## Security & Privacy
+
+- **100% Local Persistence:** All frame settings, telemetry, schedules, and 7-day rolling logs remain inside your local SQLite database (`CONFIG_DIR/data.db`).
+- **Encrypted Credentials:** Sensitive plugin fields (`plexToken`, `googleMapsApiKey`, ICS calendar URLs) and device Basic Auth passwords are encrypted at rest with **AES-256-GCM** using `APP_SECRET_KEY` (or the auto-generated key in `CONFIG_DIR/.secret.key`).
+- **Safe Config Exports:** `/api/system/export` automatically masks all encrypted/secret values (`••••••••`) before generating downloadable JSON backups.
+- **Zero Telemetry:** OpenPaper Hub phones home nowhere — external calls only occur for modules you actively enable (e.g., Open-Meteo weather, museum APIs, Wikipedia, or your configured RSS/ICS/Plex endpoints).
+
+---
+
+## License
+
+Licensed under the [MIT License](./LICENSE).
+
+*Built for **paperlesspaper** OpenPaper hardware — independent community project, not affiliated with or endorsed by paperlesspaper.*

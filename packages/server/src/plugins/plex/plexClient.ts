@@ -1,3 +1,4 @@
+import { APP_VERSION } from "@openpaper/shared";
 import { fetchJsonWithTimeout } from "../utils/httpCache.js";
 
 export type PlexShowcaseMode = "now-playing-or-recent" | "recently-added" | "random-library";
@@ -48,7 +49,7 @@ export function buildPlexHeaders(token: string): Record<string, string> {
     "X-Plex-Token": token.trim(),
     Accept: "application/json",
     "X-Plex-Product": "OpenPaper Hub",
-    "X-Plex-Version": "0.4.1",
+    "X-Plex-Version": APP_VERSION,
     "X-Plex-Client-Identifier": "openpaper-hub-server",
   };
 }

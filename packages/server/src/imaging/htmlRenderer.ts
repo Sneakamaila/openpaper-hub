@@ -46,7 +46,7 @@ export class HtmlRenderer {
     }
     if (!this.chromePath) {
       throw new Error(
-        "Kein Chromium/Chrome-Binary gefunden. Setze CHROME_PATH oder installiere chromium."
+        "No Chromium/Chrome binary found. Set CHROME_PATH or install chromium."
       );
     }
     if (!this.launchPromise) {

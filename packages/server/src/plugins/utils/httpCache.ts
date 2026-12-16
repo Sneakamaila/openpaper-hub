@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { APP_VERSION } from "@openpaper/shared";
 
-export const USER_AGENT = "OpenPaperHub/0.4 (+https://github.com/Sneakamaila/openpaper-hub)";
+export const USER_AGENT = `OpenPaperHub/${APP_VERSION} (+https://github.com/Sneakamaila/openpaper-hub)`;
 
 export async function fetchTextWithTimeout(
   url: string,

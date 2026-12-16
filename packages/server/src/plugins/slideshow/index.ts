@@ -165,7 +165,7 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
     id: "slideshow",
     name: "Bilder-Slideshow",
     description:
-      "Hochauflösende Foto-Galerie aus deinem Unraid-Share (/media) oder einem geteilten Google-Fotos-Album mit Passepartout & Orientierungsfilter.",
+      "Hochauflösende Foto-Galerie aus einem lokalen Medienordner (/media) oder einem geteilten Google-Fotos-Album mit Passepartout & Orientierungsfilter.",
     category: "media",
     icon: "Images",
     recommendedPreset: "photo-calibrated",
@@ -177,16 +177,16 @@ export const slideshowPlugin: OpenPaperPlugin<SlideshowConfig> = {
         type: "select",
         defaultValue: "local",
         options: [
-          { value: "local", label: "Lokaler Unraid-Ordner (/media)" },
+          { value: "local", label: "Lokaler Medienordner (/media)" },
           { value: "google-photos", label: "Geteiltes Google-Fotos-Album" },
-          { value: "combined", label: "Kombiniert (Unraid + Google Fotos)" },
+          { value: "combined", label: "Kombiniert (Lokal + Google Fotos)" },
         ],
       },
       {
         key: "localSubfolder",
         label: "Unterordner in /media",
         type: "folder",
-        placeholder: "z. B. Urlaub/2026 (leer = ganzer /media Share)",
+        placeholder: "z. B. Urlaub/2026 (leer = gesamter /media-Ordner)",
         defaultValue: "",
       },
       {

@@ -1,23 +1,22 @@
 services:
   openpaper-hub:
     image: ghcr.io/sneakamaila/openpaper-hub:latest
+    # Uncomment for ARM64 / Raspberry Pi or local source builds:
+    # build: .
     container_name: openpaper-hub
     restart: unless-stopped
     ports:
-      - "8765:8765"
+      - "${PORT:-8765}:8765"
     environment:
-      TZ: Europe/Berlin
+      TZ: ${TZ:-Europe/Berlin}
       PORT: 8765
       CONFIG_DIR: /config
       MEDIA_DIR: /media
-      PUBLIC_BASE_URL: http://192.168.178.47:8765
+      # Replace with your Docker host's LAN IP or hostname reachable by your OpenPaper frames
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://192.168.1.100:8765}
     volumes:
-      - /mnt/user/appdata/openpaper-hub:/config
-      - /mnt/user/photo:/media:ro
-    labels:
-      net.unraid.docker.managed: "dockerman"
-      net.unraid.docker.webui: "http://[IP]:[PORT:8765]"
-      net.unraid.docker.icon: "https://raw.githubusercontent.com/Sneakamaila/openpaper-hub/main/assets/icon.png"
+      - ${CONFIG_DIR:-./data/config}:/config
+      - ${MEDIA_DIR:-./data/media}:/media:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8765/api/health"]
       interval: 30s

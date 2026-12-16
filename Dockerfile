@@ -24,6 +24,11 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim AS runner
 
+LABEL org.opencontainers.image.title="OpenPaper Hub" \
+      org.opencontainers.image.description="Modular, battery-first Docker control hub for paperlesspaper OpenPaper L & OpenPaper 7 E-Ink frames" \
+      org.opencontainers.image.source="https://github.com/Sneakamaila/openpaper-hub" \
+      org.opencontainers.image.licenses="MIT"
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
     fonts-liberation \

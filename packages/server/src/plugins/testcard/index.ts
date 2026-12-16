@@ -1,22 +1,15 @@
 import { z } from "zod";
 import type { OpenPaperPlugin } from "../types.js";
+import { escapeHtml } from "../utils/htmlHelpers.js";
 
 export const TestcardConfigSchema = z.object({
   headline: z.string().max(80).default("OpenPaper Hub"),
-  subtitle: z.string().max(120).default("Lokale Unraid E-Paper Zentrale"),
+  subtitle: z.string().max(120).default("Lokale OpenPaper E-Paper Zentrale"),
   showColorBars: z.boolean().default(true),
   showDeviceTelemetry: z.boolean().default(true),
 });
 
 export type TestcardConfig = z.infer<typeof TestcardConfigSchema>;
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
   manifest: {
@@ -39,7 +32,7 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
         key: "subtitle",
         label: "Untertitel",
         type: "text",
-        defaultValue: "Lokale Unraid E-Paper Zentrale",
+        defaultValue: "Lokale OpenPaper E-Paper Zentrale",
       },
       {
         key: "showColorBars",
@@ -87,7 +80,8 @@ export const testcardPlugin: OpenPaperPlugin<TestcardConfig> = {
 
     const subtitle =
       lang === "en" &&
-      (ctx.config.subtitle === "Lokale Unraid E-Paper Zentrale" ||
+      (ctx.config.subtitle === "Lokale OpenPaper E-Paper Zentrale" ||
+        ctx.config.subtitle === "Lokale Unraid E-Paper Zentrale" ||
         ctx.config.subtitle === "Bereit für deinen Open Paper L")
         ? "paperlesspaper OpenPaper Control Hub"
         : ctx.config.subtitle;

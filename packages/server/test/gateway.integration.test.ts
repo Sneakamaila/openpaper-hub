@@ -35,7 +35,7 @@ describe("Device Gateway & Management API integration", () => {
     const ctx = await buildOpenPaperApp({
       configDir: tmpCfg,
       mediaDir: tmpMedia,
-      publicBaseUrl: "http://192.168.178.47:8765",
+      publicBaseUrl: "http://192.168.1.100:8765",
       startWorker: false,
     });
     entry.ctx = ctx;
@@ -140,7 +140,7 @@ describe("Device Gateway & Management API integration", () => {
       timeout: number;
     };
     expect(settingsBody.chargerMode).toBe(false);
-    expect(settingsBody.downloadUrl).toBe("http://192.168.178.47:8765/d/1/i.bmp");
+    expect(settingsBody.downloadUrl).toBe("http://192.168.1.100:8765/d/1/i.bmp");
     expect(settingsBody.downloadUrl.length).toBeLessThanOrEqual(128);
 
     const settings2 = await ctx.app.inject({
