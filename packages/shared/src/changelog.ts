@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.5",
+    date: "2026-12-17",
+    title: {
+      de: "Vollflächige Modale (Klick & Esc) sowie unsichtbare Scrollbar-Stabilisierung",
+      en: "Edge-to-Edge Portal Modals (Backdrop & Esc Close) and Zero-Gutter Scrollbar Stabilization",
+    },
+    summary: {
+      de: "Behebt den oberen Rand und den rechten Scrollbar-Streifen bei geöffneten Popups, ergänzt das Schließen per Klick auf die dunkle Fläche oder Escape und ersetzt die reservierte rechte Scrollbar-Rinne durch eine unsichtbare Zentrier-Kompensation.",
+      en: "Removes the top offset and right gutter stripe on open dialogs, supports closing modals via dimmed backdrop click or Escape, and replaces permanent reserved scrollbar gutters with zero-gutter dynamic centering.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Vollflächige Portal-Dialoge: Modale (‚Rahmen hinzufügen‘ & ‚Vorlage wählen‘) werden direkt auf document.body gerendert — ohne 24-px-Rand oben und ohne rechten Scrollbar-Streifen.",
+        en: "Edge-to-edge portal modals: 'Add Frame' and 'Choose Screen Template' mount directly onto document.body with root scroll lock, eliminating the 24px top offset and side gutter stripe.",
+      },
+      {
+        tag: "improved",
+        de: "Natürliches Schließen: Alle Popups lassen sich jetzt zusätzlich zum X-Button jederzeit per Klick in den abgedunkelten Bereich oder per Escape-Taste schließen.",
+        en: "Natural modal dismissal: every dialog can now be closed via Escape or clicking anywhere on the dimmed backdrop in addition to the X button.",
+      },
+      {
+        tag: "improved",
+        de: "Unsichtbare Scrollbar-Kompensation: Statt dauerhaft Platz am rechten Bildschirmrand zu reservieren, hält `calc(100vw - 100%)` das Layout auf kurzen und langen Seiten exakt zentriert.",
+        en: "Zero-gutter scrollbar compensation: replaces reserved right-edge `scrollbar-gutter: stable` space with `calc(100vw - 100%)` compensation so short and tall tabs align pixel-perfectly without visible gutters.",
+      },
+    ],
+  },
+  {
     version: "v0.4.4",
     date: "2026-12-17",
     title: {
@@ -69,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Ausbalancierter Header & schärfere Rahmen-Plakette: Zweistufige Wortmarke ‚OpenPaper Hub‘, exakt zentrierte Desktop-Navigation, klickbare Versions-Anzeige rechts neben der Sprachwahl, entfernte Untertitel sowie größerer Abstand zum Rahmenschatten.",
         en: "Balanced header & crisp frame placard: two-tone 'OpenPaper Hub' wordmark, mathematically centered desktop navigation, clickable version pill beside the language toggle, streamlined headings, and clearer separation below the frame drop shadow.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.2",
-    date: "2026-12-16",
-    title: {
-      de: "Kunstgalerie Randlos-Vollbild & saubere Museums-/Wikipedia-Lizenzen",
-      en: "Fine Art Gallery Borderless Full-Bleed Mode & Museum/Wiki Attribution Upgrades",
-    },
-    summary: {
-      de: "Ergänzt die Kunstgalerie um die randlose Vollbild-Ansicht ohne weiße Ränder sowie korrekte V&A-, Wikipedia- und Drittanbieter-Lizenzhinweise.",
-      en: "Adds a completely borderless full-bleed artwork layout to the Fine Art Gallery alongside accurate V&A copyright, Wikipedia CC BY-SA 4.0, and third-party license notices.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Neuer Kunstgalerie-Modus ‚Pures Kunstwerk (Randlos · Vollflächig)‘: Füllt das gesamte E-Paper-Display ohne weiße Ränder oder Texteinblendungen (passend per Cover-Crop auf Hoch- & Querformat).",
-        en: "New Fine Art Gallery mode 'Pure Artwork (Full-Bleed · Borderless)': fills the entire display edge-to-edge using proportional cover cropping with zero white borders or plaques.",
-      },
-      {
-        tag: "fix",
-        de: "Korrekte Quellen- & Rechteangaben in Kunstgalerie und Enzyklopädie: V&A-Werke zeigen das echte Museum-Copyright (statt CC0), Wikipedia & Tierporträts tragen CC BY-SA 4.0.",
-        en: "Accurate attribution labels across gallery & encyclopedia screens: V&A artworks preserve museum copyright notices (no longer marked CC0) and Wikipedia screens display CC BY-SA 4.0.",
-      },
-      {
-        tag: "improved",
-        de: "Eigenständige Spectra-6-Kalibrierungswerte, portables Docker-Compose-Setup für alle Hosts und vollständige THIRD_PARTY_NOTICES.md.",
-        en: "Independent Spectra-6 calibration constants, portable multi-host Docker Compose defaults, and complete THIRD_PARTY_NOTICES.md documentation.",
       },
     ],
   },

@@ -33,6 +33,7 @@ import {
 import { api, type ModulePreviewResult } from "../api";
 import { DynamicPluginForm } from "../components/DynamicPluginForm";
 import { EInkPreview } from "../components/EInkPreview";
+import { Modal } from "../components/Modal";
 import { Switch } from "../components/ui";
 import { useI18n } from "../i18n";
 
@@ -828,80 +829,85 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       </div>
 
       {/* Template Picker Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="studio-card flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-white/[0.08]">
-              <div>
-                <h2 className="text-base font-bold text-stone-900 dark:text-white">
-                  {tr("Vorlage für neue Anzeige wählen", "Choose a Screen Template")}
-                </h2>
-                <p className="text-xs text-stone-500 dark:text-zinc-400">
-                  {tr(
-                    "Klicke auf eine Vorlage, um sie direkt hinzuzufügen und anzupassen.",
-                    "Click any template to create a new screen and customize it."
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-1 text-stone-500 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+      <Modal
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        ariaLabelledBy="add-screen-modal-title"
+      >
+        <div className="studio-card flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
+          <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-white/[0.08]">
+            <div>
+              <h2
+                id="add-screen-modal-title"
+                className="text-base font-bold text-stone-900 dark:text-white"
               >
-                <X className="h-5 w-5" />
-              </button>
+                {tr("Vorlage für neue Anzeige wählen", "Choose a Screen Template")}
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-zinc-400">
+                {tr(
+                  "Klicke auf eine Vorlage, um sie direkt hinzuzufügen und anzupassen.",
+                  "Click any template to create a new screen and customize it."
+                )}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="rounded-lg p-1 text-stone-500 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
 
-            <div className="space-y-5 overflow-y-auto p-5">
-              {CATEGORY_ORDER.map((cat) => {
-                const catPlugins = sortPluginsInCategory(
-                  cat,
-                  plugins.filter((p) => p.category === cat)
-                );
-                if (catPlugins.length === 0) return null;
-                return (
-                  <section key={cat} className="space-y-2.5">
-                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
-                      {getCategoryLabel(cat, lang)}
-                    </h3>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {catPlugins.map((plugin) => {
-                        const Icon = PLUGIN_ICON_MAP[plugin.icon] ?? Palette;
-                        return (
-                          <button
-                            key={plugin.id}
-                            type="button"
-                            disabled={creatingPluginId === plugin.id}
-                            onClick={() => void handleCreateFromPlugin(plugin)}
-                            className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
-                          >
-                            <div className="space-y-1.5">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900/5 text-stone-800 dark:bg-white/[0.08] dark:text-zinc-200">
-                                    <Icon className="h-4 w-4" />
-                                  </span>
-                                  <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
-                                    {plugin.name}
-                                  </div>
+          <div className="space-y-5 overflow-y-auto p-5">
+            {CATEGORY_ORDER.map((cat) => {
+              const catPlugins = sortPluginsInCategory(
+                cat,
+                plugins.filter((p) => p.category === cat)
+              );
+              if (catPlugins.length === 0) return null;
+              return (
+                <section key={cat} className="space-y-2.5">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                    {getCategoryLabel(cat, lang)}
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {catPlugins.map((plugin) => {
+                      const Icon = PLUGIN_ICON_MAP[plugin.icon] ?? Palette;
+                      return (
+                        <button
+                          key={plugin.id}
+                          type="button"
+                          disabled={creatingPluginId === plugin.id}
+                          onClick={() => void handleCreateFromPlugin(plugin)}
+                          className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900/5 text-stone-800 dark:bg-white/[0.08] dark:text-zinc-200">
+                                  <Icon className="h-4 w-4" />
+                                </span>
+                                <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
+                                  {plugin.name}
                                 </div>
-                                <Plus className="mt-1 h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
                               </div>
-                              <p className="text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
-                                {plugin.description}
-                              </p>
+                              <Plus className="mt-1 h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
                             </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+                            <p className="text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
+                              {plugin.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

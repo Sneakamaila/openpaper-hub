@@ -4,7 +4,7 @@
 
 @layer base {
   html {
-    scrollbar-gutter: stable;
+    overflow-x: clip;
     background-color: #f4f3ef;
     scrollbar-width: thin;
     scrollbar-color: rgba(120, 113, 108, 0.35) transparent;
@@ -63,4 +63,14 @@
     transparent 4px,
     transparent 8px
   );
+}
+
+.scrollbar-compensate {
+  padding-left: 0px;
+}
+
+@media (min-width: 82rem) {
+  .scrollbar-compensate {
+    padding-left: max(0px, calc(100vw - 100%));
+  }
 }

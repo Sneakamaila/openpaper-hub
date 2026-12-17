@@ -26,6 +26,7 @@ import {
 import { api, formatDurationSeconds, formatRelativeTime } from "../api";
 import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
+import { Modal } from "../components/Modal";
 import {
   EndpointRow,
   formatVoltageVolts,
@@ -680,129 +681,134 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       )}
 
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={(e) => void handleCreateDevice(e)}
-            className="studio-card w-full max-w-lg p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
-              <h2 className="text-base font-bold text-stone-900 dark:text-white">
-                {tr("Neuen OpenPaper Rahmen hinzufügen", "Add OpenPaper Frame")}
-              </h2>
+      <Modal
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        ariaLabelledBy="add-frame-modal-title"
+      >
+        <form
+          onSubmit={(e) => void handleCreateDevice(e)}
+          className="studio-card max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 shadow-2xl"
+        >
+          <div className="flex items-center justify-between border-b border-stone-200 pb-3 dark:border-white/[0.08]">
+            <h2
+              id="add-frame-modal-title"
+              className="text-base font-bold text-stone-900 dark:text-white"
+            >
+              {tr("Neuen OpenPaper Rahmen hinzufügen", "Add OpenPaper Frame")}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              className="rounded-lg p-1 text-stone-500 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {tr("Rahmenname", "Frame Name")}
+              </label>
+              <input
+                required
+                type="text"
+                value={newName}
+                onChange={(e) => {
+                  setNewName(e.target.value);
+                  if (!newSlug) {
+                    setNewSlug(
+                      e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/(^-|-$)/g, "")
+                        .slice(0, 16)
+                    );
+                  }
+                }}
+                placeholder={tr("z. B. Wohnzimmer Querformat", "e.g. Living Room Landscape")}
+                className="studio-input mt-1"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {tr("Kurz-Adresse (z. B. 2 oder buero)", "Short URL Name (e.g. 2 or office)")}
+              </label>
+              <input
+                required
+                pattern="[a-zA-Z0-9-]+"
+                type="text"
+                value={newSlug}
+                onChange={(e) => setNewSlug(e.target.value)}
+                placeholder="2"
+                className="studio-input mt-1 font-mono"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                  {tr("paperlesspaper Modell", "paperlesspaper Model")}
+                </label>
+                <select
+                  value={newModel}
+                  onChange={(e) => handleModelChange(e.target.value as "epd13" | "epd7")}
+                  className="studio-input mt-1"
+                >
+                  <option value="epd13">OpenPaper L (13.3")</option>
+                  <option value="epd7">OpenPaper 7 (7.3")</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                  {tr("Ausrichtung", "Orientation")}
+                </label>
+                <select
+                  value={newOrient}
+                  onChange={(e) =>
+                    setNewOrient(e.target.value as "portrait" | "landscape" | "auto")
+                  }
+                  className="studio-input mt-1"
+                >
+                  <option value="portrait">{tr("Hochformat", "Portrait")}</option>
+                  <option value="landscape">{tr("Querformat", "Landscape")}</option>
+                  <option value="auto">{tr("Auto (Sensor)", "Auto (Sensor)")}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="studio-subcard p-3.5">
+              <FrameColorPicker
+                model={newModel}
+                value={newFrameColor}
+                onChange={setNewFrameColor}
+              />
+            </div>
+
+            {createError && (
+              <div className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
+                {createError}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-1 text-stone-500 hover:bg-stone-100 dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+                className="studio-btn-secondary"
               >
-                <X className="h-5 w-5" />
+                {tr("Abbrechen", "Cancel")}
+              </button>
+              <button type="submit" disabled={creating} className="studio-btn-primary">
+                {creating ? tr("Füge hinzu…", "Adding…") : tr("Hinzufügen", "Add Frame")}
               </button>
             </div>
-
-            <div className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Rahmenname", "Frame Name")}
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={newName}
-                  onChange={(e) => {
-                    setNewName(e.target.value);
-                    if (!newSlug) {
-                      setNewSlug(
-                        e.target.value
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, "-")
-                          .replace(/(^-|-$)/g, "")
-                          .slice(0, 16)
-                      );
-                    }
-                  }}
-                  placeholder={tr("z. B. Wohnzimmer Querformat", "e.g. Living Room Landscape")}
-                  className="studio-input mt-1"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                  {tr("Kurz-Adresse (z. B. 2 oder buero)", "Short URL Name (e.g. 2 or office)")}
-                </label>
-                <input
-                  required
-                  pattern="[a-zA-Z0-9-]+"
-                  type="text"
-                  value={newSlug}
-                  onChange={(e) => setNewSlug(e.target.value)}
-                  placeholder="2"
-                  className="studio-input mt-1 font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                    {tr("paperlesspaper Modell", "paperlesspaper Model")}
-                  </label>
-                  <select
-                    value={newModel}
-                    onChange={(e) => handleModelChange(e.target.value as "epd13" | "epd7")}
-                    className="studio-input mt-1"
-                  >
-                    <option value="epd13">OpenPaper L (13.3")</option>
-                    <option value="epd7">OpenPaper 7 (7.3")</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-                    {tr("Ausrichtung", "Orientation")}
-                  </label>
-                  <select
-                    value={newOrient}
-                    onChange={(e) =>
-                      setNewOrient(e.target.value as "portrait" | "landscape" | "auto")
-                    }
-                    className="studio-input mt-1"
-                  >
-                    <option value="portrait">{tr("Hochformat", "Portrait")}</option>
-                    <option value="landscape">{tr("Querformat", "Landscape")}</option>
-                    <option value="auto">{tr("Auto (Sensor)", "Auto (Sensor)")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="studio-subcard p-3.5">
-                <FrameColorPicker
-                  model={newModel}
-                  value={newFrameColor}
-                  onChange={setNewFrameColor}
-                />
-              </div>
-
-              {createError && (
-                <div className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
-                  {createError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="studio-btn-secondary"
-                >
-                  {tr("Abbrechen", "Cancel")}
-                </button>
-                <button type="submit" disabled={creating} className="studio-btn-primary">
-                  {creating ? tr("Füge hinzu…", "Adding…") : tr("Hinzufügen", "Add Frame")}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
