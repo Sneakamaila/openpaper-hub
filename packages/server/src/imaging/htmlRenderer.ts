@@ -62,7 +62,6 @@ export class HtmlRenderer {
             "--disable-lcd-text",
             "--font-render-hinting=medium",
             "--no-first-run",
-            "--no-zygote",
           ],
         })
         .then(async (b) => {
@@ -111,25 +110,7 @@ export class HtmlRenderer {
     }
   }
 
-  async renderHtmlToPng(html: string, width: number, height: number): Promise<Buffer> {
-    return this.withBrowserPage(async (page) => {
-      await page.setViewportSize({ width, height });
-      await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
-      await page.evaluate(() => document.fonts?.ready);
-      return await page.screenshot({
-        type: "png",
-        fullPage: false,
-        omitBackground: false,
-      });
-    });
-  }
-
-  async close(): Promise<void> {
-    this.closed = true;
-    if (this.idleTimer) {
-      clearTimeout(this.idleTimer);
-      this.idleTimer = null;
-    }
+  private async resetBrowser(): Promise<void> {
     const pending = this.launchPromise;
     this.launchPromise = null;
     if (pending) {
@@ -142,5 +123,44 @@ export class HtmlRenderer {
       this.browser = null;
       await b.close().catch(() => undefined);
     }
+  }
+
+  async renderHtmlToPng(html: string, width: number, height: number): Promise<Buffer> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await this.withBrowserPage(async (page) => {
+          await page.setViewportSize({ width, height });
+          await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
+          await page.evaluate(() => document.fonts?.ready);
+          await page.evaluate(
+            () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          );
+          return await page.screenshot({
+            type: "png",
+            fullPage: false,
+            omitBackground: false,
+          });
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isTransient =
+          /captureScreenshot|Protocol error|Target closed|Session closed/i.test(msg);
+        if (attempt === 0 && isTransient && !this.closed) {
+          await this.resetBrowser();
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error("Unreachable");
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    await this.resetBrowser();
   }
 }
