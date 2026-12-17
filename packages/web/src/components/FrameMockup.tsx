@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   DISPLAY_PROFILES,
   FRAME_COLOR_CATALOG,
@@ -12,6 +12,7 @@ import { useI18n } from "../i18n";
 interface FrameMockupProps {
   device: DeviceDto;
   cacheBust?: string | number;
+  hasModules?: boolean;
   size?: "hero" | "card";
   mode?: "sim" | "orig";
   frameColorOverride?: FrameColorId;
@@ -23,6 +24,7 @@ interface FrameMockupProps {
 export const FrameMockup: React.FC<FrameMockupProps> = ({
   device,
   cacheBust,
+  hasModules = true,
   size = "card",
   mode = "sim",
   frameColorOverride,
@@ -73,6 +75,13 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
   const src = `/api/devices/${device.id}/preview/${endpoint}?t=${encodeURIComponent(
     String(cacheBust ?? device.renderCache?.etag ?? "init")
   )}`;
+
+  const [imgError, setImgError] = useState(false);
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
+  const showStandby = !hasModules || imgError;
 
   const cacheMatchesSelection =
     Boolean(device.renderCache) &&
@@ -150,12 +159,58 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
         >
           {/* 45-degree beveled white cutout edge & recessed Spectra-6 E-Ink panel (#A0AAB3) */}
           <div className="relative h-full w-full overflow-hidden bg-[#a0aab3] shadow-[inset_0_2px_5px_rgba(0,0,0,0.34),0_0_0_2px_rgba(255,255,255,0.92)]">
-            <img
-              src={src}
-              alt={`${device.name} (${profile.shortName})`}
-              className="h-full w-full object-contain"
-              loading="lazy"
-            />
+            {showStandby ? (
+              <div className="flex h-full w-full select-none flex-col items-center justify-center p-4 text-center">
+                <div className="mb-2.5 flex items-center gap-1" aria-hidden="true">
+                  {[
+                    "#171a21",
+                    "#e6eaee",
+                    "#b91c1c",
+                    "#ca8a04",
+                    "#1d4ed8",
+                    "#15803d",
+                  ].map((hex) => (
+                    <span
+                      key={hex}
+                      style={{ backgroundColor: hex }}
+                      className={`rounded-[1px] border border-black/30 ${
+                        size === "hero" ? "h-2 w-3" : "h-1.5 w-2"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div
+                  className={`font-bold tracking-tight text-stone-900/80 ${
+                    size === "hero" ? "text-xs sm:text-[13px]" : "text-[10px]"
+                  }`}
+                >
+                  {!hasModules
+                    ? tr("Keine Anzeige aktiv", "No screen active")
+                    : tr("Vorschau nicht verfügbar", "Preview unavailable")}
+                </div>
+                {size === "hero" && (
+                  <p className="mt-1.5 max-w-[85%] text-[10.5px] leading-snug text-stone-800/70">
+                    {!hasModules
+                      ? tr(
+                          "Lege unter „Anzeigen“ dein erstes Modul an.",
+                          "Create your first screen under Screens."
+                        )
+                      : tr(
+                          "Klicke unten auf „Jetzt aktualisieren“.",
+                          "Click Refresh now below to render."
+                        )}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <img
+                src={src}
+                alt={`${device.name} (${profile.shortName})`}
+                onError={() => setImgError(true)}
+                className="h-full w-full object-contain"
+                loading="lazy"
+              />
+            )}
             {/* Subtle UV70 anti-glare museum glass sheen */}
             <div
               aria-hidden="true"

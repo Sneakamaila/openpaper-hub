@@ -251,7 +251,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
           <button
             type="button"
             onClick={() => void handleRender()}
-            disabled={rendering}
+            disabled={rendering || modules.length === 0}
             className="studio-btn-primary"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${rendering ? "animate-spin" : ""}`} />
@@ -272,13 +272,15 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 : tr("Nächstes Motiv", "Next Screen")}
             </button>
           )}
-          <a
-            href={`/api/devices/${device.id}/preview/image.bmp`}
-            className="studio-btn-secondary"
-          >
-            <Download className="h-3.5 w-3.5" />
-            {tr("Bild laden", "Download BMP")}
-          </a>
+          {modules.length > 0 && device.renderCache && (
+            <a
+              href={`/api/devices/${device.id}/preview/image.bmp`}
+              className="studio-btn-secondary"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {tr("Bild laden", "Download BMP")}
+            </a>
+          )}
         </div>
       </div>
 
@@ -322,6 +324,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               <div className="gallery-stage flex flex-col items-center justify-center rounded-2xl border border-stone-200/80 p-5 sm:p-6 dark:border-white/[0.08]">
                 <FrameMockup
                   device={device}
+                  hasModules={modules.length > 0}
                   size="hero"
                   modelOverride={model}
                   frameColorOverride={frameColor}
@@ -330,6 +333,13 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                   }
                   cacheBust={bust}
                 />
+              </div>
+            ) : modules.length === 0 || !device.renderCache ? (
+              <div className="studio-subcard p-6 text-center text-xs text-stone-500 dark:text-zinc-400">
+                {tr(
+                  "Noch keine Vorschau vorhanden — lege zuerst eine Anzeige an.",
+                  "No preview available yet — create a screen first."
+                )}
               </div>
             ) : (
               <EInkPreview

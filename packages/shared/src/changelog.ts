@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.6",
+    date: "2026-12-17",
+    title: {
+      de: "Sauberer Leer-Zustand im Rahmen & Standby-Schutz für Firmware-Abrufe",
+      en: "Clean Frame Empty-State Placeholder & Firmware Standby Fallback BMP",
+    },
+    summary: {
+      de: "Verhindert defekte Bildsymbole auf Dashboard und Detailseite, wenn noch keine oder keine aktiven Anzeigen mehr existieren, und liefert echten Rahmen in diesem Zustand automatisch eine saubere Standby-Grafik aus.",
+      en: "Replaces broken-image icons in the Web UI with a matte E-Ink standby screen when no screens are configured and serves a valid 4-bit Spectra-6 standby BMP on firmware wakeups.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Matte E-Ink Standby-Ansicht im Rahmen: Statt eines kaputten Bild-Platzhalters zeigt die Rahmenvorschau jetzt eine saubere Standby-Tafel mit direktem ‚Anzeige anlegen‘-Button (ohne 404-Fehler).",
+        en: "Authentic E-Ink standby screen inside FrameMockup: replaces broken image icons and 404 errors with a matte standby panel and a direct 'Create Screen' CTA.",
+      },
+      {
+        tag: "improved",
+        de: "Firmware-Standby-Schutz: Wenn ein OpenPaper-Rahmen bei 0 angelegten Anzeigen aufwacht, liefert /d/:slug/i.bmp eine gecachte Spectra-6 Standby-Karte (inkl. 304 ETag) statt HTTP 500.",
+        en: "Graceful firmware standby BMP: when a real frame wakes up with 0 configured screens, /d/:slug/i.bmp serves a cached Spectra-6 standby card with ETag/304 support instead of throwing HTTP 500.",
+      },
+      {
+        tag: "fix",
+        de: "Sauberes Aufräumen beim Modul-Löschen & automatisches Vorab-Rendering beim Anlegen der ersten neuen Anzeige.",
+        en: "Cleans up pinned/cached device references on module deletion and triggers background pre-rendering as soon as the first new screen is created.",
+      },
+    ],
+  },
+  {
     version: "v0.4.5",
     date: "2026-12-17",
     title: {
@@ -69,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Vorlagen-Auswahl nach Kategorien sortiert & angepasste Untertitel in „Anzeigen & Studio“, „Zeitpläne & Rotation“ sowie „System & Einrichtung“.",
         en: "Template picker grouped cleanly by category alongside updated subtitles across Screens & Studio, Schedules & Rotation, and System & Setup.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.3",
-    date: "2026-12-16",
-    title: {
-      de: "Aufgeräumte Dashboard-Kopfzeile, Deep-Sleep-Status & ruhiges Layout",
-      en: "Cleaner Header, Honest Sleep Status Badge & Zero-Shift Layout Polish",
-    },
-    summary: {
-      de: "Entfernt irreführende Online-Punkte sowie überflüssige Untertitel, verhindert das Springen beim Erscheinen von Browser-Scrollbars und löst die Rahmen-Info-Box optisch aus dem Rahmenschatten.",
-      en: "Replaces misleading online indicators with honest check-in timestamps, declutters subtitles, eliminates horizontal jumps when scrollbars appear, and separates the frame placard from the drop shadow.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Realistischer Abruf-Status: Neutrales Uhr-Symbol mit ‚Letzter Abruf · vor …‘ statt grünem Online-Punkt — passend zum Batterie-Deep-Sleep.",
-        en: "Honest battery check-in badge: neutral clock icon with 'Last check-in · …' instead of a misleading green online dot during Deep Sleep.",
-      },
-      {
-        tag: "fix",
-        de: "Kein Layout-Springen durch Scrollbars: Stabile Scrollbar-Rinne (`scrollbar-gutter: stable`) hält Seitenwechsel zwischen kurzen und langen Tabs exakt an Ort und Stelle.",
-        en: "Zero-jump scrollbars: `scrollbar-gutter: stable` with thin subtle scrollbars keeps tab transitions completely steady.",
-      },
-      {
-        tag: "improved",
-        de: "Ausbalancierter Header & schärfere Rahmen-Plakette: Zweistufige Wortmarke ‚OpenPaper Hub‘, exakt zentrierte Desktop-Navigation, klickbare Versions-Anzeige rechts neben der Sprachwahl, entfernte Untertitel sowie größerer Abstand zum Rahmenschatten.",
-        en: "Balanced header & crisp frame placard: two-tone 'OpenPaper Hub' wordmark, mathematically centered desktop navigation, clickable version pill beside the language toggle, streamlined headings, and clearer separation below the frame drop shadow.",
       },
     ],
   },

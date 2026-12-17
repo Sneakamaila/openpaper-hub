@@ -600,6 +600,13 @@ export class HubRepository {
         this.invalidateDeviceRenderCache(r.device_id);
       }
 
+      this.db
+        .prepare(
+          "UPDATE devices SET pinned_module_instance_id = NULL, pinned_until = NULL, updated_at = ? WHERE pinned_module_instance_id = ?"
+        )
+        .run(new Date().toISOString(), id);
+      this.invalidateRenderCachesUsingModule(id);
+
       const res = this.db.prepare("DELETE FROM module_instances WHERE id = ?").run(id);
       deleted = res.changes > 0;
     })();

@@ -67,6 +67,7 @@ export function registerModuleApiRoutes(
       ...parsed.data.ditherSettings,
     });
 
+    const hadModulesBefore = repo.listModuleInstanceRows().length > 0;
     const created = repo.createModuleInstance(parsed.data, encrypted, dither);
     repo.addSystemLog({
       level: "info",
@@ -74,6 +75,16 @@ export function registerModuleApiRoutes(
       message: `Module instance created: ${created.name} (${created.plugin_id})`,
       details: { moduleInstanceId: created.id },
     });
+
+    // Trigger non-blocking initial render for devices when coming from a 0-module empty state
+    if (!hadModulesBefore) {
+      for (const dev of repo.listDeviceRows()) {
+        if (!repo.getRenderCache(dev.id)) {
+          void renderService.ensureDeviceRendered(dev.id, false).catch(() => undefined);
+        }
+      }
+    }
+
     const dto = repo.rowToModuleDto(created);
     dto.config = secrets.maskPluginConfig(dto.config, plugin.manifest.fields);
     return reply.code(201).send(dto);

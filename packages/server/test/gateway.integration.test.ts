@@ -194,4 +194,73 @@ describe("Device Gateway & Management API integration", () => {
     expect(fs.existsSync(cache!.bmp_path)).toBe(true);
     expect(fs.statSync(cache!.bmp_path).size).toBe(960118);
   }, 60_000);
+
+  it("clears pin & cache on module deletion and serves valid 4-bit standby BMP when 0 modules exist", async () => {
+    const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-empty-"));
+    const entry: { ctx?: OpenPaperAppContext; dirs: string[] } = { dirs: [tmpCfg] };
+    cleanupQueue.push(entry);
+
+    const ctx = await buildOpenPaperApp({
+      configDir: tmpCfg,
+      mediaDir: tmpCfg,
+      startWorker: false,
+    });
+    entry.ctx = ctx;
+
+    const device = ctx.repo.listDeviceRows()[0]!;
+    const seededMods = ctx.repo.listModuleInstanceRows();
+    expect(seededMods.length).toBeGreaterThanOrEqual(1);
+
+    // Pin seeded module first, then delete all modules
+    await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/devices/${device.id}`,
+      payload: { pinnedModuleInstanceId: seededMods[0]!.id },
+    });
+
+    for (const m of seededMods) {
+      const delRes = await ctx.app.inject({
+        method: "DELETE",
+        url: `/api/modules/${m.id}`,
+      });
+      expect(delRes.statusCode).toBe(200);
+    }
+
+    const listRes = await ctx.app.inject({ method: "GET", url: "/api/devices" });
+    const devicesAfter = listRes.json() as Array<{
+      id: string;
+      renderCache: unknown;
+      pinnedModuleInstanceId: string | null;
+      activeModuleInstanceId: string | null;
+    }>;
+    expect(devicesAfter[0]!.renderCache).toBeNull();
+    expect(devicesAfter[0]!.pinnedModuleInstanceId).toBeNull();
+    expect(devicesAfter[0]!.activeModuleInstanceId).toBeNull();
+
+    const previewRes = await ctx.app.inject({
+      method: "GET",
+      url: `/api/devices/${device.id}/preview/sim.png`,
+    });
+    expect(previewRes.statusCode).toBe(404);
+
+    // Real firmware gateway request must succeed with cached 4-bit standby BMP + ETag + 304 support
+    const gw1 = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+    });
+    expect(gw1.statusCode).toBe(200);
+    expect(gw1.headers["etag"]).toBeTruthy();
+    expect(Number(gw1.headers["x-openpaper-sleep-seconds"])).toBeGreaterThanOrEqual(60);
+    const header = parse4BitBmpHeader(gw1.rawPayload);
+    expect(header.width).toBe(1200);
+    expect(header.height).toBe(1600);
+    expect(gw1.rawPayload.length).toBe(960118);
+
+    const gw2 = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+      headers: { "if-none-match": gw1.headers["etag"] as string },
+    });
+    expect(gw2.statusCode).toBe(304);
+  }, 60_000);
 });

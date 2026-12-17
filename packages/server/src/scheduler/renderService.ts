@@ -1,5 +1,7 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import {
   getLogicalDimensions,
   resolveDitherSettings,
@@ -13,6 +15,7 @@ import type { DeviceRow, HubRepository, RenderCacheRow } from "../db/repositorie
 import type { HtmlRenderer } from "../imaging/htmlRenderer.js";
 import { processImageToSpectra6 } from "../imaging/spectra6Pipeline.js";
 import type { PluginRegistry } from "../plugins/registry.js";
+import { escapeHtml } from "../plugins/utils/htmlHelpers.js";
 import type { SecretManager } from "../security/secrets.js";
 import {
   calculateNextWakeup,
@@ -280,6 +283,153 @@ export class RenderService {
       });
       throw err;
     }
+  }
+
+  async renderStandbyBmp(row: DeviceRow): Promise<{ bmpBuffer: Buffer; etag: string }> {
+    const dims = getLogicalDimensions(
+      row.model,
+      row.orientation_mode,
+      row.last_orientation,
+      row.landscape_rotation
+    );
+    const lang = this.repo.getLanguage();
+    const isEn = lang === "en";
+    const isSmall = Math.min(dims.logicalWidth, dims.logicalHeight) <= 500;
+    const nameHash = crypto.createHash("sha256").update(row.name).digest("hex").slice(0, 8);
+    const base = path.join(
+      this.cfg.rendersDir,
+      row.id,
+      `standby-${dims.orientation}-${dims.logicalWidth}x${dims.logicalHeight}-${lang}-${nameHash}`
+    );
+    const bmpPath = `${base}.bmp`;
+    const etagPath = `${base}.etag`;
+
+    if (fs.existsSync(bmpPath) && fs.existsSync(etagPath)) {
+      const cachedEtag = fs.readFileSync(etagPath, "utf8").trim();
+      if (cachedEtag) {
+        return { bmpBuffer: fs.readFileSync(bmpPath), etag: cachedEtag };
+      }
+    }
+
+    const titleText = isEn ? "No screen active" : "Keine Anzeige aktiv";
+    const hintText = isEn
+      ? "Open OpenPaper Hub -> Screens to create your first screen module."
+      : "Lege im OpenPaper Hub unter „Anzeigen“ dein erstes Modul an.";
+    const pad = isSmall ? 24 : 56;
+    const swatches = ["#000000", "#FFFFFF", "#FF0000", "#FFFF00", "#0000FF", "#00FF00"];
+
+    const html = `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${dims.logicalWidth}px;
+    height: ${dims.logicalHeight}px;
+    background: #FFFFFF;
+    color: #000000;
+    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
+    overflow: hidden;
+  }
+  .wrap {
+    width: 100%;
+    height: 100%;
+    padding: ${pad}px;
+    display: flex;
+  }
+  .card {
+    width: 100%;
+    height: 100%;
+    border: ${isSmall ? 3 : 5}px solid #000000;
+    padding: ${isSmall ? 24 : 52}px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 2px solid #000000;
+    padding-bottom: ${isSmall ? 12 : 20}px;
+    font-size: ${isSmall ? 14 : 22}px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .center {
+    text-align: center;
+    padding: ${isSmall ? "12px 0" : "24px 0"};
+  }
+  h1 {
+    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
+    font-size: ${isSmall ? 28 : 54}px;
+    font-weight: 900;
+    line-height: 1.15;
+    margin-bottom: ${isSmall ? 12 : 22}px;
+  }
+  p {
+    font-size: ${isSmall ? 15 : 26}px;
+    line-height: 1.45;
+    max-width: 82%;
+    margin: 0 auto;
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: ${isSmall ? 8 : 14}px;
+    padding-top: ${isSmall ? 12 : 20}px;
+    border-top: 2px solid #000000;
+  }
+  .swatch {
+    height: ${isSmall ? 14 : 24}px;
+    border: 2px solid #000000;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top">
+        <span>OpenPaper Hub</span>
+        <span>${escapeHtml(row.name)}</span>
+      </div>
+      <div class="center">
+        <h1>${escapeHtml(titleText)}</h1>
+        <p>${escapeHtml(hintText)}</p>
+      </div>
+      <div class="swatches">
+        ${swatches.map((hex) => `<div class="swatch" style="background:${hex};"></div>`).join("")}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const svgFallback = `<svg width="${dims.logicalWidth}" height="${dims.logicalHeight}" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100%" height="100%" fill="#FFFFFF"/>
+  <rect x="${pad}" y="${pad}" width="${dims.logicalWidth - pad * 2}" height="${dims.logicalHeight - pad * 2}" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+  <text x="${dims.logicalWidth / 2}" y="${Math.round(dims.logicalHeight * 0.44)}" text-anchor="middle" font-family="sans-serif" font-size="${isSmall ? 26 : 48}" font-weight="bold" fill="#000000">${escapeHtml(titleText)}</text>
+  <text x="${dims.logicalWidth / 2}" y="${Math.round(dims.logicalHeight * 0.53)}" text-anchor="middle" font-family="sans-serif" font-size="${isSmall ? 14 : 24}" fill="#000000">${escapeHtml(row.name)}</text>
+</svg>`;
+
+    const rawBuffer = this.htmlRenderer.isAvailable()
+      ? await this.htmlRenderer.renderHtmlToPng(html, dims.logicalWidth, dims.logicalHeight)
+      : await sharp(Buffer.from(svgFallback)).png().toBuffer();
+
+    const processed = await processImageToSpectra6(rawBuffer, {
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      physicalRotation: dims.needsRotation,
+      ditherSettings: resolveDitherSettings({ preset: "editorial-crisp" }),
+      fit: "cover",
+    });
+
+    writeFileAtomic(bmpPath, processed.bmpBuffer);
+    writeFileAtomic(etagPath, Buffer.from(processed.etag, "utf8"));
+    return { bmpBuffer: processed.bmpBuffer, etag: processed.etag };
   }
 
   async renderAdHocModulePreview(params: {

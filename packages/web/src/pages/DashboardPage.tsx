@@ -37,9 +37,11 @@ import { useI18n } from "../i18n";
 
 interface DashboardPageProps {
   devices: DeviceDto[];
+  hasModules: boolean;
   systemInfo: SystemInfoDto | null;
   onRefresh: () => Promise<void>;
   onOpenDevice: (deviceId: string) => void;
+  onOpenModules: () => void;
 }
 
 function getWifiBars(rssi: number | null): number {
@@ -71,9 +73,11 @@ const WifiSignalMeter: React.FC<{ rssi: number | null }> = ({ rssi }) => {
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   devices,
+  hasModules,
   systemInfo,
   onRefresh,
   onOpenDevice,
+  onOpenModules,
 }) => {
   const { lang, tr } = useI18n();
   const [renderingId, setRenderingId] = useState<string | null>(null);
@@ -312,36 +316,39 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         : tr("Wartet auf ersten Abruf", "Waiting for first check-in")}
                     </span>
 
-                    <div className="inline-flex shrink-0 rounded-lg border border-stone-300/80 bg-white/80 p-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.05]">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewMode("sim")}
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                          previewMode === "sim"
-                            ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                            : "text-stone-600 dark:text-zinc-400"
-                        }`}
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        E-Ink
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewMode("orig")}
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                          previewMode === "orig"
-                            ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                            : "text-stone-600 dark:text-zinc-400"
-                        }`}
-                      >
-                        <Eye className="h-3 w-3" />
-                        Original
-                      </button>
-                    </div>
+                    {hasModules && dev.renderCache && (
+                      <div className="inline-flex shrink-0 rounded-lg border border-stone-300/80 bg-white/80 p-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.05]">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("sim")}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
+                            previewMode === "sim"
+                              ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                              : "text-stone-600 dark:text-zinc-400"
+                          }`}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          E-Ink
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("orig")}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
+                            previewMode === "orig"
+                              ? "bg-stone-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                              : "text-stone-600 dark:text-zinc-400"
+                          }`}
+                        >
+                          <Eye className="h-3 w-3" />
+                          Original
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <FrameMockup
                     device={dev}
+                    hasModules={hasModules}
                     size="hero"
                     mode={previewMode}
                     cacheBust={dev.renderCache?.renderedAt ?? dev.renderCache?.etag ?? 1}
@@ -349,40 +356,55 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   />
 
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      disabled={renderingId === dev.id}
-                      onClick={() => void handleForceRender(dev.id)}
-                      className="studio-btn-primary"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
-                      />
-                      {renderingId === dev.id
-                        ? tr("Aktualisiere…", "Refreshing…")
-                        : tr("Jetzt aktualisieren", "Refresh now")}
-                    </button>
-                    {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                    {hasModules ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={renderingId === dev.id}
+                          onClick={() => void handleForceRender(dev.id)}
+                          className="studio-btn-primary"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
+                          />
+                          {renderingId === dev.id
+                            ? tr("Aktualisiere…", "Refreshing…")
+                            : tr("Jetzt aktualisieren", "Refresh now")}
+                        </button>
+                        {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                          <button
+                            type="button"
+                            disabled={rotatingId === dev.id}
+                            onClick={() => void handleRotateNext(dev.id)}
+                            className="studio-btn-secondary"
+                            title={tr("Zur nächsten Anzeige in der Rotation wechseln", "Advance to next screen in rotation")}
+                          >
+                            <SkipForward className="h-3.5 w-3.5" />
+                            {rotatingId === dev.id
+                              ? tr("Wechsle…", "Switching…")
+                              : tr("Nächstes Motiv", "Next Screen")}
+                          </button>
+                        )}
+                        {dev.renderCache && (
+                          <a
+                            href={`/api/devices/${dev.id}/preview/image.bmp`}
+                            className="studio-btn-secondary"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {tr("Bild laden", "Download BMP")}
+                          </a>
+                        )}
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        disabled={rotatingId === dev.id}
-                        onClick={() => void handleRotateNext(dev.id)}
-                        className="studio-btn-secondary"
-                        title={tr("Zur nächsten Anzeige in der Rotation wechseln", "Advance to next screen in rotation")}
+                        onClick={onOpenModules}
+                        className="studio-btn-primary"
                       >
-                        <SkipForward className="h-3.5 w-3.5" />
-                        {rotatingId === dev.id
-                          ? tr("Wechsle…", "Switching…")
-                          : tr("Nächstes Motiv", "Next Screen")}
+                        <Plus className="h-3.5 w-3.5" />
+                        {tr("Anzeige anlegen", "Create Screen")}
                       </button>
                     )}
-                    <a
-                      href={`/api/devices/${dev.id}/preview/image.bmp`}
-                      className="studio-btn-secondary"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      {tr("Bild laden", "Download BMP")}
-                    </a>
                   </div>
                 </div>
 
@@ -404,11 +426,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
-                        {tr("Aktive Anzeige:", "Active screen:")}{" "}
-                        <strong className="text-stone-900 dark:text-zinc-100">
-                          {dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet")}
-                        </strong>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 dark:text-zinc-400">
+                        <span>
+                          {tr("Aktive Anzeige:", "Active screen:")}{" "}
+                          <strong className="text-stone-900 dark:text-zinc-100">
+                            {hasModules
+                              ? (dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet"))
+                              : tr("Keine Anzeige angelegt", "No screens created")}
+                          </strong>
+                        </span>
+                        {!hasModules && (
+                          <button
+                            type="button"
+                            onClick={onOpenModules}
+                            className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            → {tr("Anzeigen", "Screens")}
+                          </button>
+                        )}
                       </p>
                       {dev.activeRotation && !dev.pinnedModuleInstanceId && (
                         <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-violet-500/10 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
@@ -584,6 +619,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <div className="gallery-stage flex shrink-0 items-center justify-center border-b border-stone-200/80 p-5 sm:w-[235px] sm:border-b-0 sm:border-r dark:border-white/[0.08]">
                   <FrameMockup
                     device={dev}
+                    hasModules={hasModules}
                     size="card"
                     cacheBust={dev.renderCache?.renderedAt ?? dev.renderCache?.etag ?? 1}
                   />
@@ -602,7 +638,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         </div>
                         <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
-                          {dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet")}
+                          {hasModules
+                            ? (dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet"))
+                            : tr("Keine Anzeige angelegt", "No screens created")}
                         </p>
                         {dev.activeRotation && !dev.pinnedModuleInstanceId && (
                           <p className="mt-0.5 inline-flex items-center gap-1 truncate text-[11px] font-semibold text-violet-700 dark:text-violet-300">
@@ -649,28 +687,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={renderingId === dev.id}
-                      onClick={() => void handleForceRender(dev.id)}
-                      className="studio-btn-primary"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
-                      />
-                      {renderingId === dev.id
-                        ? tr("Aktualisiere…", "Refreshing…")
-                        : tr("Aktualisieren", "Refresh")}
-                    </button>
-                    {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                    {hasModules ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={renderingId === dev.id}
+                          onClick={() => void handleForceRender(dev.id)}
+                          className="studio-btn-primary"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
+                          />
+                          {renderingId === dev.id
+                            ? tr("Aktualisiere…", "Refreshing…")
+                            : tr("Aktualisieren", "Refresh")}
+                        </button>
+                        {dev.activeRotation && !dev.pinnedModuleInstanceId && (
+                          <button
+                            type="button"
+                            disabled={rotatingId === dev.id}
+                            onClick={() => void handleRotateNext(dev.id)}
+                            className="studio-btn-secondary"
+                          >
+                            <SkipForward className="h-3.5 w-3.5" />
+                            {rotatingId === dev.id ? "…" : tr("Nächstes Motiv", "Next Screen")}
+                          </button>
+                        )}
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        disabled={rotatingId === dev.id}
-                        onClick={() => void handleRotateNext(dev.id)}
-                        className="studio-btn-secondary"
+                        onClick={onOpenModules}
+                        className="studio-btn-primary"
                       >
-                        <SkipForward className="h-3.5 w-3.5" />
-                        {rotatingId === dev.id ? "…" : tr("Nächstes Motiv", "Next Screen")}
+                        <Plus className="h-3.5 w-3.5" />
+                        {tr("Anzeige anlegen", "Create Screen")}
                       </button>
                     )}
                   </div>

@@ -201,18 +201,26 @@ export async function executeDeviceImageRequest(params: {
     repo.markScheduleRuleServed(plan.selection.ruleId, now.toISOString());
   }
 
-  const etag = cache?.etag ?? "empty";
+  const hasRenderedBmp = Boolean(cache && fs.existsSync(cache.bmp_path));
+  const standbyFallback = hasRenderedBmp
+    ? null
+    : await renderService.renderStandbyBmp(effectiveDeviceRow);
+
+  const etag = cache && hasRenderedBmp ? cache.etag : standbyFallback!.etag;
   const quotedEtag = `"${etag}"`;
   const clientTag = normalizeEtag(ifNoneMatch);
-  const isNotModified = Boolean(cache && clientTag && clientTag === etag);
+  const isNotModified = Boolean(clientTag && clientTag === etag);
 
   let bmpBuffer: Buffer | undefined;
   let status: 200 | 304 = 200;
 
   if (isNotModified) {
     status = 304;
-  } else if (cache && fs.existsSync(cache.bmp_path)) {
+  } else if (cache && hasRenderedBmp) {
     bmpBuffer = fs.readFileSync(cache.bmp_path);
+    status = 200;
+  } else if (standbyFallback) {
+    bmpBuffer = standbyFallback.bmpBuffer;
     status = 200;
   } else {
     throw new Error("Render-Cache für Gerät konnte nicht erstellt werden.");
