@@ -64,6 +64,22 @@ function normalizeEtag(val: string | undefined): string {
   return s;
 }
 
+function formatHttpDate(
+  isoOrDate: string | Date | null | undefined,
+  fallback: Date
+): string {
+  if (isoOrDate instanceof Date && !Number.isNaN(isoOrDate.getTime())) {
+    return isoOrDate.toUTCString();
+  }
+  if (typeof isoOrDate === "string" && isoOrDate.trim() !== "") {
+    const parsed = new Date(isoOrDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toUTCString();
+    }
+  }
+  return fallback.toUTCString();
+}
+
 function checkBasicAuth(
   req: FastifyRequest,
   reply: FastifyReply,
@@ -130,6 +146,7 @@ export async function executeDeviceImageRequest(params: {
 }): Promise<{
   status: 200 | 304;
   quotedEtag: string;
+  lastModified: string;
   sleepSeconds: number;
   nextWakeAt: string;
   bmpBuffer?: Buffer;
@@ -222,6 +239,14 @@ export async function executeDeviceImageRequest(params: {
 
   const etag = cache && hasRenderedBmp ? cache.etag : standbyFallback!.etag;
   const quotedEtag = `"${etag}"`;
+  // Always emit a non-empty RFC 7231 Last-Modified header alongside ETag.
+  // Prevents a cache deadlock in paperlesspaper-firmware-offline (v0.1.41)
+  // where an empty Last-Modified matches a cleared settings.lastModified ("" == "")
+  // after download errors or battery swaps.
+  const lastModified = formatHttpDate(
+    cache && hasRenderedBmp ? cache.rendered_at : now,
+    now
+  );
   const clientTag = normalizeEtag(ifNoneMatch);
   const isNotModified = Boolean(clientTag && clientTag === etag);
 
@@ -300,6 +325,7 @@ export async function executeDeviceImageRequest(params: {
   return {
     status,
     quotedEtag,
+    lastModified,
     sleepSeconds: plan.sleepSeconds,
     nextWakeAt,
     bmpBuffer,
@@ -337,6 +363,7 @@ export async function runSimulatedWakeup(params: {
 
   const headers: Record<string, string> = {
     ETag: res.quotedEtag,
+    "Last-Modified": res.lastModified,
     "X-OpenPaper-Sleep-Seconds": String(res.sleepSeconds),
     "Cache-Control": "no-cache",
   };
@@ -392,6 +419,7 @@ export function registerDeviceGatewayRoutes(
 
       reply
         .header("ETag", res.quotedEtag)
+        .header("Last-Modified", res.lastModified)
         .header("X-OpenPaper-Sleep-Seconds", String(res.sleepSeconds))
         .header("Cache-Control", "no-cache");
 

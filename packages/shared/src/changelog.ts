@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.9",
+    date: "2026-12-17",
+    title: {
+      de: "Automatische Wiederherstellung nach Rahmen-Downloadfehlern & Batteriewechseln",
+      en: "Automatic Recovery After Frame Download Errors & Battery Swaps",
+    },
+    summary: {
+      de: "Der Bild-Gateway-Endpunkt /d/:slug/i.bmp sendet ab sofort immer einen gültigen Last-Modified-Header zusammen mit dem ETag, um einen Cache-Deadlock in der OpenPaper Offline-Firmware (v0.1.41) dauerhaft zu beheben.",
+      en: "The image gateway endpoint /d/:slug/i.bmp now always sends a valid Last-Modified header alongside ETag to eliminate a cache-skip deadlock in the OpenPaper offline firmware (v0.1.41).",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Behebung des „Picture download failed“-Stillstands: Nach einem früheren Ladefehler oder Batteriewechsel löscht die Firmware ihr EEPROM-ETag-Feld. Ohne Last-Modified-Header wertete die Firmware den Vergleich als ‚unverändert‘ und lud das Bild nicht mehr herunter — jetzt erholt sich der Rahmen automatisch beim nächsten Aufwachen.",
+        en: "Fixes permanent 'Picture download failed' lockups: after any prior error or battery swap, firmware v0.1.41 clears its EEPROM validator and mistakenly treated an omitted Last-Modified header as a match. Emitting Last-Modified unblocks affected frames on the next wakeup.",
+      },
+      {
+        tag: "improved",
+        de: "Vollständige 304-Cache- & Telemetrie-Kompatibilität: Unveränderte Aufrufe beantworten Anfragen weiterhin sparsam per If-None-Match (HTTP 304) inklusive konsistenter Header auch in der Abruf-Simulation.",
+        en: "Full 304 cache & telemetry parity: unchanged wakeups still short-circuit via If-None-Match (HTTP 304) with consistent headers across live gateway responses and wakeup simulations.",
+      },
+    ],
+  },
+  {
     version: "v0.4.8",
     date: "2026-12-17",
     title: {
@@ -59,35 +83,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "fix",
         de: "Exaktes E-Ink Seitenverhältnis im Passepartout: Der Ausschnitt bildet 1200×1600 (3:4), 1600×1200 (4:3), 480×800 (3:5) und 800×480 (5:3) geometrisch exakt statt über breitenabhängiges Prozent-Padding ab.",
         en: "Mathematically exact screen cutout ratio inside the mat: renders true 3:4 / 4:3 (OpenPaper L) and 3:5 / 5:3 (OpenPaper 7) panel geometry instead of percentage-padding distortion.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.6",
-    date: "2026-12-17",
-    title: {
-      de: "Sauberer Leer-Zustand im Rahmen & Standby-Schutz für Firmware-Abrufe",
-      en: "Clean Frame Empty-State Placeholder & Firmware Standby Fallback BMP",
-    },
-    summary: {
-      de: "Verhindert defekte Bildsymbole auf Dashboard und Detailseite, wenn noch keine oder keine aktiven Anzeigen mehr existieren, und liefert echten Rahmen in diesem Zustand automatisch eine saubere Standby-Grafik aus.",
-      en: "Replaces broken-image icons in the Web UI with a matte E-Ink standby screen when no screens are configured and serves a valid 4-bit Spectra-6 standby BMP on firmware wakeups.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Matte E-Ink Standby-Ansicht im Rahmen: Statt eines kaputten Bild-Platzhalters zeigt die Rahmenvorschau jetzt eine saubere Standby-Tafel mit direktem ‚Anzeige anlegen‘-Button (ohne 404-Fehler).",
-        en: "Authentic E-Ink standby screen inside FrameMockup: replaces broken image icons and 404 errors with a matte standby panel and a direct 'Create Screen' CTA.",
-      },
-      {
-        tag: "improved",
-        de: "Firmware-Standby-Schutz: Wenn ein OpenPaper-Rahmen bei 0 angelegten Anzeigen aufwacht, liefert /d/:slug/i.bmp eine gecachte Spectra-6 Standby-Karte (inkl. 304 ETag) statt HTTP 500.",
-        en: "Graceful firmware standby BMP: when a real frame wakes up with 0 configured screens, /d/:slug/i.bmp serves a cached Spectra-6 standby card with ETag/304 support instead of throwing HTTP 500.",
-      },
-      {
-        tag: "fix",
-        de: "Sauberes Aufräumen beim Modul-Löschen & automatisches Vorab-Rendering beim Anlegen der ersten neuen Anzeige.",
-        en: "Cleans up pinned/cached device references on module deletion and triggers background pre-rendering as soon as the first new screen is created.",
       },
     ],
   },

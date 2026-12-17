@@ -86,6 +86,11 @@ describe("Device Gateway & Management API integration", () => {
     expect(etag).toBeTruthy();
     expect(etag.length).toBeLessThanOrEqual(32);
 
+    const lastModified = first.headers["last-modified"] as string;
+    expect(lastModified).toBeTruthy();
+    expect(lastModified).toMatch(/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/);
+    expect(lastModified.length).toBeLessThanOrEqual(128);
+
     const sleepSec = Number(first.headers["x-openpaper-sleep-seconds"]);
     expect(sleepSec).toBeGreaterThanOrEqual(60);
     expect(sleepSec).toBeLessThanOrEqual(86400);
@@ -109,6 +114,7 @@ describe("Device Gateway & Management API integration", () => {
     expect(second.statusCode).toBe(304);
     expect(second.rawPayload.length).toBe(0);
     expect(second.headers["etag"]).toBe(etag);
+    expect(second.headers["last-modified"]).toBe(lastModified);
     expect(Number(second.headers["x-openpaper-sleep-seconds"])).toBeGreaterThanOrEqual(60);
 
     // 3) Telemetry recorded in DB
@@ -418,5 +424,108 @@ describe("Device Gateway & Management API integration", () => {
     });
     expect(brokenRenderGw.statusCode).toBe(200);
     expect(brokenRenderGw.rawPayload.length).toBe(192118);
+  });
+
+  it("recovers cleanly from firmware v0.1.41 cleared lastModified state after errors or battery swaps", async () => {
+    const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-fw41-"));
+    const tmpMedia = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-fw41-med-"));
+    const entry: { ctx?: OpenPaperAppContext; dirs: string[] } = { dirs: [tmpCfg, tmpMedia] };
+    cleanupQueue.push(entry);
+
+    await sharp({
+      create: { width: 600, height: 800, channels: 3, background: { r: 210, g: 50, b: 40 } },
+    })
+      .jpeg()
+      .toFile(path.join(tmpMedia, "red.jpg"));
+
+    const ctx = await buildOpenPaperApp({
+      configDir: tmpCfg,
+      mediaDir: tmpMedia,
+      chromePath: null,
+      startWorker: false,
+    });
+    entry.ctx = ctx;
+
+    const device = ctx.repo.listDeviceRows()[0]!;
+    const modRes = await ctx.app.inject({
+      method: "POST",
+      url: "/api/modules",
+      payload: {
+        pluginId: "slideshow",
+        name: "Galerie Recovery",
+        config: { source: "local", fitMode: "cover" },
+      },
+    });
+    expect(modRes.statusCode).toBe(201);
+    const mod = modRes.json() as { id: string };
+
+    const rules = ctx.repo.listScheduleRulesForDevice(device.id);
+    await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/schedules/${rules[0]!.id}`,
+      payload: { moduleInstanceId: mod.id },
+    });
+
+    const assertFirmwareRecoveryHeaders = (res: {
+      statusCode: number;
+      headers: Record<string, unknown>;
+    }) => {
+      expect(res.statusCode).toBe(200);
+      const etag = String(res.headers["etag"] ?? "").trim();
+      const lastModified = String(res.headers["last-modified"] ?? "").trim();
+      expect(etag.length).toBeGreaterThan(0);
+      expect(lastModified.length).toBeGreaterThan(0);
+      expect(lastModified).toMatch(
+        /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/
+      );
+      expect(lastModified.length).toBeLessThanOrEqual(128);
+
+      // Firmware main.cpp lines 2291-2297 check when settings.lastModified === "":
+      // validator == settings.lastModified || lastMod == settings.lastModified
+      // An empty Last-Modified causes "" == "" to evaluate true and deadlock forever.
+      const validator = `etag:${etag}`;
+      expect(validator.length).toBeLessThanOrEqual(128);
+      expect(validator === "" || lastModified === "").toBe(false);
+    };
+
+    // 1) Active screen wakeup without If-None-Match (e.g. after error reset or battery swap)
+    const activeRes = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+    });
+    assertFirmwareRecoveryHeaders(activeRes);
+
+    // 2) Simulated wakeup endpoint also includes Last-Modified in returned headers
+    const simWakeRes = await ctx.app.inject({
+      method: "POST",
+      url: `/api/devices/${device.id}/simulate-wakeup`,
+      payload: {},
+    });
+    expect(simWakeRes.statusCode).toBe(200);
+    const simBody = simWakeRes.json() as {
+      httpStatus: number;
+      headers: Record<string, string>;
+    };
+    expect(simBody.httpStatus).toBe(200);
+    expect(simBody.headers["Last-Modified"]).toBeTruthy();
+    expect(simBody.headers["Last-Modified"]).toMatch(
+      /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/
+    );
+
+    // 3) Standby screen wakeup without If-None-Match after deleting all modules
+    for (const m of ctx.repo.listModuleInstanceRows()) {
+      const delRes = await ctx.app.inject({
+        method: "DELETE",
+        url: `/api/modules/${m.id}`,
+      });
+      expect(delRes.statusCode).toBe(200);
+    }
+
+    const standbyRes = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+    });
+    assertFirmwareRecoveryHeaders(standbyRes);
+    expect(standbyRes.rawPayload.length).toBe(960118);
   });
 });
