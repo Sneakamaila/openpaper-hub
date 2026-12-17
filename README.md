@@ -21,11 +21,18 @@ OpenPaper Hub replaces cloud dependencies with a fast, self-hosted controller en
 
 Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP NAS, Proxmox VE, Raspberry Pi, Portainer, Docker Desktop, or Unraid — and manage multiple frames, schedules, Spectra-6 calibration, and 11 built-in content modules from a responsive, bilingual (`DE` / `EN`) Web UI.
 
+<p align="center">
+  <img src="assets/screenshots/dashboard-hero-light.png" alt="OpenPaper Hub Dashboard — Realistic OpenPaper L frame simulation, battery and Wi-Fi telemetry, and 24-hour wakeup timeline" width="100%" />
+  <br />
+  <em>Simulated view of the OpenPaper Hub Web Studio showcasing a paperlesspaper OpenPaper L (13.3" Matte Black Grain, Portrait) with live Spectra-6 preview, battery &amp; Wi-Fi telemetry, and 24-hour wakeup timeline.</em>
+</p>
+
 ---
 
 ## Table of Contents
 
 - [Key Capabilities](#key-capabilities)
+- [Web Studio & Screenshots](#web-studio--screenshots)
 - [Built-in Modules](#built-in-modules)
 - [Quick Start (Docker)](#quick-start-docker)
   - [Option A: Docker Compose (Recommended)](#option-a-docker-compose-recommended)
@@ -59,6 +66,36 @@ Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP N
   - **Realistic Frame Simulation:** Switch live previews between **OpenPaper L** (`319×395×33 mm`, 8 official finishes incl. *Natural Maple*) and **OpenPaper 7** (`180×240 mm`, 3 solid ash wood finishes) with physical matboard proportions, cool slate panel reflectance, and glass sheen.
   - **Portrait, Landscape & Auto-Rotation:** Lossless `90°` / `270°` rotation transforms plus automatic adaptation to frame orientation sensor headers.
   - **Bilingual UI & Screens (`DE` / `EN`):** Switch dashboard copy and module rendering language simultaneously, backed by a 7-day rolling diagnostic log and one-click masked JSON config backups.
+
+---
+
+## Web Studio & Screenshots
+
+All views below are rendered directly from the OpenPaper Hub Web Studio using simulated device telemetry (`http://192.168.1.100:8765`, zero real hardware credentials or personal data).
+
+### Multi-Frame Control & Dark Mode (`OpenPaper L` + `OpenPaper 7`)
+
+Manage portrait and landscape hardware side by side with model-accurate wood/painted bezels, per-frame battery chemistry curves (`Alkaline` vs. `NiMH`), Wi-Fi signal strength, and instant `Next Screen` / `Quick Send` triggers.
+
+<p align="center">
+  <img src="assets/screenshots/dashboard-dark-multiframe.png" alt="OpenPaper Hub Dark Mode Multi-Frame Dashboard — OpenPaper L in Matte Black Grain Portrait and OpenPaper 7 in Solid Ash Landscape" width="100%" />
+</p>
+
+### Screens Studio & Interactive Spectra-6 Comparison
+
+Configure every plugin cleanly by category, switch between `epdoptimize` Spectra-6 color presets (*Automatic*, *Natural Photo*, *Vivid Photo*, *Text & Photo*, *Crisp Graphic*, *Poster Art*), and inspect the **E-Ink vs. Original** comparison slider before sending a single byte over Wi-Fi.
+
+<p align="center">
+  <img src="assets/screenshots/studio-preview.png" alt="OpenPaper Hub Screens Studio — Animal of the Day configuration, Spectra-6 presets, and interactive E-Ink vs Original comparison" width="100%" />
+</p>
+
+### Schedules, Multi-Module Rotation & Battery Budget
+
+Combine priority time windows (such as weekday morning weather briefings) with multi-module playlists (`Sequential` or anti-repeat `Shuffle`), quiet hours overnight, and a visual 24-hour wakeup budget timeline.
+
+<p align="center">
+  <img src="assets/screenshots/schedules-rotation.png" alt="OpenPaper Hub Schedules & Rotation — 24-hour wakeup timeline, morning weather rule, and daytime 4-screen rotation playlist" width="100%" />
+</p>
 
 ---
 
