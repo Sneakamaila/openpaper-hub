@@ -1,30 +1,69 @@
 import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
+import {
+  buildGenerativeCandidates,
+  type ConcreteGenerativeStyle,
+  type GenerativeArtStyle,
+} from "./generativeStudio.js";
+import { isLowVisualQualityArtwork } from "./imageQuality.js";
 
-export type ArtSource = "all" | "met" | "rijksmuseum" | "vam";
-export type ArtStylePreset =
+export type ArtSource =
+  | "modern-mix"
   | "all"
-  | "impressionism"
-  | "renaissance"
-  | "baroque-dutch"
-  | "romanticism"
-  | "ukiyo-e"
-  | "art-nouveau"
+  | "generative"
+  | "openverse"
+  | "unsplash"
+  | "cma"
+  | "met"
+  | "rijksmuseum"
+  | "vam";
+
+export type ArtStylePreset =
+  | "modern-curated"
+  | "bauhaus-geometric"
   | "modern-abstract"
-  | "portraits"
+  | "midcentury-minimal"
+  | "contemporary-photo"
+  | "street-pop"
+  | "posters-artdeco"
+  | "ukiyo-e"
   | "still-life-botanical"
   | "maritime-nature"
-  | "classical-ancient";
+  | "impressionism"
+  | "romanticism"
+  | "baroque-dutch"
+  | "renaissance"
+  | "portraits"
+  | "classical-ancient"
+  | "art-nouveau"
+  | "all";
 
-export type ArtworkType = "paintings" | "prints-drawings" | "posters-graphic" | "photography" | "all";
-export type ArtEpoch = "all" | "before-1500" | "1500-1700" | "1700-1850" | "1850-1910" | "after-1910";
+export type ArtworkType =
+  | "paintings"
+  | "prints-drawings"
+  | "posters-graphic"
+  | "photography"
+  | "all";
+
+export type ArtEpoch =
+  | "all"
+  | "before-1500"
+  | "1500-1700"
+  | "1700-1850"
+  | "1850-1910"
+  | "after-1910";
+
 export type ArtOrientationFilter = "prefer-matching" | "only-matching" | "all";
 export type ArtSelectionMode = "daily" | "rotate";
-export type ArtLayoutStyle = "museum-plaque" | "gallery-full" | "catalog-card" | "artwork-fullbleed";
+export type ArtLayoutStyle =
+  | "museum-plaque"
+  | "gallery-full"
+  | "catalog-card"
+  | "artwork-fullbleed";
 export type ArtFrameFit = "contain" | "cover";
 
 export interface ArtworkRecord {
   id: string;
-  source: "met" | "rijksmuseum" | "vam";
+  source: "generative" | "openverse" | "unsplash" | "cma" | "met" | "rijksmuseum" | "vam";
   museumName: string;
   museumShort: string;
   title: string;
@@ -44,36 +83,49 @@ export interface ArtworkRecord {
   tags?: string[];
   licenseLabel: string;
   licenseShort: string;
+  generativeSpec?: {
+    style: ConcreteGenerativeStyle;
+    seed: number;
+    editionNumber: number;
+  };
 }
 
 export interface ArtGalleryQueryConfig {
   source: ArtSource;
   stylePreset: ArtStylePreset;
+  generativeStyle?: GenerativeArtStyle;
   artworkType: ArtworkType;
   epoch: ArtEpoch;
   artistQuery: string;
   searchQuery: string;
   highlightsOnly: boolean;
   orientationFilter: ArtOrientationFilter;
+  studioBorderFilter?: boolean;
   selectionMode: ArtSelectionMode;
+  unsplashAccessKey?: string;
 }
 
 export interface FetchArtworkResult {
   artwork: ArtworkRecord | null;
+  fallbackCandidates: ArtworkRecord[];
   candidateCount: number;
   nextRecentIds: string[];
   relaxedNote?: string;
   errorReason?: string;
 }
 
-export type JsonFetcher = <T>(url: string, timeoutMs?: number) => Promise<T>;
+export type JsonFetcher = <T>(
+  url: string,
+  timeoutMs?: number,
+  headers?: Record<string, string>
+) => Promise<T>;
 
 export const EPOCH_RANGES: Record<Exclude<ArtEpoch, "all">, { from: number; to: number }> = {
   "before-1500": { from: -3000, to: 1500 },
   "1500-1700": { from: 1500, to: 1700 },
   "1700-1850": { from: 1700, to: 1850 },
   "1850-1910": { from: 1850, to: 1910 },
-  "after-1910": { from: 1910, to: 1960 },
+  "after-1910": { from: 1910, to: 2030 },
 };
 
 interface StyleProfile {
@@ -88,15 +140,152 @@ interface StyleProfile {
   vamObjectType?: string;
   vamCategoryId?: string;
   vamYearRange?: { from: number; to: number };
+  cmaQueries: string[];
+  cmaType?: string;
+  cmaAfterYear?: number;
+  openverseQueries: string[];
+  unsplashQuery: string;
 }
 
 export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
-  all: {
-    metQuery: "*",
-    metDepartmentId: 11,
+  "modern-curated": {
+    metQuery: "Kandinsky OR Mondrian OR abstract OR modernist",
+    metDateRange: { from: 1895, to: 1965 },
     rijksType: "painting",
-    vamCategoryId: "THES48917",
-    vamObjectType: "Painting",
+    rijksDescription: "abstract",
+    vamQuery: "modernist",
+    vamYearRange: { from: 1900, to: 1995 },
+    cmaQueries: ["Kandinsky", "Mondrian", "modern"],
+    cmaType: "Painting",
+    cmaAfterYear: 1895,
+    openverseQueries: ["modern abstract art", "kandinsky", "minimalist architecture"],
+    unsplashQuery: "modern abstract art colorful painting",
+  },
+  "bauhaus-geometric": {
+    metQuery: "bauhaus OR cubism OR geometric",
+    metDateRange: { from: 1905, to: 1965 },
+    rijksType: "print",
+    rijksDescription: "geometric",
+    vamQuery: "bauhaus",
+    vamYearRange: { from: 1910, to: 1975 },
+    cmaQueries: ["bauhaus", "geometric"],
+    cmaAfterYear: 1905,
+    openverseQueries: ["bauhaus", "mondrian", "kandinsky"],
+    unsplashQuery: "bauhaus geometric architecture color",
+  },
+  "modern-abstract": {
+    metQuery: "abstract OR cubism OR expressionism",
+    metDepartmentId: 21,
+    metDateRange: { from: 1900, to: 1965 },
+    rijksType: "painting",
+    rijksDescription: "abstract",
+    vamQuery: "abstract",
+    vamYearRange: { from: 1905, to: 1985 },
+    cmaQueries: ["abstract", "expressionism"],
+    cmaType: "Painting",
+    cmaAfterYear: 1900,
+    openverseQueries: ["abstract art", "modern art", "geometric abstract"],
+    unsplashQuery: "contemporary abstract painting vibrant",
+  },
+  "midcentury-minimal": {
+    metQuery: "minimalist OR color field OR constructivist",
+    metDateRange: { from: 1915, to: 1985 },
+    rijksType: "print",
+    rijksDescription: "design",
+    vamQuery: "modernist",
+    vamYearRange: { from: 1925, to: 1985 },
+    cmaQueries: ["minimal", "abstract"],
+    cmaAfterYear: 1915,
+    openverseQueries: ["minimalist art", "minimalist architecture", "geometric pattern"],
+    unsplashQuery: "minimalist modern design architecture",
+  },
+  "contemporary-photo": {
+    metQuery: "architecture OR urban",
+    metDefaultMedium: "Photographs",
+    metDateRange: { from: 1900, to: 1965 },
+    rijksType: "photograph",
+    vamQuery: "architecture photography",
+    vamObjectType: "Photograph",
+    cmaQueries: ["architecture", "city"],
+    cmaType: "Photograph",
+    cmaAfterYear: 1900,
+    openverseQueries: ["minimalist architecture", "colorful wall", "modern architecture"],
+    unsplashQuery: "minimalist contemporary architecture fine art",
+  },
+  "street-pop": {
+    metQuery: "poster OR lithograph OR graphic",
+    metDateRange: { from: 1890, to: 1975 },
+    rijksType: "print",
+    rijksDescription: "poster",
+    vamQuery: "pop art poster",
+    vamYearRange: { from: 1950, to: 2010 },
+    cmaQueries: ["poster", "print"],
+    cmaAfterYear: 1900,
+    openverseQueries: ["street art mural", "pop art", "colorful wall"],
+    unsplashQuery: "vibrant street art mural pop art",
+  },
+  "posters-artdeco": {
+    metQuery: "Art Deco OR poster OR exhibition",
+    metDateRange: { from: 1890, to: 1950 },
+    rijksType: "print",
+    rijksDescription: "poster",
+    vamQuery: "Art Deco poster",
+    vamObjectType: "Poster",
+    vamYearRange: { from: 1890, to: 1955 },
+    cmaQueries: ["poster", "art deco"],
+    cmaAfterYear: 1890,
+    openverseQueries: ["art deco", "modern poster", "mucha"],
+    unsplashQuery: "art deco architecture geometric pattern",
+  },
+  "art-nouveau": {
+    metQuery: "Art Nouveau OR poster OR Jugendstil",
+    metDateRange: { from: 1885, to: 1925 },
+    rijksType: "print",
+    rijksDescription: "poster",
+    vamQuery: "Art Nouveau",
+    vamObjectType: "Poster",
+    vamYearRange: { from: 1885, to: 1925 },
+    cmaQueries: ["Mucha", "Toulouse-Lautrec", "poster"],
+    cmaAfterYear: 1885,
+    openverseQueries: ["mucha", "klimt", "art deco"],
+    unsplashQuery: "art nouveau colorful stained glass pattern",
+  },
+  "ukiyo-e": {
+    metQuery: "Hokusai OR Hiroshige OR woodblock",
+    metDepartmentId: 6,
+    rijksType: "print",
+    rijksCreators: ["Hokusai", "Hiroshige", "Utamaro"],
+    vamQuery: "ukiyo-e",
+    vamObjectType: "Woodblock print",
+    cmaQueries: ["Hiroshige", "Hokusai", "woodblock"],
+    openverseQueries: ["japanese woodblock", "ukiyo-e"],
+    unsplashQuery: "japanese minimalist aesthetic mount fuji art",
+  },
+  "still-life-botanical": {
+    metQuery: "flowers OR still life",
+    metDepartmentId: 11,
+    metDefaultMedium: "Paintings",
+    rijksType: "painting",
+    rijksDescription: "still life",
+    vamQuery: "botanical flower",
+    vamObjectType: "Watercolour",
+    cmaQueries: ["still life flowers", "botanical"],
+    cmaType: "Painting",
+    openverseQueries: ["botanical art", "floral art"],
+    unsplashQuery: "minimalist botanical fine art photography",
+  },
+  "maritime-nature": {
+    metQuery: "sea OR marine OR mountain",
+    metDepartmentId: 11,
+    metDefaultMedium: "Paintings",
+    rijksType: "painting",
+    rijksDescription: "sea",
+    vamQuery: "marine sea ship",
+    vamObjectType: "Watercolour",
+    cmaQueries: ["sea", "marine landscape"],
+    cmaType: "Painting",
+    openverseQueries: ["ocean wave art", "mountain minimalist"],
+    unsplashQuery: "minimalist ocean landscape fine art",
   },
   impressionism: {
     metQuery: "Impressionism",
@@ -108,27 +297,11 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     vamQuery: "impressionist",
     vamObjectType: "Oil painting",
     vamYearRange: { from: 1865, to: 1925 },
-  },
-  renaissance: {
-    metQuery: "*",
-    metDepartmentId: 11,
-    metDefaultMedium: "Paintings",
-    metDateRange: { from: 1400, to: 1600 },
-    rijksType: "painting",
-    rijksDescription: "renaissance",
-    vamCategoryId: "THES48917",
-    vamObjectType: "Oil painting",
-    vamYearRange: { from: 1400, to: 1610 },
-  },
-  "baroque-dutch": {
-    metQuery: "Dutch",
-    metDepartmentId: 11,
-    metDefaultMedium: "Paintings",
-    metDateRange: { from: 1590, to: 1720 },
-    rijksType: "painting",
-    rijksCreators: ["Rembrandt", "Johannes Vermeer", "Frans Hals", "Jan Steen", "Jacob van Ruisdael"],
-    vamObjectType: "Oil painting",
-    vamYearRange: { from: 1600, to: 1725 },
+    cmaQueries: ["Monet", "Renoir", "Degas", "impression"],
+    cmaType: "Painting",
+    cmaAfterYear: 1860,
+    openverseQueries: ["monet painting", "impressionist painting"],
+    unsplashQuery: "colorful floral impressionist style painting",
   },
   romanticism: {
     metQuery: "landscape",
@@ -140,32 +313,45 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     vamQuery: "landscape",
     vamObjectType: "Watercolour",
     vamYearRange: { from: 1770, to: 1880 },
+    cmaQueries: ["romantic landscape", "Turner", "Friedrich"],
+    cmaType: "Painting",
+    openverseQueries: ["romanticism landscape painting", "dramatic clouds landscape"],
+    unsplashQuery: "dramatic misty mountain landscape fine art",
   },
-  "ukiyo-e": {
-    metQuery: "Hokusai OR Hiroshige OR woodblock",
-    metDepartmentId: 6,
-    rijksType: "print",
-    rijksCreators: ["Hokusai", "Hiroshige", "Utamaro"],
-    vamQuery: "ukiyo-e",
-    vamObjectType: "Woodblock print",
-  },
-  "art-nouveau": {
-    metQuery: "Art Nouveau OR poster OR Jugendstil",
-    metDateRange: { from: 1885, to: 1925 },
-    rijksType: "print",
-    rijksDescription: "poster",
-    vamQuery: "Art Nouveau",
-    vamObjectType: "Poster",
-    vamYearRange: { from: 1885, to: 1925 },
-  },
-  "modern-abstract": {
-    metQuery: "abstract OR cubism OR expressionism",
-    metDepartmentId: 21,
-    metDateRange: { from: 1900, to: 1945 },
+  "baroque-dutch": {
+    metQuery: "Dutch",
+    metDepartmentId: 11,
+    metDefaultMedium: "Paintings",
+    metDateRange: { from: 1590, to: 1720 },
     rijksType: "painting",
-    rijksDescription: "abstract",
-    vamQuery: "abstract",
-    vamYearRange: { from: 1905, to: 1960 },
+    rijksCreators: [
+      "Rembrandt",
+      "Johannes Vermeer",
+      "Frans Hals",
+      "Jan Steen",
+      "Jacob van Ruisdael",
+    ],
+    vamObjectType: "Oil painting",
+    vamYearRange: { from: 1600, to: 1725 },
+    cmaQueries: ["Rembrandt", "Dutch landscape", "Vermeer"],
+    cmaType: "Painting",
+    openverseQueries: ["vermeer", "rembrandt"],
+    unsplashQuery: "chiaroscuro fine art photography",
+  },
+  renaissance: {
+    metQuery: "*",
+    metDepartmentId: 11,
+    metDefaultMedium: "Paintings",
+    metDateRange: { from: 1400, to: 1600 },
+    rijksType: "painting",
+    rijksDescription: "renaissance",
+    vamCategoryId: "THES48917",
+    vamObjectType: "Oil painting",
+    vamYearRange: { from: 1400, to: 1610 },
+    cmaQueries: ["renaissance", "Botticelli", "Titian"],
+    cmaType: "Painting",
+    openverseQueries: ["renaissance painting", "botticelli"],
+    unsplashQuery: "italian architecture renaissance dome art",
   },
   portraits: {
     metQuery: "portrait",
@@ -175,24 +361,10 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     rijksDescription: "portrait",
     vamQuery: "portrait",
     vamObjectType: "Oil painting",
-  },
-  "still-life-botanical": {
-    metQuery: "flowers OR still life",
-    metDepartmentId: 11,
-    metDefaultMedium: "Paintings",
-    rijksType: "painting",
-    rijksDescription: "still life",
-    vamQuery: "botanical flower",
-    vamObjectType: "Watercolour",
-  },
-  "maritime-nature": {
-    metQuery: "sea OR marine OR mountain",
-    metDepartmentId: 11,
-    metDefaultMedium: "Paintings",
-    rijksType: "painting",
-    rijksDescription: "sea",
-    vamQuery: "marine sea ship",
-    vamObjectType: "Watercolour",
+    cmaQueries: ["portrait"],
+    cmaType: "Painting",
+    openverseQueries: ["klimt portrait", "modern portrait art"],
+    unsplashQuery: "colorful studio art portrait photography",
   },
   "classical-ancient": {
     metQuery: "*",
@@ -200,6 +372,20 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     rijksType: "sculpture",
     vamQuery: "classical antiquity sculpture",
     vamYearRange: { from: -2000, to: 600 },
+    cmaQueries: ["classical sculpture", "Greek marble"],
+    openverseQueries: ["marble statue", "ancient temple architecture"],
+    unsplashQuery: "minimalist white marble sculpture light",
+  },
+  all: {
+    metQuery: "*",
+    metDepartmentId: 11,
+    rijksType: "painting",
+    vamCategoryId: "THES48917",
+    vamObjectType: "Painting",
+    cmaQueries: ["modern", "landscape", "abstract"],
+    cmaType: "Painting",
+    openverseQueries: ["modern art", "abstract art", "minimalist architecture"],
+    unsplashQuery: "modern gallery fine art colorful",
   },
 };
 
@@ -214,6 +400,9 @@ export const RIJKS_CURATED_MASTERPIECES = [
 const MET_BASE = "https://collectionapi.metmuseum.org/public/collection";
 const RIJKS_SEARCH_BASE = "https://data.rijksmuseum.nl/search/collection";
 const VAM_BASE = "https://api.vam.ac.uk/v2";
+const CMA_BASE = "https://openaccess-api.clevelandart.org/api/artworks";
+const OPENVERSE_BASE = "https://api.openverse.org/v1/images";
+const UNSPLASH_BASE = "https://api.unsplash.com/search/photos";
 
 function cleanText(input: unknown): string {
   if (typeof input !== "string") return "";
@@ -274,7 +463,9 @@ function mapArtworkTypeToRijksType(artworkType: ArtworkType): string | undefined
   }
 }
 
-function mapArtworkTypeToVamFilter(artworkType: ArtworkType): { kwObjectType?: string; categoryId?: string } {
+function mapArtworkTypeToVamFilter(
+  artworkType: ArtworkType
+): { kwObjectType?: string; categoryId?: string } {
   switch (artworkType) {
     case "paintings":
       return { kwObjectType: "Oil painting", categoryId: "THES48917" };
@@ -286,6 +477,20 @@ function mapArtworkTypeToVamFilter(artworkType: ArtworkType): { kwObjectType?: s
       return { kwObjectType: "Photograph" };
     default:
       return { categoryId: "THES48917" };
+  }
+}
+
+function mapArtworkTypeToCmaType(artworkType: ArtworkType): string | undefined {
+  switch (artworkType) {
+    case "paintings":
+      return "Painting";
+    case "prints-drawings":
+    case "posters-graphic":
+      return "Print";
+    case "photography":
+      return "Photograph";
+    default:
+      return undefined;
   }
 }
 
@@ -318,7 +523,10 @@ export function buildMetSearchUrl(opts: MetSearchUrlOptions): string {
   return `${MET_BASE}/v1.1/search?${params.toString()}`;
 }
 
-export function parseMetObject(raw: Record<string, unknown>): ArtworkRecord | null {
+export function parseMetObject(
+  raw: Record<string, unknown>,
+  userSearchQuery?: string
+): ArtworkRecord | null {
   if (raw.isPublicDomain !== true) return null;
   const objectID = typeof raw.objectID === "number" ? raw.objectID : Number(raw.objectID);
   if (!Number.isFinite(objectID) || objectID <= 0) return null;
@@ -327,11 +535,34 @@ export function parseMetObject(raw: Record<string, unknown>): ArtworkRecord | nu
   const imageUrl = cleanText(raw.primaryImageSmall) || cleanText(raw.primaryImage);
   if (!title || !imageUrl) return null;
 
+  const medium = cleanText(raw.medium) || cleanText(raw.classification) || undefined;
+  const classification = cleanText(raw.classification) || undefined;
+  const objectName = cleanText(raw.objectName) || undefined;
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags
+        .map((t) => (t && typeof t === "object" ? cleanText((t as Record<string, unknown>).term) : ""))
+        .filter(Boolean)
+        .slice(0, 6)
+    : undefined;
+
+  if (
+    isLowVisualQualityArtwork({
+      title,
+      medium,
+      objectType: objectName,
+      classification,
+      tags,
+      userSearchQuery,
+    })
+  ) {
+    return null;
+  }
+
   const artist = cleanText(raw.artistDisplayName) || cleanText(raw.culture) || "Unknown Master";
   const artistBio = cleanText(raw.artistDisplayBio) || undefined;
-  const dateDisplay = cleanText(raw.objectDate) || (raw.objectBeginDate ? String(raw.objectBeginDate) : "");
+  const dateDisplay =
+    cleanText(raw.objectDate) || (raw.objectBeginDate ? String(raw.objectBeginDate) : "");
   const year = parseNumericYear(raw.objectBeginDate ?? raw.objectDate);
-  const medium = cleanText(raw.medium) || cleanText(raw.classification) || undefined;
   const styleOrDept =
     [cleanText(raw.department), cleanText(raw.period)].filter(Boolean).join(" · ") || undefined;
   const dimensions = cleanText(raw.dimensions) || undefined;
@@ -355,13 +586,6 @@ export function parseMetObject(raw: Record<string, unknown>): ArtworkRecord | nu
       }
     }
   }
-
-  const tags = Array.isArray(raw.tags)
-    ? raw.tags
-        .map((t) => (t && typeof t === "object" ? cleanText((t as Record<string, unknown>).term) : ""))
-        .filter(Boolean)
-        .slice(0, 6)
-    : undefined;
 
   return {
     id: `met-${objectID}`,
@@ -391,15 +615,18 @@ function hasRijksLang(node: Record<string, unknown>, aatSuffix: string): boolean
   const langs = node.language;
   if (!Array.isArray(langs)) return false;
   return langs.some(
-    (l) => l && typeof l === "object" && typeof (l as Record<string, unknown>).id === "string" &&
+    (l) =>
+      l &&
+      typeof l === "object" &&
+      typeof (l as Record<string, unknown>).id === "string" &&
       String((l as Record<string, unknown>).id).includes(aatSuffix)
   );
 }
 
-function pickLocalizedContent(
-  entries: Array<Record<string, unknown>>
-): string {
-  const withText = entries.filter((e) => typeof e.content === "string" && cleanText(e.content).length > 0);
+function pickLocalizedContent(entries: Array<Record<string, unknown>>): string {
+  const withText = entries.filter(
+    (e) => typeof e.content === "string" && cleanText(e.content).length > 0
+  );
   if (withText.length === 0) return "";
   // Prefer English (300388277), then Dutch (300388256), else first entry
   const en = withText.find((e) => hasRijksLang(e, "300388277"));
@@ -436,7 +663,8 @@ export function rewriteRijksIiifUrl(rawUrl: string): string {
 
 export function parseRijksmuseumLinkedArt(
   uri: string,
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  userSearchQuery?: string
 ): ArtworkRecord | null {
   const identifiedBy = Array.isArray(raw.identified_by)
     ? (raw.identified_by.filter((x) => x && typeof x === "object") as Array<Record<string, unknown>>)
@@ -448,7 +676,6 @@ export function parseRijksmuseumLinkedArt(
     uri.split("/").pop() ||
     "RM";
 
-  // Extract inline IIIF image and Rijksmuseum web URL
   const subjectOf = Array.isArray(raw.subject_of)
     ? (raw.subject_of.filter((x) => x && typeof x === "object") as Array<Record<string, unknown>>)
     : [];
@@ -478,7 +705,23 @@ export function parseRijksmuseumLinkedArt(
   const imageUrl = rewriteRijksIiifUrl(iiifRaw);
   if (!title || !imageUrl) return null;
 
-  // Artist extraction from produced_by
+  const referred = Array.isArray(raw.referred_to_by)
+    ? (raw.referred_to_by.filter((x) => x && typeof x === "object") as Array<Record<string, unknown>>)
+    : [];
+
+  const medium =
+    pickLocalizedContent(referred.filter((r) => hasClassification(r, "300435429"))) || undefined;
+
+  if (
+    isLowVisualQualityArtwork({
+      title,
+      medium,
+      userSearchQuery,
+    })
+  ) {
+    return null;
+  }
+
   const producedBy =
     raw.produced_by && typeof raw.produced_by === "object"
       ? (raw.produced_by as Record<string, unknown>)
@@ -512,23 +755,16 @@ export function parseRijksmuseumLinkedArt(
   }
   if (!artist) artist = "Unknown Master";
 
-  // Date & year
   const timespan =
     producedBy?.timespan && typeof producedBy.timespan === "object"
       ? (producedBy.timespan as Record<string, unknown>)
       : null;
-  const dateDisplay = timespan && Array.isArray(timespan.identified_by)
-    ? pickLocalizedContent(timespan.identified_by as Array<Record<string, unknown>>)
-    : "";
+  const dateDisplay =
+    timespan && Array.isArray(timespan.identified_by)
+      ? pickLocalizedContent(timespan.identified_by as Array<Record<string, unknown>>)
+      : "";
   const year = parseNumericYear(timespan?.begin_of_the_begin ?? dateDisplay);
 
-  // Medium, Dimensions, Description from referred_to_by
-  const referred = Array.isArray(raw.referred_to_by)
-    ? (raw.referred_to_by.filter((x) => x && typeof x === "object") as Array<Record<string, unknown>>)
-    : [];
-
-  const medium =
-    pickLocalizedContent(referred.filter((r) => hasClassification(r, "300435429"))) || undefined;
   const dimensions =
     pickLocalizedContent(referred.filter((r) => hasClassification(r, "300435430"))) || undefined;
 
@@ -544,7 +780,6 @@ export function parseRijksmuseumLinkedArt(
   );
   const description = pickLocalizedContent(descriptionCandidates) || undefined;
 
-  // Dimensions numeric aspect ratio
   let widthCm: number | undefined;
   let heightCm: number | undefined;
   if (Array.isArray(raw.dimension)) {
@@ -586,7 +821,8 @@ export function parseRijksmuseumLinkedArt(
 export function parseVamRecord(
   summary: Record<string, unknown>,
   detail?: Record<string, unknown> | null,
-  iiifInfo?: { width?: number; height?: number } | null
+  iiifInfo?: { width?: number; height?: number } | null,
+  userSearchQuery?: string
 ): ArtworkRecord | null {
   const sys = cleanText(summary.systemNumber);
   const imageId = cleanText(summary._primaryImageId);
@@ -602,6 +838,21 @@ export function parseVamRecord(
     : "";
   const title = detailTitle || cleanText(summary._primaryTitle);
   if (!title) return null;
+
+  const objectType = cleanText(summary.objectType) || undefined;
+  const medium =
+    cleanText(rec?.materialsAndTechniques) || objectType || undefined;
+
+  if (
+    isLowVisualQualityArtwork({
+      title,
+      medium,
+      objectType,
+      userSearchQuery,
+    })
+  ) {
+    return null;
+  }
 
   const makerObj = summary._primaryMaker as Record<string, unknown> | undefined;
   const detailMaker = Array.isArray(rec?.artistMakerPerson)
@@ -623,15 +874,13 @@ export function parseVamRecord(
   const dateDisplay = cleanText(summary._primaryDate) || detailDate;
   const year = parseNumericYear(dateDisplay);
 
-  const medium =
-    cleanText(rec?.materialsAndTechniques) || cleanText(summary.objectType) || undefined;
   const styles = Array.isArray(rec?.styles)
     ? (rec.styles as Array<Record<string, unknown>>)
         .map((s) => cleanText(s?.text))
         .filter(Boolean)
     : [];
   const styleOrDept =
-    [styles.join(", "), cleanText(summary.objectType)].filter(Boolean).join(" · ") || undefined;
+    [styles.join(", "), objectType].filter(Boolean).join(" · ") || undefined;
 
   const description =
     cleanText(rec?.summaryDescription) || cleanText(rec?.briefDescription) || undefined;
@@ -676,12 +925,271 @@ export function parseVamRecord(
   };
 }
 
+export function parseCmaArtwork(
+  raw: Record<string, unknown>,
+  userSearchQuery?: string
+): ArtworkRecord | null {
+  if (raw.share_license_status !== "CC0") return null;
+  const cmaId = typeof raw.id === "number" ? raw.id : Number(raw.id);
+  if (!Number.isFinite(cmaId) || cmaId <= 0) return null;
+
+  const images =
+    raw.images && typeof raw.images === "object"
+      ? (raw.images as Record<string, unknown>)
+      : null;
+  const webImg =
+    images?.web && typeof images.web === "object"
+      ? (images.web as Record<string, unknown>)
+      : null;
+  const imageUrl = cleanText(webImg?.url);
+  const title = cleanText(raw.title);
+  if (!title || !imageUrl || !imageUrl.startsWith("http")) return null;
+
+  const type = cleanText(raw.type) || undefined;
+  const technique = cleanText(raw.technique) || type || undefined;
+  const department = cleanText(raw.department) || undefined;
+
+  if (
+    isLowVisualQualityArtwork({
+      title,
+      medium: technique,
+      objectType: type,
+      classification: department,
+      userSearchQuery,
+    })
+  ) {
+    return null;
+  }
+
+  const creators = Array.isArray(raw.creators)
+    ? (raw.creators.filter((c) => c && typeof c === "object") as Array<Record<string, unknown>>)
+    : [];
+  const primaryCreator = creators[0];
+  const artist =
+    cleanText(primaryCreator?.name) ||
+    cleanText(primaryCreator?.description) ||
+    "Unknown Master";
+  const rawOrigin = cleanText(primaryCreator?.origin).replace(/^\(|\)$/g, "").trim();
+  const artistBio = rawOrigin || undefined;
+
+  const dateDisplay = cleanText(raw.creation_date);
+  const year = parseNumericYear(raw.creation_date_earliest ?? raw.creation_date);
+  const description = cleanText(raw.wall_description) || undefined;
+  const catalogNumber = cleanText(raw.accession_number) || String(cmaId);
+  const museumUrl = cleanText(raw.url) || `https://www.clevelandart.org/art/${cmaId}`;
+
+  let dimensions: string | undefined;
+  const dimsObj =
+    raw.dimensions && typeof raw.dimensions === "object"
+      ? (raw.dimensions as Record<string, unknown>)
+      : null;
+  const unframed =
+    (dimsObj?.unframed as Record<string, unknown> | undefined) ??
+    (dimsObj?.framed as Record<string, unknown> | undefined);
+  if (unframed) {
+    const dimW = Number(unframed.width);
+    const dimH = Number(unframed.height);
+    if (Number.isFinite(dimW) && Number.isFinite(dimH) && dimW > 0 && dimH > 0) {
+      dimensions = `${Math.round(dimH * 100)} × ${Math.round(dimW * 100)} cm`;
+    }
+  }
+
+  const imgW = Number(webImg?.width);
+  const imgH = Number(webImg?.height);
+  const aspectRatio =
+    Number.isFinite(imgW) && Number.isFinite(imgH) && imgW > 0 && imgH > 0
+      ? Number((imgW / imgH).toFixed(3))
+      : undefined;
+
+  return {
+    id: `cma-${cmaId}`,
+    source: "cma",
+    museumName: "Cleveland Museum of Art",
+    museumShort: "CMA · Cleveland",
+    title,
+    artist,
+    artistBio,
+    dateDisplay,
+    year,
+    medium: technique,
+    styleOrDept: department,
+    dimensions,
+    description,
+    catalogNumber,
+    imageUrl,
+    museumUrl,
+    aspectRatio,
+    isHighlight: true,
+    licenseLabel: "CC0 1.0 Public Domain",
+    licenseShort: "CC0",
+  };
+}
+
+export function parseOpenverseItem(
+  raw: Record<string, unknown>,
+  userSearchQuery?: string
+): ArtworkRecord | null {
+  if (raw.mature === true) return null;
+  const license = cleanText(raw.license).toLowerCase();
+  if (license !== "cc0" && license !== "pdm") return null;
+
+  const filetype = cleanText(raw.filetype).toLowerCase();
+  if (filetype === "svg" || filetype === "gif") return null;
+
+  const id = cleanText(raw.id);
+  const imageUrl = cleanText(raw.url);
+  let title = cleanText(raw.title);
+  if (!id || !imageUrl || !imageUrl.startsWith("http") || !title) return null;
+
+  const width = Number(raw.width);
+  const height = Number(raw.height);
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    ((width < 800 || height < 800) && Math.max(width, height) < 1100)
+  ) {
+    return null;
+  }
+
+  const tags = Array.isArray(raw.tags)
+    ? raw.tags
+        .map((t) => (t && typeof t === "object" ? cleanText((t as Record<string, unknown>).name) : ""))
+        .filter(Boolean)
+        .slice(0, 6)
+    : undefined;
+
+  if (
+    isLowVisualQualityArtwork({
+      title,
+      tags,
+      userSearchQuery,
+    })
+  ) {
+    return null;
+  }
+
+  let artist = cleanText(raw.creator);
+  const rawPossessive = title.match(/^([A-ZÀ-ÿ][^']+?)\s+'s\s+(.+)$/);
+  if (rawPossessive) {
+    if (!artist) artist = rawPossessive[1]!.trim();
+    title = rawPossessive[2]!.trim();
+  } else {
+    const byMatch = title.match(/^(.+?)\s+by\s+([A-ZÀ-ÿ][^,()]{3,42})$/);
+    if (byMatch) {
+      title = byMatch[1]!.trim();
+      if (!artist) artist = byMatch[2]!.trim();
+    }
+  }
+
+  const providerSource = cleanText(raw.source).toLowerCase();
+  if (!artist) {
+    artist =
+      providerSource === "stocksnap"
+        ? "StockSnap Photographer"
+        : "Rawpixel Public Domain Archive";
+  }
+
+  const yearMatch = title.match(/\b(1[6-9]\d{2}|20[0-2]\d)\b/);
+  const year = yearMatch ? Number(yearMatch[1]) : undefined;
+  const dateDisplay = year ? String(year) : "Open Access";
+
+  const museumName =
+    providerSource === "rawpixel"
+      ? "Openverse · Rawpixel"
+      : providerSource === "stocksnap"
+        ? "Openverse · StockSnap"
+        : "Openverse Archive";
+
+  return {
+    id: `ov-${id.slice(0, 16)}`,
+    source: "openverse",
+    museumName,
+    museumShort: license === "pdm" ? "Openverse · PDM" : "Openverse · CC0",
+    title,
+    artist,
+    dateDisplay,
+    year,
+    medium: providerSource === "stocksnap" ? "Contemporary Photography" : "Curated Open Access Art",
+    imageUrl,
+    museumUrl: cleanText(raw.foreign_landing_url) || "https://openverse.org/",
+    aspectRatio: Number((width / height).toFixed(3)),
+    isHighlight: true,
+    tags,
+    licenseLabel: license === "pdm" ? "Public Domain Mark 1.0" : "CC0 1.0 Public Domain",
+    licenseShort: license === "pdm" ? "PDM" : "CC0",
+  };
+}
+
+export function parseUnsplashPhoto(raw: Record<string, unknown>): ArtworkRecord | null {
+  const id = cleanText(raw.id);
+  const urls =
+    raw.urls && typeof raw.urls === "object"
+      ? (raw.urls as Record<string, unknown>)
+      : null;
+  const imageUrl = cleanText(urls?.regular) || cleanText(urls?.full);
+  const user =
+    raw.user && typeof raw.user === "object"
+      ? (raw.user as Record<string, unknown>)
+      : null;
+  const artist = cleanText(user?.name);
+
+  if (!id || !imageUrl || !imageUrl.startsWith("http") || !artist) {
+    return null;
+  }
+
+  const desc = cleanText(raw.description);
+  const alt = cleanText(raw.alt_description);
+  const rawTitle = desc || alt || "Contemporary Photography";
+  const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1);
+  const description = desc && alt && desc !== alt ? alt : undefined;
+  const createdAt = cleanText(raw.created_at);
+  const year = parseNumericYear(createdAt);
+  const dateDisplay = year ? String(year) : "Contemporary";
+
+  const width = Number(raw.width);
+  const height = Number(raw.height);
+  const aspectRatio =
+    Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+      ? Number((width / height).toFixed(3))
+      : undefined;
+
+  const links =
+    raw.links && typeof raw.links === "object"
+      ? (raw.links as Record<string, unknown>)
+      : null;
+  const baseHtml = cleanText(links?.html) || "https://unsplash.com/";
+  const sep = baseHtml.includes("?") ? "&" : "?";
+  const museumUrl = `${baseHtml}${sep}utm_source=openpaper_hub&utm_medium=referral`;
+
+  return {
+    id: `unsplash-${id}`,
+    source: "unsplash",
+    museumName: "Unsplash Curated",
+    museumShort: "Unsplash",
+    title,
+    artist,
+    artistBio: cleanText(user?.location) || undefined,
+    dateDisplay,
+    year,
+    medium: "Contemporary Fine Art Photography",
+    description,
+    imageUrl,
+    museumUrl,
+    aspectRatio,
+    isHighlight: true,
+    licenseLabel: "Unsplash License (Free · Attribution)",
+    licenseShort: "Unsplash",
+  };
+}
+
 export function matchesOrientation(
   aspectRatio: number | undefined,
   target: "portrait" | "landscape"
 ): boolean {
   if (!aspectRatio || !Number.isFinite(aspectRatio)) return true;
-  if (aspectRatio >= 0.9 && aspectRatio <= 1.1) return true; // nearly square fits either cleanly
+  if (aspectRatio >= 0.9 && aspectRatio <= 1.1) return true;
   return target === "portrait" ? aspectRatio < 1.05 : aspectRatio > 0.95;
 }
 
@@ -724,11 +1232,12 @@ export function filterAndSelectArtwork(
   }
 ): {
   artwork: ArtworkRecord | null;
+  fallbackCandidates: ArtworkRecord[];
   nextRecentIds: string[];
   relaxedNote?: string;
 } {
   if (candidates.length === 0) {
-    return { artwork: null, nextRecentIds: options.recentIds };
+    return { artwork: null, fallbackCandidates: [], nextRecentIds: options.recentIds };
   }
 
   let pool = [...candidates];
@@ -746,6 +1255,8 @@ export function filterAndSelectArtwork(
   if (effectiveYearRange) {
     const inEpoch = pool.filter(
       (a) =>
+        a.source === "generative" ||
+        a.source === "unsplash" ||
         a.year === undefined ||
         (a.year >= effectiveYearRange.from && a.year <= effectiveYearRange.to)
     );
@@ -780,8 +1291,18 @@ export function filterAndSelectArtwork(
   if (options.selectionMode === "daily") {
     const dateKey = getLocalDateKey(options.now, options.timezone);
     const seed = stableHash(`${dateKey}:${options.seedSuffix}:${options.orientation}`);
-    const picked = pool[seed % pool.length]!;
-    return { artwork: picked, nextRecentIds: options.recentIds, relaxedNote };
+    const idx = seed % pool.length;
+    const picked = pool[idx]!;
+    const fallbackCandidates: ArtworkRecord[] = [];
+    for (let offset = 1; offset < pool.length && fallbackCandidates.length < 4; offset++) {
+      fallbackCandidates.push(pool[(idx + offset) % pool.length]!);
+    }
+    return {
+      artwork: picked,
+      fallbackCandidates,
+      nextRecentIds: options.recentIds,
+      relaxedNote,
+    };
   }
 
   // Rotate mode: anti-repeat deck over pool
@@ -790,15 +1311,20 @@ export function filterAndSelectArtwork(
   let baseRecent = options.recentIds;
 
   if (unseen.length === 0) {
-    // Full cycle finished: reset deck while avoiding immediate repeat of last shown ID
     const lastShown = options.recentIds[options.recentIds.length - 1];
     unseen = pool.length > 1 && lastShown ? pool.filter((a) => a.id !== lastShown) : pool;
     baseRecent = lastShown ? [lastShown] : [];
   }
 
-  const picked = unseen[Math.floor(Math.random() * unseen.length)]!;
+  const pickedIdx = Math.floor(Math.random() * unseen.length);
+  const picked = unseen[pickedIdx]!;
+  const fallbackCandidates = [
+    ...unseen.filter((a) => a.id !== picked.id),
+    ...pool.filter((a) => a.id !== picked.id && !unseen.some((u) => u.id === a.id)),
+  ].slice(0, 4);
+
   const nextRecentIds = [...baseRecent.filter((id) => id !== picked.id), picked.id].slice(-30);
-  return { artwork: picked, nextRecentIds, relaxedNote };
+  return { artwork: picked, fallbackCandidates, nextRecentIds, relaxedNote };
 }
 
 function getEffectiveDateRange(
@@ -828,7 +1354,8 @@ async function fetchMetPool(
     artists.length > 0 || Boolean(query.searchQuery.trim())
   );
 
-  const searchTerms = artists.length > 0 ? artists.slice(0, 3) : [query.searchQuery.trim() || profile.metQuery];
+  const searchTerms =
+    artists.length > 0 ? artists.slice(0, 3) : [query.searchQuery.trim() || profile.metQuery];
   const idLists = await Promise.all(
     searchTerms.map(async (term) => {
       const searchUrl = buildMetSearchUrl({
@@ -856,7 +1383,6 @@ async function fetchMetPool(
     })
   );
 
-  // Deduplicate interleaved object IDs across artists
   const uniqueIds: number[] = [];
   const seen = new Set<number>();
   const maxLen = Math.max(0, ...idLists.map((l) => l.length));
@@ -879,7 +1405,7 @@ async function fetchMetPool(
           7 * 24 * 60 * 60 * 1000,
           () => fetchJson(`${MET_BASE}/v1/objects/${id}`, 9_000)
         );
-        return parseMetObject(data);
+        return parseMetObject(data, query.searchQuery);
       } catch {
         return null;
       }
@@ -954,7 +1480,6 @@ async function fetchRijksPool(
   const maxLen = Math.max(0, ...urisPerQuery.map((l) => l.length));
   for (let i = 0; i < maxLen && selectedUris.length < 12; i++) {
     for (const list of urisPerQuery) {
-      // Spread sampling slightly across Rijksmuseum results instead of always top 4
       const strideIdx = list.length > 24 ? (i * 3) % list.length : i;
       const uri = list[strideIdx];
       if (uri && !seen.has(uri)) {
@@ -973,7 +1498,7 @@ async function fetchRijksPool(
           7 * 24 * 60 * 60 * 1000,
           () => fetchJson(uri, 9_000)
         );
-        return parseRijksmuseumLinkedArt(uri, data);
+        return parseRijksmuseumLinkedArt(uri, data, query.searchQuery);
       } catch {
         return null;
       }
@@ -1035,7 +1560,6 @@ async function fetchVamPool(
         let recs = (data.records ?? []).filter(
           (r) => typeof r?._primaryImageId === "string" && String(r._primaryImageId).length > 0
         );
-        // Fallback within Paintings & Drawings category if exact kw_object_type was empty for artist search
         if (recs.length === 0 && actor && kwObjType && catId) {
           const fallbackParams = new URLSearchParams({
             images_exist: "1",
@@ -1073,7 +1597,6 @@ async function fetchVamPool(
     for (const r of list) {
       const sys = cleanText(r.systemNumber);
       if (!sys || seenSys.has(sys)) continue;
-      // Prefer records that already have a non-empty primary title when possible
       seenSys.add(sys);
       pickedSummaries.push(r);
       if (pickedSummaries.length >= 10) break;
@@ -1098,16 +1621,183 @@ async function fetchVamPool(
           cacheRoot,
           `art-vam-iiif-${imgId}`,
           7 * 24 * 60 * 60 * 1000,
-          () => fetchJson(`https://framemark.vam.ac.uk/collections/${encodeURIComponent(imgId)}/info.json`, 6_000)
+          () =>
+            fetchJson(
+              `https://framemark.vam.ac.uk/collections/${encodeURIComponent(imgId)}/info.json`,
+              6_000
+            )
         )
           .then((r) => r.data)
           .catch(() => null),
       ]);
-      return parseVamRecord(sum, detail, iiifInfo);
+      return parseVamRecord(sum, detail, iiifInfo, query.searchQuery);
     })
   );
 
   return resolved.filter((x): x is ArtworkRecord => x !== null);
+}
+
+async function fetchCmaPool(
+  query: ArtGalleryQueryConfig,
+  fetchJson: JsonFetcher,
+  cacheRoot: string
+): Promise<ArtworkRecord[]> {
+  const profile = STYLE_PROFILES[query.stylePreset];
+  const artists = parseArtistList(query.artistQuery);
+  const cmaType =
+    mapArtworkTypeToCmaType(query.artworkType) ??
+    (!query.artistQuery.trim() && !query.searchQuery.trim() ? profile.cmaType : undefined);
+
+  const searchTerms =
+    artists.length > 0
+      ? artists.slice(0, 2)
+      : query.searchQuery.trim()
+        ? [query.searchQuery.trim()]
+        : profile.cmaQueries.slice(0, 2);
+
+  const dateRange =
+    query.epoch !== "all"
+      ? EPOCH_RANGES[query.epoch]
+      : artists.length === 0 && !query.searchQuery.trim() && profile.cmaAfterYear
+        ? { from: profile.cmaAfterYear, to: 2030 }
+        : undefined;
+
+  const lists = await Promise.all(
+    searchTerms.map(async (term) => {
+      const params = new URLSearchParams({
+        cc0: "1",
+        has_image: "1",
+        limit: "25",
+      });
+      if (term) params.set("q", term);
+      if (cmaType) params.set("type", cmaType);
+      if (dateRange) {
+        if (dateRange.from > -1000) params.set("created_after", String(dateRange.from));
+        if (dateRange.to < 2025) params.set("created_before", String(dateRange.to));
+      }
+      const url = `${CMA_BASE}/?${params.toString()}`;
+      try {
+        const { data } = await cachedPluginData<{ data?: Array<Record<string, unknown>> }>(
+          cacheRoot,
+          `art-cma-search-${url}`,
+          12 * 60 * 60 * 1000,
+          () => fetchJson(url, 10_000)
+        );
+        return (data.data ?? [])
+          .map((item) => parseCmaArtwork(item, query.searchQuery))
+          .filter((x): x is ArtworkRecord => x !== null);
+      } catch {
+        return [];
+      }
+    })
+  );
+
+  return interleavePools(lists).slice(0, 16);
+}
+
+async function fetchOpenversePool(
+  query: ArtGalleryQueryConfig,
+  orientation: "portrait" | "landscape",
+  fetchJson: JsonFetcher,
+  cacheRoot: string
+): Promise<ArtworkRecord[]> {
+  const profile = STYLE_PROFILES[query.stylePreset];
+  const artists = parseArtistList(query.artistQuery);
+
+  // Openverse treats "OR" literally; dispatch plain terms cleanly in parallel.
+  const searchTerms =
+    artists.length > 0
+      ? artists.slice(0, 2)
+      : query.searchQuery.trim()
+        ? [query.searchQuery.trim()]
+        : profile.openverseQueries.slice(0, 3);
+
+  const aspectRatioParam =
+    query.orientationFilter !== "all" ? (orientation === "portrait" ? "tall" : "wide") : undefined;
+
+  const queryTerm = async (term: string, withAspect: boolean): Promise<ArtworkRecord[]> => {
+    const params = new URLSearchParams({
+      q: term,
+      source: "rawpixel,stocksnap",
+      license: "cc0,pdm",
+      size: "large",
+      mature: "false",
+      page_size: "24",
+    });
+    if (withAspect && aspectRatioParam) {
+      params.set("aspect_ratio", aspectRatioParam);
+    }
+    const url = `${OPENVERSE_BASE}/?${params.toString()}`;
+    try {
+      const { data } = await cachedPluginData<{ results?: Array<Record<string, unknown>> }>(
+        cacheRoot,
+        `art-ov-search-${url}`,
+        12 * 60 * 60 * 1000,
+        () => fetchJson(url, 10_000)
+      );
+      return (data.results ?? [])
+        .map((item) => parseOpenverseItem(item, query.searchQuery))
+        .filter((x): x is ArtworkRecord => x !== null);
+    } catch {
+      return [];
+    }
+  };
+
+  const primary = await Promise.all(searchTerms.map((term) => queryTerm(term, true)));
+  let combined = interleavePools(primary);
+
+  // Retry without strict aspect_ratio if query was empty (or user selected all/prefer)
+  if (combined.length === 0 && aspectRatioParam) {
+    const relaxed = await Promise.all(searchTerms.map((term) => queryTerm(term, false)));
+    combined = interleavePools(relaxed);
+  }
+
+  return combined.slice(0, 18);
+}
+
+async function fetchUnsplashPool(
+  query: ArtGalleryQueryConfig,
+  orientation: "portrait" | "landscape",
+  fetchJson: JsonFetcher,
+  cacheRoot: string
+): Promise<ArtworkRecord[]> {
+  const key = query.unsplashAccessKey?.trim();
+  if (!key) return [];
+
+  const profile = STYLE_PROFILES[query.stylePreset];
+  const term =
+    query.searchQuery.trim() ||
+    parseArtistList(query.artistQuery)[0] ||
+    profile.unsplashQuery;
+
+  const params = new URLSearchParams({
+    query: term,
+    content_filter: "high",
+    per_page: "20",
+  });
+  if (query.orientationFilter !== "all") {
+    params.set("orientation", orientation);
+  }
+  const url = `${UNSPLASH_BASE}?${params.toString()}`;
+
+  try {
+    // Cache key stores only the sanitized search URL — NEVER the API key.
+    const { data } = await cachedPluginData<{ results?: Array<Record<string, unknown>> }>(
+      cacheRoot,
+      `art-unsplash-search-${url}`,
+      6 * 60 * 60 * 1000,
+      () =>
+        fetchJson(url, 10_000, {
+          Authorization: `Client-ID ${key}`,
+          "Accept-Version": "v1",
+        })
+    );
+    return (data.results ?? [])
+      .map((item) => parseUnsplashPhoto(item))
+      .filter((x): x is ArtworkRecord => x !== null);
+  } catch {
+    return [];
+  }
 }
 
 function interleavePools(pools: ArtworkRecord[][]): ArtworkRecord[] {
@@ -1126,21 +1816,117 @@ function interleavePools(pools: ArtworkRecord[][]): ArtworkRecord[] {
   return out;
 }
 
+const GENERATIVE_FRIENDLY_PRESETS = new Set<ArtStylePreset>([
+  "all",
+  "modern-curated",
+  "bauhaus-geometric",
+  "modern-abstract",
+  "midcentury-minimal",
+  "street-pop",
+]);
+
+function getGenerativeSeedBase(
+  query: ArtGalleryQueryConfig,
+  orientation: "portrait" | "landscape",
+  now: Date,
+  timezone: string,
+  generativeCounter?: number
+): number {
+  const suffix = [
+    query.source,
+    query.stylePreset,
+    query.generativeStyle ?? "all",
+    orientation,
+  ].join("|");
+  if (query.selectionMode === "daily") {
+    const dateKey = getLocalDateKey(now, timezone);
+    return stableHash(`gen:${dateKey}:${suffix}`);
+  }
+  return stableHash(`gen-rot:${String(generativeCounter ?? 0)}:${suffix}`);
+}
+
 async function querySourcesForPool(
   query: ArtGalleryQueryConfig,
+  orientation: "portrait" | "landscape",
   fetchJson: JsonFetcher,
-  cacheRoot: string
+  cacheRoot: string,
+  now: Date,
+  timezone: string,
+  generativeCounter?: number
 ): Promise<ArtworkRecord[]> {
+  const genStyle: GenerativeArtStyle = query.generativeStyle ?? "all";
+  const genSeedBase = getGenerativeSeedBase(query, orientation, now, timezone, generativeCounter);
+  const hasExplicitArtistOrSearch =
+    Boolean(query.artistQuery.trim()) || Boolean(query.searchQuery.trim());
+
+  if (query.source === "generative") {
+    return buildGenerativeCandidates({
+      generativeStyle: genStyle,
+      stylePreset: query.stylePreset,
+      orientation,
+      seedBase: genSeedBase,
+      count: 18,
+    });
+  }
+
   const tasks: Array<Promise<ArtworkRecord[]>> = [];
-  if (query.source === "all" || query.source === "met") {
+  const hasUnsplash = Boolean(query.unsplashAccessKey?.trim());
+
+  if (query.source === "modern-mix") {
+    tasks.push(fetchOpenversePool(query, orientation, fetchJson, cacheRoot));
+    tasks.push(fetchCmaPool(query, fetchJson, cacheRoot));
+    if (hasUnsplash) {
+      tasks.push(fetchUnsplashPool(query, orientation, fetchJson, cacheRoot));
+    }
+    if (!hasExplicitArtistOrSearch) {
+      tasks.push(
+        Promise.resolve(
+          buildGenerativeCandidates({
+            generativeStyle: genStyle,
+            stylePreset: query.stylePreset,
+            orientation,
+            seedBase: genSeedBase,
+            count: 4,
+          })
+        )
+      );
+    }
+  } else if (query.source === "all") {
+    tasks.push(fetchOpenversePool(query, orientation, fetchJson, cacheRoot));
+    tasks.push(fetchCmaPool(query, fetchJson, cacheRoot));
     tasks.push(fetchMetPool(query, fetchJson, cacheRoot));
-  }
-  if (query.source === "all" || query.source === "rijksmuseum") {
     tasks.push(fetchRijksPool(query, fetchJson, cacheRoot));
-  }
-  if (query.source === "all" || query.source === "vam") {
+    tasks.push(fetchVamPool(query, fetchJson, cacheRoot));
+    if (hasUnsplash) {
+      tasks.push(fetchUnsplashPool(query, orientation, fetchJson, cacheRoot));
+    }
+    if (!hasExplicitArtistOrSearch && GENERATIVE_FRIENDLY_PRESETS.has(query.stylePreset)) {
+      tasks.push(
+        Promise.resolve(
+          buildGenerativeCandidates({
+            generativeStyle: genStyle,
+            stylePreset: query.stylePreset,
+            orientation,
+            seedBase: genSeedBase,
+            count: 4,
+          })
+        )
+      );
+    }
+  } else if (query.source === "openverse") {
+    tasks.push(fetchOpenversePool(query, orientation, fetchJson, cacheRoot));
+  } else if (query.source === "unsplash") {
+    tasks.push(fetchUnsplashPool(query, orientation, fetchJson, cacheRoot));
+  } else if (query.source === "cma") {
+    tasks.push(fetchCmaPool(query, fetchJson, cacheRoot));
+  } else if (query.source === "met") {
+    tasks.push(fetchMetPool(query, fetchJson, cacheRoot));
+  } else if (query.source === "rijksmuseum") {
+    tasks.push(fetchRijksPool(query, fetchJson, cacheRoot));
+  } else if (query.source === "vam") {
     tasks.push(fetchVamPool(query, fetchJson, cacheRoot));
   }
+
   const results = await Promise.allSettled(tasks);
   const pools = results
     .filter((r): r is PromiseFulfilledResult<ArtworkRecord[]> => r.status === "fulfilled")
@@ -1156,16 +1942,28 @@ export async function fetchArtworkForConfig(
     timezone: string;
     recentIds: string[];
     now?: Date;
+    generativeCounter?: number;
     fetchJson?: JsonFetcher;
   }
 ): Promise<FetchArtworkResult> {
   const now = options.now ?? new Date();
   const fetchJson: JsonFetcher =
-    options.fetchJson ?? ((url, timeoutMs) => fetchJsonWithTimeout(url, timeoutMs));
+    options.fetchJson ?? ((url, timeoutMs, headers) => fetchJsonWithTimeout(url, timeoutMs, headers));
+
+  if (config.source === "unsplash" && !config.unsplashAccessKey?.trim()) {
+    return {
+      artwork: null,
+      fallbackCandidates: [],
+      candidateCount: 0,
+      nextRecentIds: options.recentIds,
+      errorReason: "unsplash-key-missing",
+    };
+  }
 
   const seedSuffix = [
     config.source,
     config.stylePreset,
+    config.generativeStyle ?? "all",
     config.artworkType,
     config.epoch,
     config.artistQuery.trim().toLowerCase(),
@@ -1174,15 +1972,27 @@ export async function fetchArtworkForConfig(
   ].join("|");
 
   try {
-    let pool = await querySourcesForPool(config, fetchJson, options.pluginCacheDir);
+    let pool = await querySourcesForPool(
+      config,
+      options.orientation,
+      fetchJson,
+      options.pluginCacheDir,
+      now,
+      options.timezone,
+      options.generativeCounter
+    );
     let relaxedNote: string | undefined;
 
     // Relaxation Step 1: drop highlightsOnly if empty
     if (pool.length === 0 && config.highlightsOnly) {
       pool = await querySourcesForPool(
         { ...config, highlightsOnly: false },
+        options.orientation,
         fetchJson,
-        options.pluginCacheDir
+        options.pluginCacheDir,
+        now,
+        options.timezone,
+        options.generativeCounter
       );
       if (pool.length > 0) relaxedNote = "highlights-relaxed";
     }
@@ -1191,51 +2001,81 @@ export async function fetchArtworkForConfig(
     if (pool.length === 0 && (config.epoch !== "all" || config.artworkType !== "all")) {
       pool = await querySourcesForPool(
         { ...config, highlightsOnly: false, epoch: "all", artworkType: "all" },
+        options.orientation,
         fetchJson,
-        options.pluginCacheDir
+        options.pluginCacheDir,
+        now,
+        options.timezone,
+        options.generativeCounter
       );
       if (pool.length > 0) relaxedNote = "filters-relaxed";
     }
 
-    // Last resort curated CC0 museum fallback if filters/queries yielded zero hits
+    // Last resort curated fallback if external sources returned 0 hits
     if (pool.length === 0) {
-      const curatedTasks: Array<Promise<ArtworkRecord | null>> = [];
-      if (config.source === "all" || config.source === "met") {
-        for (const id of CURATED_MET_CC0_IDS) {
-          curatedTasks.push(
-            cachedPluginData<Record<string, unknown>>(
-              options.pluginCacheDir,
-              `art-met-obj-${id}`,
-              7 * 24 * 60 * 60 * 1000,
-              () => fetchJson(`${MET_BASE}/v1/objects/${id}`, 8_000)
-            )
-              .then((r) => parseMetObject(r.data))
-              .catch(() => null)
-          );
+      if (
+        config.source === "modern-mix" ||
+        config.source === "openverse" ||
+        config.source === "generative"
+      ) {
+        pool = buildGenerativeCandidates({
+          generativeStyle: config.generativeStyle ?? "all",
+          stylePreset: config.stylePreset,
+          orientation: options.orientation,
+          seedBase: getGenerativeSeedBase(
+            config,
+            options.orientation,
+            now,
+            options.timezone,
+            options.generativeCounter
+          ),
+          count: 8,
+        });
+        if (pool.length > 0) relaxedNote = "curated-fallback";
+      } else {
+        const curatedTasks: Array<Promise<ArtworkRecord | null>> = [];
+        if (config.source === "all" || config.source === "met") {
+          for (const id of CURATED_MET_CC0_IDS) {
+            curatedTasks.push(
+              cachedPluginData<Record<string, unknown>>(
+                options.pluginCacheDir,
+                `art-met-obj-${id}`,
+                7 * 24 * 60 * 60 * 1000,
+                () => fetchJson(`${MET_BASE}/v1/objects/${id}`, 8_000)
+              )
+                .then((r) => parseMetObject(r.data, config.searchQuery))
+                .catch(() => null)
+            );
+          }
         }
-      }
-      if (config.source === "all" || config.source === "rijksmuseum" || curatedTasks.length === 0) {
-        for (const uri of RIJKS_CURATED_MASTERPIECES) {
-          curatedTasks.push(
-            cachedPluginData<Record<string, unknown>>(
-              options.pluginCacheDir,
-              `art-rijks-obj-${uri}`,
-              7 * 24 * 60 * 60 * 1000,
-              () => fetchJson(uri, 8_000)
-            )
-              .then((r) => parseRijksmuseumLinkedArt(uri, r.data))
-              .catch(() => null)
-          );
+        if (
+          config.source === "all" ||
+          config.source === "rijksmuseum" ||
+          curatedTasks.length === 0
+        ) {
+          for (const uri of RIJKS_CURATED_MASTERPIECES) {
+            curatedTasks.push(
+              cachedPluginData<Record<string, unknown>>(
+                options.pluginCacheDir,
+                `art-rijks-obj-${uri}`,
+                7 * 24 * 60 * 60 * 1000,
+                () => fetchJson(uri, 8_000)
+              )
+                .then((r) => parseRijksmuseumLinkedArt(uri, r.data, config.searchQuery))
+                .catch(() => null)
+            );
+          }
         }
+        const curatedResults = await Promise.all(curatedTasks);
+        pool = curatedResults.filter((x): x is ArtworkRecord => x !== null);
+        if (pool.length > 0) relaxedNote = "curated-fallback";
       }
-      const curatedResults = await Promise.all(curatedTasks);
-      pool = curatedResults.filter((x): x is ArtworkRecord => x !== null);
-      if (pool.length > 0) relaxedNote = "curated-fallback";
     }
 
     if (pool.length === 0) {
       return {
         artwork: null,
+        fallbackCandidates: [],
         candidateCount: 0,
         nextRecentIds: options.recentIds,
         errorReason: "no-candidates",
@@ -1246,7 +2086,10 @@ export async function fetchArtworkForConfig(
       orientation: options.orientation,
       orientationFilter: config.orientationFilter,
       selectionMode: config.selectionMode,
-      epoch: relaxedNote === "filters-relaxed" || relaxedNote === "curated-fallback" ? "all" : config.epoch,
+      epoch:
+        relaxedNote === "filters-relaxed" || relaxedNote === "curated-fallback"
+          ? "all"
+          : config.epoch,
       stylePreset: relaxedNote === "curated-fallback" ? "all" : config.stylePreset,
       searchQuery: config.searchQuery,
       artistQuery: relaxedNote === "curated-fallback" ? "" : config.artistQuery,
@@ -1258,6 +2101,7 @@ export async function fetchArtworkForConfig(
 
     return {
       artwork: selection.artwork,
+      fallbackCandidates: selection.fallbackCandidates,
       candidateCount: pool.length,
       nextRecentIds: selection.nextRecentIds,
       relaxedNote: relaxedNote ?? selection.relaxedNote,
@@ -1265,6 +2109,7 @@ export async function fetchArtworkForConfig(
   } catch (err) {
     return {
       artwork: null,
+      fallbackCandidates: [],
       candidateCount: 0,
       nextRecentIds: options.recentIds,
       errorReason: err instanceof Error ? err.message : String(err),

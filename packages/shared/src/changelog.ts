@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.5.0",
+    date: "2026-12-17",
+    title: {
+      de: "Moderne Kunstgalerie 2.0: Generativ-Studio, Openverse CC0, Cleveland Museum, Unsplash & Anti-Rahmen-Filter",
+      en: "Modern Fine Art Gallery 2.0: Generative Studio, Openverse CC0, Cleveland Museum, Unsplash & Studio-Border Filter",
+    },
+    summary: {
+      de: "Komplett modernisierte Kunstgalerie für Spectra-6 E-Paper: kombiniert moderne Open-Access-Museen & zeitgenössische Kunst mit einem eingebauten 6-Farb-Generativ-Studio (Bauhaus bis Op-Art) und filtert abfotografierte Bilderrahmen vor dunklen Studio-Hintergründen automatisch aus.",
+      en: "Redesigned Modern Art Gallery for Spectra-6 displays: blends contemporary & modernist open-access collections with an offline 6-pigment Generative Studio (Bauhaus to Op-Art) and automatically skips dark studio frame photos.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "OpenPaper Generativ-Studio (100 % Offline · Spectra-6 nativ): 6 kuratierte Stilwelten (Bauhaus & Konstruktivismus, De Stijl / Mondrian, Mid-Century & Matisse Cut-Outs, Schweizer Ausstellungsplakat, Color Field & Op-Art) als gestochen scharfe reine 6-Farb-Grafiken ohne Dithering-Rauschen.",
+        en: "OpenPaper Generative Studio (100% Offline · Native Spectra-6): 6 curated geometric movements (Bauhaus, De Stijl / Mondrian, Mid-Century Cut-Outs, Swiss Poster, Color Field & Op-Art) rendered directly in pure Spectra-6 pigment tones with zero dithering noise.",
+      },
+      {
+        tag: "new",
+        de: "Neue moderne Quellen & Stile: Openverse (Rawpixel & StockSnap CC0/PDM für Kandinsky, Mondrian, Mucha, Street Art & Architektur), Cleveland Museum of Art (CC0) sowie optionale Unsplash Fotokunst per verschlüsseltem Access Key.",
+        en: "New modern collections: Openverse (Rawpixel & StockSnap CC0/PDM), Cleveland Museum of Art (CC0), and optional Unsplash contemporary photography via encrypted Access Key.",
+      },
+      {
+        tag: "improved",
+        de: "Anti-„Rahmen-im-Rahmen“-Schutz & Randlos-Standard: Erkennt abfotografierte Zierrahmen vor dunklem Samt-Hintergrund per Randpixel- und Metadatenanalyse (auch Miniaturen, Vasen & Clipart), weicht auf den nächsten sauberen Treffer aus und nutzt standardmäßig die randlose Vollbild-Darstellung.",
+        en: "Anti-“Frame-in-a-Frame” quality gate & borderless default: automatically detects photographed frames against dark studio backdrops as well as miniatures, decorative objects & clipart, skipping cleanly to the next candidate.",
+      },
+    ],
+  },
+  {
     version: "v0.4.9",
     date: "2026-12-17",
     title: {
@@ -59,30 +88,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Vollständiger Ausfall- & Vorschau-Abgleich: Das Dashboard zeigt jetzt exakt dasselbe gerenderte Standby-Bild (E-Ink / Original & BMP-Download) an, das auch auf den Rahmen geladen wird, inklusive Notfall-Fallback bei Render-Fehlern.",
         en: "Unified preview and resilient fallback: Dashboard renders the exact Standby bitmap served to hardware (E-Ink, Original & BMP download) and falls back cleanly if a live plugin render fails.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.7",
-    date: "2026-12-17",
-    title: {
-      de: "Konstante Rahmengröße & exakte Display-Proportionen bei allen Rahmenfarben",
-      en: "Locked Frame Geometry & Exact Display Aspect Ratio Across All Frame Finishes",
-    },
-    summary: {
-      de: "Verhindert das Schrumpfen der Rahmenvorschau beim Wechsel zu kürzeren Farbnamen (z. B. Weiß, Grau, Wenge oder Echtholz) und setzt das E-Paper-Passepartout auf das exakte Panel-Seitenverhältnis.",
-      en: "Prevents frame preview resizing when switching between frame finishes with shorter color labels and locks the passepartout cutout to the exact physical E-Ink panel aspect ratio.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Stabile Rahmenbreite bei allen 8 OpenPaper-L- & 3 OpenPaper-7-Farben: Die Vorschau richtet sich nicht mehr nach der Textlänge der Info-Plakette darunter, sondern behält exakt ihre festen Außenmaße.",
-        en: "Consistent outer frame dimensions across all 8 OpenPaper L and 3 OpenPaper 7 finishes — switching colors never resizes the frame to fit the label width below.",
-      },
-      {
-        tag: "fix",
-        de: "Exaktes E-Ink Seitenverhältnis im Passepartout: Der Ausschnitt bildet 1200×1600 (3:4), 1600×1200 (4:3), 480×800 (3:5) und 800×480 (5:3) geometrisch exakt statt über breitenabhängiges Prozent-Padding ab.",
-        en: "Mathematically exact screen cutout ratio inside the mat: renders true 3:4 / 4:3 (OpenPaper L) and 3:5 / 5:3 (OpenPaper 7) panel geometry instead of percentage-padding distortion.",
       },
     ],
   },

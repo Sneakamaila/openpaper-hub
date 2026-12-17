@@ -9,11 +9,23 @@ import {
   filterAndSelectArtwork,
   matchesOrientation,
   parseArtistList,
+  parseCmaArtwork,
   parseMetObject,
+  parseOpenverseItem,
   parseRijksmuseumLinkedArt,
+  parseUnsplashPhoto,
   parseVamRecord,
   type ArtworkRecord,
 } from "../src/plugins/artgallery/artClient.js";
+import {
+  GENERATIVE_STYLE_ORDER,
+  generateModernArtworkSvg,
+  renderGenerativeArtwork,
+} from "../src/plugins/artgallery/generativeStudio.js";
+import {
+  hasDarkMuseumStudioBackdrop,
+  isLowVisualQualityArtwork,
+} from "../src/plugins/artgallery/imageQuality.js";
 import { artgalleryPlugin, ArtGalleryConfigSchema } from "../src/plugins/artgallery/index.js";
 import { PluginRegistry } from "../src/plugins/registry.js";
 import { HtmlRenderer } from "../src/imaging/htmlRenderer.js";
@@ -37,8 +49,10 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(enManifest).toBeDefined();
     expect(deManifest!.name).toContain("Kunstgalerie");
     expect(enManifest!.name).toContain("Fine Art Gallery");
-    expect(deManifest!.fields.length).toBe(13);
-    expect(enManifest!.fields.length).toBe(13);
+    expect(deManifest!.fields.length).toBe(16);
+    expect(enManifest!.fields.length).toBe(16);
+    expect(deManifest!.groups?.length).toBe(4);
+    expect(enManifest!.groups?.length).toBe(4);
 
     // Ensure every field label and select option translated cleanly
     for (const f of enManifest!.fields) {
@@ -51,11 +65,26 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     }
 
     const parsed = ArtGalleryConfigSchema.parse({});
-    expect(parsed.source).toBe("all");
-    expect(parsed.stylePreset).toBe("all");
-    expect(parsed.artworkType).toBe("paintings");
+    expect(parsed.source).toBe("modern-mix");
+    expect(parsed.stylePreset).toBe("modern-curated");
+    expect(parsed.generativeStyle).toBe("all");
+    expect(parsed.artworkType).toBe("all");
     expect(parsed.highlightsOnly).toBe(true);
-    expect(parsed.layoutStyle).toBe("museum-plaque");
+    expect(parsed.studioBorderFilter).toBe(true);
+    expect(parsed.layoutStyle).toBe("artwork-fullbleed");
+    expect(parsed.unsplashAccessKey).toBe("");
+
+    // Legacy saved configs remain 100% backwards-compatible
+    const legacy = ArtGalleryConfigSchema.parse({
+      source: "all",
+      stylePreset: "art-nouveau",
+      artworkType: "paintings",
+      layoutStyle: "museum-plaque",
+    });
+    expect(legacy.source).toBe("all");
+    expect(legacy.stylePreset).toBe("art-nouveau");
+    expect(legacy.artworkType).toBe("paintings");
+    expect(legacy.layoutStyle).toBe("museum-plaque");
   });
 
   it("uses Met /public/collection/v1.1/search (never deprecated v1/search) and filters Met objects safely", () => {
@@ -511,10 +540,376 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
         .find((m) => m.id === "artgallery")
         ?.fields.find((f) => f.key === "layoutStyle")?.options ?? [];
     expect(deOpts.find((o) => o.value === "artwork-fullbleed")?.label).toBe(
-      "Pures Kunstwerk (Randlos · Vollflächig)"
+      "Pures Kunstwerk (Randlos · Vollflächig · Empfohlen)"
     );
     expect(enOpts.find((o) => o.value === "artwork-fullbleed")?.label).toBe(
-      "Pure Artwork (Full-Bleed · Borderless)"
+      "Pure Artwork (Full-Bleed · Borderless · Recommended)"
     );
+  });
+
+  it("parses CMA CC0, Openverse CC0/PDM, and Unsplash records safely and enforces license/resolution rules", () => {
+    // 1) Cleveland Museum of Art (CC0 only, rejects ceramics/vases)
+    expect(
+      parseCmaArtwork({
+        id: 99,
+        share_license_status: "Copyrighted",
+        title: "Non-CC0 Work",
+        images: { web: { url: "https://openaccess-cdn.clevelandart.org/x.jpg" } },
+      })
+    ).toBeNull();
+
+    expect(
+      parseCmaArtwork({
+        id: 300665,
+        share_license_status: "CC0",
+        title: "Vase with lid",
+        type: "Ceramic",
+        images: { web: { url: "https://openaccess-cdn.clevelandart.org/vase.jpg" } },
+      })
+    ).toBeNull();
+
+    const cma = parseCmaArtwork({
+      id: 149112,
+      accession_number: "1977.43",
+      share_license_status: "CC0",
+      title: "Church Street El",
+      creation_date: "1920",
+      creation_date_earliest: 1920,
+      creators: [{ name: "Charles Sheeler", origin: "(American, 1883–1965)" }],
+      type: "Painting",
+      technique: "oil on canvas",
+      department: "American Painting and Sculpture",
+      dimensions: { unframed: { width: 0.485, height: 0.41 } },
+      wall_description: "Precisionist modernist city view.",
+      url: "https://clevelandart.org/art/1977.43",
+      images: {
+        web: {
+          url: "https://openaccess-cdn.clevelandart.org/1977.43/1977.43_web.jpg",
+          width: "1069",
+          height: "893",
+        },
+      },
+    });
+    expect(cma).not.toBeNull();
+    expect(cma!.id).toBe("cma-149112");
+    expect(cma!.source).toBe("cma");
+    expect(cma!.artist).toBe("Charles Sheeler");
+    expect(cma!.artistBio).toBe("American, 1883–1965");
+    expect(cma!.dimensions).toBe("41 × 49 cm");
+    expect(cma!.aspectRatio).toBeCloseTo(1069 / 893, 2);
+    expect(cma!.licenseShort).toBe("CC0");
+
+    // 2) Openverse (Rawpixel & StockSnap, CC0/PDM only, artist cleanup & clipart rejection)
+    expect(
+      parseOpenverseItem({
+        id: "clipart-1",
+        license: "cc0",
+        filetype: "jpg",
+        title: "Pink lips clipart, pop art",
+        url: "https://images.rawpixel.com/clipart.jpg",
+        width: 2000,
+        height: 2000,
+      })
+    ).toBeNull();
+
+    expect(
+      parseOpenverseItem({
+        id: "non-free-1",
+        license: "by-nc",
+        filetype: "jpg",
+        title: "Modern painting",
+        url: "https://example.com/nc.jpg",
+        width: 2000,
+        height: 2000,
+      })
+    ).toBeNull();
+
+    expect(
+      parseOpenverseItem({
+        id: "tiny-1",
+        license: "cc0",
+        filetype: "jpg",
+        title: "Tiny thumb",
+        url: "https://cdn.stocksnap.io/t.jpg",
+        width: 400,
+        height: 300,
+      })
+    ).toBeNull();
+
+    const ovKandinsky = parseOpenverseItem({
+      id: "dd767b84-855b-4958-8b88-a3dae5e76190",
+      title: "Wassily Kandinsky 's Blue Mountain",
+      creator: null,
+      license: "cc0",
+      source: "rawpixel",
+      filetype: "jpg",
+      mature: false,
+      width: 2484,
+      height: 2685,
+      url: "https://images.rawpixel.com/editor_1024/kandinsky.jpg",
+      foreign_landing_url: "https://www.rawpixel.com/image/22176830",
+      tags: [{ name: "kandinsky" }],
+    });
+    expect(ovKandinsky).not.toBeNull();
+    expect(ovKandinsky!.source).toBe("openverse");
+    expect(ovKandinsky!.artist).toBe("Wassily Kandinsky");
+    expect(ovKandinsky!.title).toBe("Blue Mountain");
+    expect(ovKandinsky!.licenseShort).toBe("CC0");
+
+    // 3) Unsplash parser + attribution URL
+    const unsplash = parseUnsplashPhoto({
+      id: "abc123",
+      description: "minimalist concrete pavilion",
+      alt_description: "white geometric building",
+      created_at: "2024-05-11T10:00:00Z",
+      width: 2400,
+      height: 3200,
+      urls: { regular: "https://images.unsplash.com/photo-123" },
+      links: { html: "https://unsplash.com/photos/abc123" },
+      user: { name: "Elena Studio", location: "Berlin" },
+    });
+    expect(unsplash).not.toBeNull();
+    expect(unsplash!.source).toBe("unsplash");
+    expect(unsplash!.artist).toBe("Elena Studio");
+    expect(unsplash!.museumUrl).toContain("utm_source=openpaper_hub");
+  });
+
+  it("renders Unsplash setup notice when source='unsplash' has no Access Key", async () => {
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-unspl-"));
+    cleanupDirs.push(tmpCache);
+
+    const res = await artgalleryPlugin.render({
+      instanceId: "art-unspl",
+      instanceName: "Unsplash Gallery",
+      config: ArtGalleryConfigSchema.parse({ source: "unsplash", unsplashAccessKey: "" }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(res.kind).toBe("html");
+    if (res.kind === "html") {
+      expect(res.html).toContain("Unsplash Access Key");
+      expect(res.meta?.errorReason).toBe("unsplash-key-missing");
+    }
+  });
+
+  it("filters dark museum studio 'frame-in-a-frame' photos and falls through to clean artwork", async () => {
+    // Metadata gate rejects decorative objects/miniatures without breaking legitimate titles like Nocturnes
+    expect(isLowVisualQualityArtwork({ title: "Portrait Miniature in Gold Frame", medium: "Ivory" })).toBe(true);
+    expect(isLowVisualQualityArtwork({ title: "Nocturne in Blue and Gold", medium: "Oil on canvas" })).toBe(false);
+
+    // Create a synthetic framed portrait floating inside a dark studio border
+    const brightCenter = await sharp({
+      create: { width: 120, height: 180, channels: 3, background: { r: 215, g: 185, b: 120 } },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const darkStudioFramed = await sharp({
+      create: { width: 240, height: 320, channels: 3, background: { r: 18, g: 18, b: 22 } },
+    })
+      .composite([{ input: brightCenter, left: 60, top: 70 }])
+      .png()
+      .toBuffer();
+
+    // Clean full-canvas vivid modern painting
+    const cleanModernArt = await sharp({
+      create: { width: 240, height: 320, channels: 3, background: { r: 220, g: 60, b: 40 } },
+    })
+      .composite([
+        {
+          input: await sharp({
+            create: { width: 120, height: 160, channels: 3, background: { r: 25, g: 70, b: 210 } },
+          })
+            .png()
+            .toBuffer(),
+          left: 0,
+          top: 0,
+        },
+      ])
+      .png()
+      .toBuffer();
+
+    expect(await hasDarkMuseumStudioBackdrop(darkStudioFramed)).toBe(true);
+    expect(await hasDarkMuseumStudioBackdrop(cleanModernArt)).toBe(false);
+
+    // Verify plugin.render() automatically skips candidate #1 (dark studio backdrop) -> picks #2
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-border-"));
+    cleanupDirs.push(tmpCache);
+
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("/api/artworks/")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 101,
+                share_license_status: "CC0",
+                title: "Framed Dark Portrait Study",
+                type: "Painting",
+                creation_date: "1915",
+                creators: [{ name: "Atelier One" }],
+                images: { web: { url: "https://mock.cma/framed.png", width: "600", height: "800" } },
+              },
+              {
+                id: 102,
+                share_license_status: "CC0",
+                title: "Vivid Geometric Study",
+                type: "Painting",
+                creation_date: "1924",
+                creators: [{ name: "Modern Master" }],
+                images: { web: { url: "https://mock.cma/clean.png", width: "600", height: "800" } },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url === "https://mock.cma/framed.png") {
+        return new Response(darkStudioFramed, { status: 200, headers: { "Content-Type": "image/png" } });
+      }
+      if (url === "https://mock.cma/clean.png") {
+        return new Response(cleanModernArt, { status: 200, headers: { "Content-Type": "image/png" } });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const res = await artgalleryPlugin.render({
+      instanceId: "art-filter-test",
+      instanceName: "CMA Test",
+      config: ArtGalleryConfigSchema.parse({
+        source: "cma",
+        stylePreset: "modern-curated",
+        studioBorderFilter: true,
+        selectionMode: "rotate",
+        layoutStyle: "museum-plaque",
+      }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(res.kind).toBe("html");
+    if (res.kind === "html") {
+      // Depending on shuffle seed either clean artwork was picked directly or dark framed was skipped -> either way ONLY clean artwork renders
+      expect(res.meta?.artworkId).toBe("cma-102");
+      expect(res.html).toContain("Vivid Geometric Study");
+    }
+  });
+
+  it("renders Generative Studio styles directly into Spectra-6 native PNGs without Chromium", async () => {
+    for (const style of GENERATIVE_STYLE_ORDER) {
+      const { svg } = generateModernArtworkSvg({
+        style,
+        seed: 123456,
+        width: 1200,
+        height: 1600,
+      });
+      expect(svg).toContain("<svg");
+      expect(svg).toContain("</svg>");
+
+      const genLandscape = await renderGenerativeArtwork({
+        style,
+        seed: 99,
+        editionNumber: 12,
+        width: 800,
+        height: 480,
+        language: "en",
+      });
+      const meta = await sharp(genLandscape.pngBuffer).metadata();
+      expect(meta.width).toBe(800);
+      expect(meta.height).toBe(480);
+    }
+
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-gen-"));
+    cleanupDirs.push(tmpCache);
+
+    const updateStateMock = vi.fn();
+    const fullBleedGen = await artgalleryPlugin.render({
+      instanceId: "art-gen",
+      instanceName: "Bauhaus Wall",
+      config: ArtGalleryConfigSchema.parse({
+        source: "generative",
+        generativeStyle: "bauhaus",
+        selectionMode: "rotate",
+        layoutStyle: "artwork-fullbleed",
+      }),
+      state: { generativeCounter: 0 },
+      updateState: updateStateMock,
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(fullBleedGen.kind).toBe("image");
+    if (fullBleedGen.kind === "image") {
+      const meta = await sharp(fullBleedGen.buffer).metadata();
+      expect(meta.width).toBe(1200);
+      expect(meta.height).toBe(1600);
+      expect(fullBleedGen.meta?.source).toBe("generative");
+      expect(updateStateMock).toHaveBeenCalledWith(
+        expect.objectContaining({ generativeCounter: 1 })
+      );
+    }
+
+    // Plaque layout renders clean HTML without external museum QR code
+    const plaqueGen = await artgalleryPlugin.render({
+      instanceId: "art-gen-plaque",
+      instanceName: "Mondrian Plaque",
+      config: ArtGalleryConfigSchema.parse({
+        source: "generative",
+        generativeStyle: "mondrian",
+        selectionMode: "daily",
+        layoutStyle: "museum-plaque",
+        showQrCode: true,
+      }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(plaqueGen.kind).toBe("html");
+    if (plaqueGen.kind === "html") {
+      expect(plaqueGen.html).toContain("OpenPaper Generative Studio");
+      expect(plaqueGen.html).not.toContain('class="qr"');
+    }
   });
 });

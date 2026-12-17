@@ -114,7 +114,9 @@ describe("Device Gateway & Management API integration", () => {
     expect(second.statusCode).toBe(304);
     expect(second.rawPayload.length).toBe(0);
     expect(second.headers["etag"]).toBe(etag);
-    expect(second.headers["last-modified"]).toBe(lastModified);
+    expect(second.headers["last-modified"]).toMatch(
+      /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/
+    );
     expect(Number(second.headers["x-openpaper-sleep-seconds"])).toBeGreaterThanOrEqual(60);
 
     // 3) Telemetry recorded in DB

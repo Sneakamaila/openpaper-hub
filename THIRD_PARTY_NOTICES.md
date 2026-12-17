@@ -48,6 +48,10 @@ The distributed Docker image (`node:22-bookworm-slim` base) installs standard De
 External integrations are self-configured or opt-in at runtime by the host operator. Users are responsible for complying with each provider's current terms and attribution requirements:
 
 - **The Metropolitan Museum of Art (Open Access API)** — Public-domain artworks designated **CC0 1.0** where `isPublicDomain === true`. Museum records & links: <https://www.metmuseum.org/>.
+- **Cleveland Museum of Art (Open Access API)** — High-resolution public-domain artworks designated **CC0 1.0** (`share_license_status === "CC0"`): <https://openaccess-api.clevelandart.org/>.
+- **Openverse (Rawpixel & StockSnap Collections)** — Public-domain art and photography filtered strictly to **CC0 1.0** and **Public Domain Mark 1.0** (`license=cc0,pdm`): <https://api.openverse.org/>.
+- **OpenPaper Generative Studio (Built-In)** — Algorithmically composed vector graphics generated locally by OpenPaper Hub under **CC0 1.0**.
+- **Unsplash API (Optional Access Key)** — Contemporary photography governed by the Unsplash License (<https://unsplash.com/license>) when the user supplies an Access Key. Source links carry referral attribution (`utm_source=openpaper_hub`).
 - **Rijksmuseum Amsterdam (Linked Art API)** — Public-domain collection metadata and imagery made available under **CC0 1.0**: <https://data.rijksmuseum.nl/>.
 - **Victoria and Albert Museum (Collection API v2)** — Museum imagery & records are **not CC0**; copyright notices (such as `© Victoria and Albert Museum, London`) and **non-commercial terms** remain with the museum (<https://collections.vam.ac.uk/>). OpenPaper Hub preserves and displays this copyright notice on rendered plates.
 - **Wikipedia / Wikimedia REST API** — Article summaries and historical extracts are licensed under **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>). Rendered screens display Wikipedia source and `CC BY-SA 4.0` attribution.
@@ -60,4 +64,4 @@ External integrations are self-configured or opt-in at runtime by the host opera
 
 ## 4. Trademarks
 
-`paperlesspaper`, `OpenPaper L`, `OpenPaper 7`, `E Ink`, `Plex`, `Google`, `Google Maps`, `Google Photos`, `Wikipedia`, `The Metropolitan Museum of Art`, `Rijksmuseum`, `Victoria and Albert Museum`, `Unraid`, and `Docker` are trademarks or registered trademarks of their respective owners. OpenPaper Hub is an independent community project and is not affiliated with, sponsored by, or endorsed by any trademark holder listed above.
+`paperlesspaper`, `OpenPaper L`, `OpenPaper 7`, `E Ink`, `Plex`, `Google`, `Google Maps`, `Google Photos`, `Wikipedia`, `The Metropolitan Museum of Art`, `Cleveland Museum of Art`, `Rijksmuseum`, `Victoria and Albert Museum`, `Openverse`, `Unsplash`, `Unraid`, and `Docker` are trademarks or registered trademarks of their respective owners. OpenPaper Hub is an independent community project and is not affiliated with, sponsored by, or endorsed by any trademark holder listed above.
