@@ -17,6 +17,22 @@ export function registerScheduleApiRoutes(
     return null;
   };
 
+  const refreshDeviceAfterScheduleChange = async (deviceId: string) => {
+    repo.invalidateDeviceRenderCache(deviceId);
+    const devRow = repo.getDeviceRowById(deviceId);
+    const plan = devRow ? renderService.getActivePlanForDevice(devRow) : null;
+    const activeMod = plan?.selection.moduleInstanceId
+      ? repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
+      : null;
+    if (!activeMod || !activeMod.enabled) {
+      await renderService.ensureDeviceRendered(deviceId, true).catch(() => undefined);
+    } else {
+      setImmediate(() => {
+        void renderService.ensureDeviceRendered(deviceId, true).catch(() => undefined);
+      });
+    }
+  };
+
   app.get<{ Params: { deviceId: string } }>(
     "/api/devices/:deviceId/schedules",
     async (req, reply) => {
@@ -80,10 +96,7 @@ export function registerScheduleApiRoutes(
 
     const updated = repo.updateScheduleRule(req.params.id, parsed.data);
     if (!updated) return reply.code(404).send({ error: "Regel nicht gefunden" });
-    repo.invalidateDeviceRenderCache(updated.deviceId);
-    setImmediate(() => {
-      void renderService.ensureDeviceRendered(updated.deviceId, true).catch(() => undefined);
-    });
+    await refreshDeviceAfterScheduleChange(updated.deviceId);
     repo.addSystemLog({
       level: "info",
       category: "schedule",
@@ -119,10 +132,7 @@ export function registerScheduleApiRoutes(
     const existing = repo.getScheduleRule(req.params.id);
     if (!existing) return reply.code(404).send({ error: "Regel nicht gefunden" });
     repo.deleteScheduleRule(existing.id);
-    repo.invalidateDeviceRenderCache(existing.deviceId);
-    setImmediate(() => {
-      void renderService.ensureDeviceRendered(existing.deviceId, true).catch(() => undefined);
-    });
+    await refreshDeviceAfterScheduleChange(existing.deviceId);
     repo.addSystemLog({
       level: "info",
       category: "schedule",

@@ -2,20 +2,26 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import {
-  getLogicalDimensions,
-  resolveDitherSettings,
-  type DeviceDto,
-  type DitherSettings,
-  type DisplayModel,
-  type OrientationMode,
+import type {
+  AppLanguage,
+  DeviceDto,
+  DitherSettings,
+  DisplayModel,
+  LogicalDimensions,
+  OrientationMode,
 } from "@openpaper/shared";
+import { getLogicalDimensions, resolveDitherSettings } from "@openpaper/shared";
 import type { AppConfig } from "../config.js";
-import type { DeviceRow, HubRepository, RenderCacheRow } from "../db/repositories.js";
+import {
+  safeJsonParse,
+  type DeviceRow,
+  type HubRepository,
+  type RenderCacheRow,
+} from "../db/repositories.js";
 import type { HtmlRenderer } from "../imaging/htmlRenderer.js";
-import { processImageToSpectra6 } from "../imaging/spectra6Pipeline.js";
+import { processImageToSpectra6, type Spectra6PipelineResult } from "../imaging/spectra6Pipeline.js";
 import type { PluginRegistry } from "../plugins/registry.js";
-import { escapeHtml } from "../plugins/utils/htmlHelpers.js";
+import { escapeHtml, truncateText } from "../plugins/utils/htmlHelpers.js";
 import type { SecretManager } from "../security/secrets.js";
 import {
   calculateNextWakeup,
@@ -29,6 +35,76 @@ function writeFileAtomic(targetPath: string, data: Buffer): void {
   const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, data);
   fs.renameSync(tmpPath, targetPath);
+}
+
+export type StandbyReason = "no-modules" | "no-active-schedule";
+
+const STANDBY_SWATCHES = ["#000000", "#FFFFFF", "#FF0000", "#FFFF00", "#0000FF", "#00FF00"] as const;
+
+/**
+ * Generates a crisp, zero-Chromium Spectra-6 Standby SVG matching the Dashboard FrameMockup.
+ */
+export function buildStandbySvg(params: {
+  width: number;
+  height: number;
+  deviceName: string;
+  lang: AppLanguage;
+  reason: StandbyReason;
+}): string {
+  const { width, height, deviceName, lang, reason } = params;
+  const isEn = lang === "en";
+  const isSmall = Math.min(width, height) <= 500;
+  const titleText = isEn ? "No screen active" : "Keine Anzeige aktiv";
+
+  const [hintLine1, hintLine2] =
+    reason === "no-modules"
+      ? isEn
+        ? ["Open OpenPaper Hub -> Screens", "to create your first screen."]
+        : ["Lege im OpenPaper Hub unter \u201EAnzeigen\u201C", "dein erstes Modul an."]
+      : isEn
+        ? ["Enable a rule under Schedules", "or pin a screen to this frame."]
+        : ["Aktiviere unter \u201EZeitpl\u00E4ne\u201C eine Regel", "oder pinne eine Anzeige an."];
+
+  const swW = isSmall ? 26 : 50;
+  const swH = isSmall ? 18 : 34;
+  const swGap = isSmall ? 8 : 14;
+  const swRx = isSmall ? 2 : 4;
+  const strokeW = isSmall ? 2 : 3;
+  const totalSwW = STANDBY_SWATCHES.length * swW + (STANDBY_SWATCHES.length - 1) * swGap;
+  const swStartX = Math.round((width - totalSwW) / 2);
+
+  const centerY = Math.round(height * 0.46);
+  const swatchY = centerY - (isSmall ? 68 : 124);
+  const titleY = centerY - (isSmall ? 4 : 6);
+  const titleSize = isSmall ? 28 : 54;
+  const hintSize = isSmall ? 16 : 30;
+  const hintLineGap = isSmall ? 24 : 44;
+  const hintY = centerY + (isSmall ? 34 : 58);
+
+  const pad = isSmall ? 24 : 56;
+  const footerY = height - pad;
+  const lineY = footerY - (isSmall ? 24 : 42);
+  const footerSize = isSmall ? 13 : 22;
+  const footerText = `OpenPaper Hub \u00B7 ${truncateText(deviceName, 28)}`;
+
+  const swatchRects = STANDBY_SWATCHES.map((hex, i) => {
+    const x = swStartX + i * (swW + swGap);
+    return `<rect x="${x}" y="${swatchY}" width="${swW}" height="${swH}" rx="${swRx}" fill="${hex}" stroke="#000000" stroke-width="${strokeW}"/>`;
+  }).join("\n  ");
+
+  const fontStack = "Noto Sans, DejaVu Sans, Liberation Sans, sans-serif";
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="${width}" height="${height}" fill="#FFFFFF"/>
+  ${swatchRects}
+  <text x="${width / 2}" y="${titleY}" text-anchor="middle" font-family="${fontStack}" font-size="${titleSize}" font-weight="700" fill="#000000">${escapeHtml(titleText)}</text>
+  <text x="${width / 2}" y="${hintY}" text-anchor="middle" font-family="${fontStack}" font-size="${hintSize}" fill="#000000">
+    <tspan x="${width / 2}" dy="0">${escapeHtml(hintLine1)}</tspan>
+    <tspan x="${width / 2}" dy="${hintLineGap}">${escapeHtml(hintLine2)}</tspan>
+  </text>
+  <line x1="${pad}" y1="${lineY}" x2="${width - pad}" y2="${lineY}" stroke="#000000" stroke-width="${isSmall ? 1 : 2}"/>
+  <text x="${width / 2}" y="${footerY}" text-anchor="middle" font-family="${fontStack}" font-size="${footerSize}" font-weight="700" fill="#000000">${escapeHtml(footerText)}</text>
+</svg>`;
 }
 
 export function rowToScheduleInput(row: DeviceRow): ScheduleDeviceInput {
@@ -79,12 +155,16 @@ export class RenderService {
       this.cfg.timezone,
       pinnedRow?.name ?? null
     );
+    const selectedModRow = selection.moduleInstanceId
+      ? this.repo.getModuleInstanceRow(selection.moduleInstanceId)
+      : null;
+    const hasActiveModule = Boolean(selectedModRow && selectedModRow.enabled);
     const timeline = simulate24HourTimeline(scheduleInput, rules, now, this.cfg.timezone);
     return this.repo.toDeviceDto(row, {
       dailyWakeups: timeline.dailyWakeups,
-      activeModuleName: selection.moduleName,
-      activeModuleInstanceId: selection.moduleInstanceId,
-      activeRotation: selection.rotation,
+      activeModuleName: hasActiveModule ? selection.moduleName : null,
+      activeModuleInstanceId: hasActiveModule ? selection.moduleInstanceId : null,
+      activeRotation: hasActiveModule ? selection.rotation : null,
     });
   }
 
@@ -110,13 +190,25 @@ export class RenderService {
     if (this.stopped || !this.repo.isOpen()) {
       return null;
     }
-    const existingFlight = this.inFlightDevices.get(deviceId);
-    if (existingFlight) {
-      return existingFlight;
+    if (force) {
+      while (this.inFlightDevices.has(deviceId)) {
+        await this.inFlightDevices.get(deviceId)?.catch(() => undefined);
+        if (this.stopped || !this.repo.isOpen()) {
+          return null;
+        }
+      }
+    } else {
+      const existingFlight = this.inFlightDevices.get(deviceId);
+      if (existingFlight) {
+        return existingFlight;
+      }
     }
 
-    const task = this.renderDeviceInternal(deviceId, force, referenceDate).finally(() => {
-      this.inFlightDevices.delete(deviceId);
+    let task!: Promise<RenderCacheRow | null>;
+    task = this.renderDeviceInternal(deviceId, force, referenceDate).finally(() => {
+      if (this.inFlightDevices.get(deviceId) === task) {
+        this.inFlightDevices.delete(deviceId);
+      }
     });
     this.inFlightDevices.set(deviceId, task);
     return task;
@@ -139,30 +231,98 @@ export class RenderService {
       row.landscape_rotation
     );
 
+    const startMs = Date.now();
+    const candidateModuleRow = plan.selection.moduleInstanceId
+      ? this.repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
+      : null;
+    const moduleRow =
+      candidateModuleRow && Boolean(candidateModuleRow.enabled) ? candidateModuleRow : null;
+
     const existingCache = this.repo.getRenderCache(deviceId);
+    const language = this.repo.getLanguage();
+
+    if (moduleRow === null) {
+      const hasEnabledModules = this.repo
+        .listModuleInstanceRows()
+        .some((m) => Boolean(m.enabled));
+      const standbyReason: StandbyReason = hasEnabledModules
+        ? "no-active-schedule"
+        : "no-modules";
+      const standbyKey = `${dims.orientation}:${dims.logicalWidth}x${dims.logicalHeight}:${dims.needsRotation}:${language}:${standbyReason}:${row.name}`;
+      const existingMeta = existingCache
+        ? safeJsonParse<Record<string, unknown>>(existingCache.meta_json, {})
+        : {};
+
+      if (
+        !force &&
+        existingCache &&
+        existingCache.module_instance_id === null &&
+        existingMeta.standby === true &&
+        existingMeta.standbyKey === standbyKey &&
+        fs.existsSync(existingCache.bmp_path) &&
+        fs.existsSync(existingCache.preview_sim_path) &&
+        fs.existsSync(existingCache.preview_orig_path)
+      ) {
+        return existingCache;
+      }
+
+      const processed = await this.renderStandbyAssets(row, dims, language, standbyReason);
+      const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
+      const bmpPath = path.join(deviceRenderDir, "image.bmp");
+      const simPath = path.join(deviceRenderDir, "sim.png");
+      const origPath = path.join(deviceRenderDir, "orig.png");
+
+      writeFileAtomic(bmpPath, processed.bmpBuffer);
+      writeFileAtomic(simPath, processed.simPngBuffer);
+      writeFileAtomic(origPath, processed.origPngBuffer);
+
+      const durationMs = Date.now() - startMs;
+      const cacheRow: RenderCacheRow = {
+        device_id: deviceId,
+        module_instance_id: null,
+        logical_width: dims.logicalWidth,
+        logical_height: dims.logicalHeight,
+        physical_width: dims.physicalWidth,
+        physical_height: dims.physicalHeight,
+        orientation: dims.orientation,
+        etag: processed.etag,
+        bmp_path: bmpPath,
+        preview_sim_path: simPath,
+        preview_orig_path: origPath,
+        rendered_at: new Date().toISOString(),
+        render_duration_ms: durationMs,
+        meta_json: JSON.stringify({ standby: true, standbyReason, standbyKey }),
+      };
+
+      this.repo.upsertRenderCache(cacheRow);
+      this.repo.addSystemLog({
+        level: "info",
+        category: "render",
+        deviceId,
+        message: `Rendered ${row.name} (Standby: ${standbyReason}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${durationMs} ms`,
+        details: {
+          standby: true,
+          standbyReason,
+          orientation: dims.orientation,
+          language,
+          durationMs,
+          etag: processed.etag,
+        },
+      });
+      return cacheRow;
+    }
+
     if (
       !force &&
       existingCache &&
-      existingCache.module_instance_id === plan.selection.moduleInstanceId &&
+      existingCache.module_instance_id === moduleRow.id &&
       existingCache.orientation === dims.orientation &&
+      existingCache.logical_width === dims.logicalWidth &&
+      existingCache.logical_height === dims.logicalHeight &&
       fs.existsSync(existingCache.bmp_path) &&
-      fs.existsSync(existingCache.preview_sim_path)
+      fs.existsSync(existingCache.preview_sim_path) &&
+      fs.existsSync(existingCache.preview_orig_path)
     ) {
-      return existingCache;
-    }
-
-    const startMs = Date.now();
-    let moduleRow = plan.selection.moduleInstanceId
-      ? this.repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
-      : null;
-
-    if (!moduleRow) {
-      // Fallback to first enabled module if no rule matched
-      moduleRow =
-        this.repo.listModuleInstanceRows().find((m) => Boolean(m.enabled)) ?? null;
-    }
-
-    if (!moduleRow) {
       return existingCache;
     }
 
@@ -181,7 +341,6 @@ export class RenderService {
 
     let mutableState = { ...moduleDto.state };
     const deviceDto = this.buildEnrichedDeviceDto(row, referenceDate);
-    const language = this.repo.getLanguage();
 
     try {
       const renderRes = await plugin.render({
@@ -285,7 +444,33 @@ export class RenderService {
     }
   }
 
-  async renderStandbyBmp(row: DeviceRow): Promise<{ bmpBuffer: Buffer; etag: string }> {
+  private async renderStandbyAssets(
+    row: DeviceRow,
+    dims: LogicalDimensions,
+    lang: AppLanguage,
+    reason: StandbyReason
+  ): Promise<Spectra6PipelineResult> {
+    const svg = buildStandbySvg({
+      width: dims.logicalWidth,
+      height: dims.logicalHeight,
+      deviceName: row.name,
+      lang,
+      reason,
+    });
+    const rawBuffer = await sharp(Buffer.from(svg, "utf8")).png().toBuffer();
+    return processImageToSpectra6(rawBuffer, {
+      logicalWidth: dims.logicalWidth,
+      logicalHeight: dims.logicalHeight,
+      physicalRotation: dims.needsRotation,
+      ditherSettings: resolveDitherSettings({ preset: "editorial-crisp" }),
+      fit: "cover",
+    });
+  }
+
+  async renderStandbyBmp(
+    row: DeviceRow,
+    reasonOverride?: StandbyReason
+  ): Promise<{ bmpBuffer: Buffer; etag: string }> {
     const dims = getLogicalDimensions(
       row.model,
       row.orientation_mode,
@@ -293,13 +478,15 @@ export class RenderService {
       row.landscape_rotation
     );
     const lang = this.repo.getLanguage();
-    const isEn = lang === "en";
-    const isSmall = Math.min(dims.logicalWidth, dims.logicalHeight) <= 500;
+    const hasEnabledModules = this.repo
+      .listModuleInstanceRows()
+      .some((m) => Boolean(m.enabled));
+    const reason = reasonOverride ?? (hasEnabledModules ? "no-active-schedule" : "no-modules");
     const nameHash = crypto.createHash("sha256").update(row.name).digest("hex").slice(0, 8);
     const base = path.join(
       this.cfg.rendersDir,
       row.id,
-      `standby-${dims.orientation}-${dims.logicalWidth}x${dims.logicalHeight}-${lang}-${nameHash}`
+      `standby-${dims.orientation}-${dims.logicalWidth}x${dims.logicalHeight}-${lang}-${reason}-${nameHash}`
     );
     const bmpPath = `${base}.bmp`;
     const etagPath = `${base}.etag`;
@@ -311,122 +498,7 @@ export class RenderService {
       }
     }
 
-    const titleText = isEn ? "No screen active" : "Keine Anzeige aktiv";
-    const hintText = isEn
-      ? "Open OpenPaper Hub -> Screens to create your first screen module."
-      : "Lege im OpenPaper Hub unter „Anzeigen“ dein erstes Modul an.";
-    const pad = isSmall ? 24 : 56;
-    const swatches = ["#000000", "#FFFFFF", "#FF0000", "#FFFF00", "#0000FF", "#00FF00"];
-
-    const html = `<!DOCTYPE html>
-<html lang="${lang}">
-<head>
-<meta charset="utf-8" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: ${dims.logicalWidth}px;
-    height: ${dims.logicalHeight}px;
-    background: #FFFFFF;
-    color: #000000;
-    font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
-    overflow: hidden;
-  }
-  .wrap {
-    width: 100%;
-    height: 100%;
-    padding: ${pad}px;
-    display: flex;
-  }
-  .card {
-    width: 100%;
-    height: 100%;
-    border: ${isSmall ? 3 : 5}px solid #000000;
-    padding: ${isSmall ? 24 : 52}px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    border-bottom: 2px solid #000000;
-    padding-bottom: ${isSmall ? 12 : 20}px;
-    font-size: ${isSmall ? 14 : 22}px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .center {
-    text-align: center;
-    padding: ${isSmall ? "12px 0" : "24px 0"};
-  }
-  h1 {
-    font-family: "Noto Serif", "DejaVu Serif", Georgia, serif;
-    font-size: ${isSmall ? 28 : 54}px;
-    font-weight: 900;
-    line-height: 1.15;
-    margin-bottom: ${isSmall ? 12 : 22}px;
-  }
-  p {
-    font-size: ${isSmall ? 15 : 26}px;
-    line-height: 1.45;
-    max-width: 82%;
-    margin: 0 auto;
-  }
-  .swatches {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: ${isSmall ? 8 : 14}px;
-    padding-top: ${isSmall ? 12 : 20}px;
-    border-top: 2px solid #000000;
-  }
-  .swatch {
-    height: ${isSmall ? 14 : 24}px;
-    border: 2px solid #000000;
-  }
-</style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <div class="top">
-        <span>OpenPaper Hub</span>
-        <span>${escapeHtml(row.name)}</span>
-      </div>
-      <div class="center">
-        <h1>${escapeHtml(titleText)}</h1>
-        <p>${escapeHtml(hintText)}</p>
-      </div>
-      <div class="swatches">
-        ${swatches.map((hex) => `<div class="swatch" style="background:${hex};"></div>`).join("")}
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-
-    const svgFallback = `<svg width="${dims.logicalWidth}" height="${dims.logicalHeight}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="100%" height="100%" fill="#FFFFFF"/>
-  <rect x="${pad}" y="${pad}" width="${dims.logicalWidth - pad * 2}" height="${dims.logicalHeight - pad * 2}" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
-  <text x="${dims.logicalWidth / 2}" y="${Math.round(dims.logicalHeight * 0.44)}" text-anchor="middle" font-family="sans-serif" font-size="${isSmall ? 26 : 48}" font-weight="bold" fill="#000000">${escapeHtml(titleText)}</text>
-  <text x="${dims.logicalWidth / 2}" y="${Math.round(dims.logicalHeight * 0.53)}" text-anchor="middle" font-family="sans-serif" font-size="${isSmall ? 14 : 24}" fill="#000000">${escapeHtml(row.name)}</text>
-</svg>`;
-
-    const rawBuffer = this.htmlRenderer.isAvailable()
-      ? await this.htmlRenderer.renderHtmlToPng(html, dims.logicalWidth, dims.logicalHeight)
-      : await sharp(Buffer.from(svgFallback)).png().toBuffer();
-
-    const processed = await processImageToSpectra6(rawBuffer, {
-      logicalWidth: dims.logicalWidth,
-      logicalHeight: dims.logicalHeight,
-      physicalRotation: dims.needsRotation,
-      ditherSettings: resolveDitherSettings({ preset: "editorial-crisp" }),
-      fit: "cover",
-    });
-
+    const processed = await this.renderStandbyAssets(row, dims, lang, reason);
     writeFileAtomic(bmpPath, processed.bmpBuffer);
     writeFileAtomic(etagPath, Buffer.from(processed.etag, "utf8"));
     return { bmpBuffer: processed.bmpBuffer, etag: processed.etag };

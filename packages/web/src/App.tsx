@@ -256,11 +256,12 @@ export const App: React.FC = () => {
             ) : tab === "dashboard" ? (
               <DashboardPage
                 devices={devices}
-                hasModules={modules.length > 0}
+                hasModules={modules.some((m) => m.enabled)}
                 systemInfo={systemInfo}
                 onRefresh={() => loadAll()}
                 onOpenDevice={(id) => setSelectedDeviceId(id)}
                 onOpenModules={() => setTab("modules")}
+                onOpenSchedules={() => setTab("schedules")}
               />
             ) : tab === "modules" ? (
               <ModulesPage

@@ -30,6 +30,25 @@ export function registerModuleApiRoutes(
   secrets: SecretManager,
   renderService: RenderService
 ): void {
+  const refreshAffectedDevices = async () => {
+    for (const dev of repo.listDeviceRows()) {
+      const devCache = repo.getRenderCache(dev.id);
+      if (!devCache || devCache.module_instance_id === null) {
+        const plan = renderService.getActivePlanForDevice(dev);
+        const modRow = plan.selection.moduleInstanceId
+          ? repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
+          : null;
+        if (!modRow || !modRow.enabled) {
+          await renderService.ensureDeviceRendered(dev.id, !devCache).catch(() => undefined);
+        } else {
+          setImmediate(() => {
+            void renderService.ensureDeviceRendered(dev.id, true).catch(() => undefined);
+          });
+        }
+      }
+    }
+  };
+
   app.get("/api/modules", async () => {
     return repo.listModuleInstanceRows().map((row) => {
       const plugin = registry.get(row.plugin_id);
@@ -76,11 +95,14 @@ export function registerModuleApiRoutes(
       details: { moduleInstanceId: created.id },
     });
 
-    // Trigger non-blocking initial render for devices when coming from a 0-module empty state
+    // Trigger non-blocking initial render/standby refresh when coming from a 0-module empty state
     if (!hadModulesBefore) {
       for (const dev of repo.listDeviceRows()) {
-        if (!repo.getRenderCache(dev.id)) {
-          void renderService.ensureDeviceRendered(dev.id, false).catch(() => undefined);
+        const cache = repo.getRenderCache(dev.id);
+        if (!cache || cache.module_instance_id === null) {
+          setImmediate(() => {
+            void renderService.ensureDeviceRendered(dev.id, true).catch(() => undefined);
+          });
         }
       }
     }
@@ -123,6 +145,7 @@ export function registerModuleApiRoutes(
 
     const updated = repo.updateModuleInstance(existing.id, parsed.data, encrypted, dither)!;
     repo.invalidateRenderCachesUsingModule(updated.id);
+    await refreshAffectedDevices();
     repo.addSystemLog({
       level: "info",
       category: "module",
@@ -139,6 +162,7 @@ export function registerModuleApiRoutes(
     const existing = repo.getModuleInstanceRow(req.params.id);
     const ok = repo.deleteModuleInstance(req.params.id);
     if (!ok) return reply.code(404).send({ error: "Modul nicht gefunden" });
+    await refreshAffectedDevices();
     repo.addSystemLog({
       level: "info",
       category: "module",

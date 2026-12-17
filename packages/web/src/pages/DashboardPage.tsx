@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Battery,
+  CalendarClock,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -42,6 +43,7 @@ interface DashboardPageProps {
   onRefresh: () => Promise<void>;
   onOpenDevice: (deviceId: string) => void;
   onOpenModules: () => void;
+  onOpenSchedules: () => void;
 }
 
 function getWifiBars(rssi: number | null): number {
@@ -78,6 +80,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onRefresh,
   onOpenDevice,
   onOpenModules,
+  onOpenSchedules,
 }) => {
   const { lang, tr } = useI18n();
   const [renderingId, setRenderingId] = useState<string | null>(null);
@@ -296,6 +299,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           const hasFutureWake =
             dev.nextExpectedWakeAt !== null &&
             new Date(dev.nextExpectedWakeAt).getTime() > Date.now();
+          const hasActiveScreen = Boolean(dev.activeModuleInstanceId);
 
           return (
             <div className="studio-card overflow-hidden">
@@ -316,7 +320,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         : tr("Wartet auf ersten Abruf", "Waiting for first check-in")}
                     </span>
 
-                    {hasModules && dev.renderCache && (
+                    {dev.renderCache && (
                       <div className="inline-flex shrink-0 rounded-lg border border-stone-300/80 bg-white/80 p-0.5 text-[11px] dark:border-white/10 dark:bg-white/[0.05]">
                         <button
                           type="button"
@@ -356,7 +360,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   />
 
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    {hasModules ? (
+                    {hasActiveScreen ? (
                       <>
                         <button
                           type="button"
@@ -395,15 +399,59 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </a>
                         )}
                       </>
+                    ) : !hasModules ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={onOpenModules}
+                          className="studio-btn-primary"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          {tr("Anzeige anlegen", "Create Screen")}
+                        </button>
+                        {dev.renderCache && (
+                          <a
+                            href={`/api/devices/${dev.id}/preview/image.bmp`}
+                            className="studio-btn-secondary"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {tr("Bild laden", "Download BMP")}
+                          </a>
+                        )}
+                      </>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={onOpenModules}
-                        className="studio-btn-primary"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        {tr("Anzeige anlegen", "Create Screen")}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={onOpenSchedules}
+                          className="studio-btn-primary"
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {tr("Zeitplan einrichten", "Set Up Schedule")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={renderingId === dev.id}
+                          onClick={() => void handleForceRender(dev.id)}
+                          className="studio-btn-secondary"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
+                          />
+                          {renderingId === dev.id
+                            ? tr("Aktualisiere…", "Refreshing…")
+                            : tr("Jetzt aktualisieren", "Refresh now")}
+                        </button>
+                        {dev.renderCache && (
+                          <a
+                            href={`/api/devices/${dev.id}/preview/image.bmp`}
+                            className="studio-btn-secondary"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            {tr("Bild laden", "Download BMP")}
+                          </a>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -430,18 +478,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         <span>
                           {tr("Aktive Anzeige:", "Active screen:")}{" "}
                           <strong className="text-stone-900 dark:text-zinc-100">
-                            {hasModules
-                              ? (dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet"))
-                              : tr("Keine Anzeige angelegt", "No screens created")}
+                            {hasActiveScreen
+                              ? dev.activeModuleName
+                              : !hasModules
+                                ? tr(
+                                    "Standby (keine Anzeige angelegt)",
+                                    "Standby (no screens created)"
+                                  )
+                                : tr(
+                                    "Standby (kein Zeitplan aktiv)",
+                                    "Standby (no active schedule)"
+                                  )}
                           </strong>
                         </span>
-                        {!hasModules && (
+                        {!hasActiveScreen && (
                           <button
                             type="button"
-                            onClick={onOpenModules}
+                            onClick={!hasModules ? onOpenModules : onOpenSchedules}
                             className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
                           >
-                            → {tr("Anzeigen", "Screens")}
+                            → {!hasModules ? tr("Anzeigen", "Screens") : tr("Zeitpläne", "Schedules")}
                           </button>
                         )}
                       </p>
@@ -610,6 +666,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           {devices.map((dev) => {
             const imgUrl = `${baseUrl}/d/${dev.slug}/i.bmp`;
             const settingsUrl = `${baseUrl}/d/${dev.slug}/s.json`;
+            const hasActiveScreen = Boolean(dev.activeModuleInstanceId);
 
             return (
               <div
@@ -638,9 +695,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         </div>
                         <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
-                          {hasModules
-                            ? (dev.activeModuleName ?? tr("Noch kein Zeitplan", "No schedule yet"))
-                            : tr("Keine Anzeige angelegt", "No screens created")}
+                          {hasActiveScreen
+                            ? dev.activeModuleName
+                            : !hasModules
+                              ? tr("Standby (keine Anzeige angelegt)", "Standby (no screens created)")
+                              : tr("Standby (kein Zeitplan aktiv)", "Standby (no active schedule)")}
                         </p>
                         {dev.activeRotation && !dev.pinnedModuleInstanceId && (
                           <p className="mt-0.5 inline-flex items-center gap-1 truncate text-[11px] font-semibold text-violet-700 dark:text-violet-300">
@@ -687,7 +746,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {hasModules ? (
+                    {hasActiveScreen ? (
                       <>
                         <button
                           type="button"
@@ -714,7 +773,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </button>
                         )}
                       </>
-                    ) : (
+                    ) : !hasModules ? (
                       <button
                         type="button"
                         onClick={onOpenModules}
@@ -723,6 +782,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         <Plus className="h-3.5 w-3.5" />
                         {tr("Anzeige anlegen", "Create Screen")}
                       </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={onOpenSchedules}
+                          className="studio-btn-primary"
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {tr("Zeitplan einrichten", "Set Up Schedule")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={renderingId === dev.id}
+                          onClick={() => void handleForceRender(dev.id)}
+                          className="studio-btn-secondary"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${renderingId === dev.id ? "animate-spin" : ""}`}
+                          />
+                          {renderingId === dev.id
+                            ? tr("Aktualisiere…", "Refreshing…")
+                            : tr("Aktualisieren", "Refresh")}
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>

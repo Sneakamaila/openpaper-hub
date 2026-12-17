@@ -150,12 +150,18 @@ export class PreRenderWorker {
           continue;
         }
 
-        if (cache.module_instance_id !== plan.selection.moduleInstanceId) {
+        const activeModuleRow = plan.selection.moduleInstanceId
+          ? this.repo.getModuleInstanceRow(plan.selection.moduleInstanceId)
+          : null;
+        const expectedCacheModuleId =
+          activeModuleRow && Boolean(activeModuleRow.enabled) ? activeModuleRow.id : null;
+
+        if (cache.module_instance_id !== expectedCacheModuleId) {
           await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
           continue;
         }
 
-        if (inPreRenderLeadWindow) {
+        if (inPreRenderLeadWindow && expectedCacheModuleId !== null) {
           const renderedMs = new Date(cache.rendered_at).getTime();
           const leadThresholdMs = Math.max(
             PREDICTIVE_LEAD_MS,

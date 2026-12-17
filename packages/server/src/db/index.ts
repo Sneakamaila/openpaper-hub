@@ -61,14 +61,14 @@ function migrateDatabase(db: Database.Database): void {
     "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('language', 'de', ?)"
   ).run(now);
 
-  // Invalidate stale render caches when upgrading render/preview calibration pipelines (v0.2.4)
+  // Invalidate stale render caches when upgrading render/preview calibration pipelines (v0.4.8)
   const pipeVerRow = db
     .prepare("SELECT value FROM app_settings WHERE key = 'render_pipeline_version'")
     .get() as { value: string } | undefined;
-  if (pipeVerRow?.value !== "3") {
+  if (pipeVerRow?.value !== "4") {
     db.exec("DELETE FROM render_cache");
     db.prepare(
-      `INSERT INTO app_settings (key, value, updated_at) VALUES ('render_pipeline_version', '3', ?)
+      `INSERT INTO app_settings (key, value, updated_at) VALUES ('render_pipeline_version', '4', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
     ).run(now);
   }

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { SimulateWakeupInput, SimulateWakeupResult } from "@openpaper/shared";
 import type { AppConfig } from "../config.js";
-import type { DeviceRow, HubRepository } from "../db/repositories.js";
+import type { DeviceRow, HubRepository, RenderCacheRow } from "../db/repositories.js";
 import {
   rowToScheduleInput,
   type RenderService,
@@ -184,7 +184,21 @@ export async function executeDeviceImageRequest(params: {
     }
   }
 
-  const cache = await renderService.ensureDeviceRendered(device.id, false, now);
+  let cache: RenderCacheRow | null = null;
+  try {
+    cache = await renderService.ensureDeviceRendered(device.id, false, now);
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    cache = repo.getRenderCache(device.id);
+    if (!isSimulated) {
+      repo.addSystemLog({
+        level: "error",
+        category: "gateway",
+        deviceId: device.id,
+        message: `Render failed on wakeup for /${device.slug}, falling back: ${errMsg}`,
+      });
+    }
+  }
   const rules = repo.listScheduleRulesForDevice(device.id);
   const pinnedRow = effectiveDeviceRow.pinned_module_instance_id
     ? repo.getModuleInstanceRow(effectiveDeviceRow.pinned_module_instance_id)
@@ -226,6 +240,10 @@ export async function executeDeviceImageRequest(params: {
     throw new Error("Render-Cache für Gerät konnte nicht erstellt werden.");
   }
 
+  const servedModuleInstanceId =
+    cache && hasRenderedBmp && cache.module_instance_id ? cache.module_instance_id : null;
+  const servedModuleName = servedModuleInstanceId ? plan.selection.moduleName : null;
+
   const responseMs = Date.now() - startMs;
   const nextWakeAt = plan.nextWakeAt.toISOString();
 
@@ -244,7 +262,7 @@ export async function executeDeviceImageRequest(params: {
     sleepSecondsSent: plan.sleepSeconds,
     nextExpectedWakeAt: nextWakeAt,
     responseMs,
-    moduleInstanceId: plan.selection.moduleInstanceId,
+    moduleInstanceId: servedModuleInstanceId,
     isSimulated,
   });
 
@@ -259,7 +277,7 @@ export async function executeDeviceImageRequest(params: {
       level,
       category: "gateway",
       deviceId: device.id,
-      message: `Frame /${device.slug} served HTTP ${status} (${plan.selection.moduleName ?? "—"}) in ${responseMs} ms`,
+      message: `Frame /${device.slug} served HTTP ${status} (${servedModuleName ?? "Standby"}) in ${responseMs} ms`,
       details: {
         httpStatus: status,
         responseMs,
@@ -273,7 +291,7 @@ export async function executeDeviceImageRequest(params: {
     });
   }
 
-  if (!isSimulated && device.last_seen_at === null) {
+  if (!isSimulated && device.last_seen_at === null && servedModuleInstanceId !== null) {
     setImmediate(() => {
       void renderService.ensureDeviceRendered(device.id, true).catch(() => undefined);
     });
@@ -286,8 +304,8 @@ export async function executeDeviceImageRequest(params: {
     nextWakeAt,
     bmpBuffer,
     responseMs,
-    moduleInstanceId: plan.selection.moduleInstanceId,
-    moduleName: plan.selection.moduleName,
+    moduleInstanceId: servedModuleInstanceId,
+    moduleName: servedModuleName,
   };
 }
 

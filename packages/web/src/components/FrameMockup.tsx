@@ -81,7 +81,7 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
     setImgError(false);
   }, [src]);
 
-  const showStandby = !hasModules || imgError;
+  const showStandby = !device.renderCache || imgError;
 
   const cacheMatchesSelection =
     Boolean(device.renderCache) &&
@@ -194,7 +194,7 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
                     size === "hero" ? "text-xs sm:text-[13px]" : "text-[10px]"
                   }`}
                 >
-                  {!hasModules
+                  {!hasModules || !device.activeModuleInstanceId
                     ? tr("Keine Anzeige aktiv", "No screen active")
                     : tr("Vorschau nicht verfügbar", "Preview unavailable")}
                 </div>
@@ -205,10 +205,15 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
                           "Lege unter „Anzeigen“ dein erstes Modul an.",
                           "Create your first screen under Screens."
                         )
-                      : tr(
-                          "Klicke unten auf „Jetzt aktualisieren“.",
-                          "Click Refresh now below to render."
-                        )}
+                      : !device.activeModuleInstanceId
+                        ? tr(
+                            "Aktiviere unter „Zeitpläne“ eine Regel.",
+                            "Enable a rule under Schedules."
+                          )
+                        : tr(
+                            "Klicke unten auf „Jetzt aktualisieren“.",
+                            "Click Refresh now below to render."
+                          )}
                   </p>
                 )}
               </div>

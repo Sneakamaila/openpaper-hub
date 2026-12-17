@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.8",
+    date: "2026-12-17",
+    title: {
+      de: "Sofortiges Standby-Bild auf echten OpenPaper Rahmen (ohne Fehlermeldung)",
+      en: "Instant Native Standby Image on Real OpenPaper Frames (Zero Firmware Errors)",
+    },
+    summary: {
+      de: "Wenn keine Anzeige aktiv ist (keine Module angelegt, Modul deaktiviert oder kein Zeitplan aktiv), rendert OpenPaper Hub sofort das Standby-Bild in den Cache und liefert es blitzschnell ohne Chromium an den echten Rahmen aus.",
+      en: "Whenever no screen is active (no modules configured, module disabled, or no active schedule rule), OpenPaper Hub renders the standby screen directly into cache and serves it instantaneously without Chromium.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Standby-Bild direkt auf dem echten Rahmen: Statt Fehlermeldungen oder Kaltstart-Timeouts bei fehlenden Anzeigen oder pausierten Zeitplänen erhält der OpenPaper-Rahmen jetzt zuverlässig ein abgestimmtes 4-Bit Spectra-6 Standby-Bild.",
+        en: "Native Standby image on physical frames: replaces error screens and cold-start timeouts with a calibrated 4-bit Spectra-6 Standby image whenever no screen or schedule is active.",
+      },
+      {
+        tag: "improved",
+        de: "Vollständiger Ausfall- & Vorschau-Abgleich: Das Dashboard zeigt jetzt exakt dasselbe gerenderte Standby-Bild (E-Ink / Original & BMP-Download) an, das auch auf den Rahmen geladen wird, inklusive Notfall-Fallback bei Render-Fehlern.",
+        en: "Unified preview and resilient fallback: Dashboard renders the exact Standby bitmap served to hardware (E-Ink, Original & BMP download) and falls back cleanly if a live plugin render fails.",
+      },
+    ],
+  },
+  {
     version: "v0.4.7",
     date: "2026-12-17",
     title: {
@@ -64,35 +88,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "fix",
         de: "Sauberes Aufräumen beim Modul-Löschen & automatisches Vorab-Rendering beim Anlegen der ersten neuen Anzeige.",
         en: "Cleans up pinned/cached device references on module deletion and triggers background pre-rendering as soon as the first new screen is created.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.5",
-    date: "2026-12-17",
-    title: {
-      de: "Vollflächige Modale (Klick & Esc) sowie unsichtbare Scrollbar-Stabilisierung",
-      en: "Edge-to-Edge Portal Modals (Backdrop & Esc Close) and Zero-Gutter Scrollbar Stabilization",
-    },
-    summary: {
-      de: "Behebt den oberen Rand und den rechten Scrollbar-Streifen bei geöffneten Popups, ergänzt das Schließen per Klick auf die dunkle Fläche oder Escape und ersetzt die reservierte rechte Scrollbar-Rinne durch eine unsichtbare Zentrier-Kompensation.",
-      en: "Removes the top offset and right gutter stripe on open dialogs, supports closing modals via dimmed backdrop click or Escape, and replaces permanent reserved scrollbar gutters with zero-gutter dynamic centering.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Vollflächige Portal-Dialoge: Modale (‚Rahmen hinzufügen‘ & ‚Vorlage wählen‘) werden direkt auf document.body gerendert — ohne 24-px-Rand oben und ohne rechten Scrollbar-Streifen.",
-        en: "Edge-to-edge portal modals: 'Add Frame' and 'Choose Screen Template' mount directly onto document.body with root scroll lock, eliminating the 24px top offset and side gutter stripe.",
-      },
-      {
-        tag: "improved",
-        de: "Natürliches Schließen: Alle Popups lassen sich jetzt zusätzlich zum X-Button jederzeit per Klick in den abgedunkelten Bereich oder per Escape-Taste schließen.",
-        en: "Natural modal dismissal: every dialog can now be closed via Escape or clicking anywhere on the dimmed backdrop in addition to the X button.",
-      },
-      {
-        tag: "improved",
-        de: "Unsichtbare Scrollbar-Kompensation: Statt dauerhaft Platz am rechten Bildschirmrand zu reservieren, hält `calc(100vw - 100%)` das Layout auf kurzen und langen Seiten exakt zentriert.",
-        en: "Zero-gutter scrollbar compensation: replaces reserved right-edge `scrollbar-gutter: stable` space with `calc(100vw - 100%)` compensation so short and tall tabs align pixel-perfectly without visible gutters.",
       },
     ],
   },

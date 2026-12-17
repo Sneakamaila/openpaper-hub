@@ -195,7 +195,7 @@ describe("Device Gateway & Management API integration", () => {
     expect(fs.statSync(cache!.bmp_path).size).toBe(960118);
   }, 60_000);
 
-  it("clears pin & cache on module deletion and serves valid 4-bit standby BMP when 0 modules exist", async () => {
+  it("renders pre-cached 4-bit standby BMP & previews when 0 modules exist, without needing Chromium", async () => {
     const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-empty-"));
     const entry: { ctx?: OpenPaperAppContext; dirs: string[] } = { dirs: [tmpCfg] };
     cleanupQueue.push(entry);
@@ -203,6 +203,7 @@ describe("Device Gateway & Management API integration", () => {
     const ctx = await buildOpenPaperApp({
       configDir: tmpCfg,
       mediaDir: tmpCfg,
+      chromePath: null,
       startWorker: false,
     });
     entry.ctx = ctx;
@@ -212,11 +213,12 @@ describe("Device Gateway & Management API integration", () => {
     expect(seededMods.length).toBeGreaterThanOrEqual(1);
 
     // Pin seeded module first, then delete all modules
-    await ctx.app.inject({
-      method: "PATCH",
-      url: `/api/devices/${device.id}`,
-      payload: { pinnedModuleInstanceId: seededMods[0]!.id },
+    const pinRes = await ctx.app.inject({
+      method: "POST",
+      url: `/api/devices/${device.id}/pin`,
+      payload: { moduleInstanceId: seededMods[0]!.id },
     });
+    expect(pinRes.statusCode).toBe(200);
 
     for (const m of seededMods) {
       const delRes = await ctx.app.inject({
@@ -229,27 +231,52 @@ describe("Device Gateway & Management API integration", () => {
     const listRes = await ctx.app.inject({ method: "GET", url: "/api/devices" });
     const devicesAfter = listRes.json() as Array<{
       id: string;
-      renderCache: unknown;
       pinnedModuleInstanceId: string | null;
       activeModuleInstanceId: string | null;
+      renderCache: {
+        moduleInstanceId: string | null;
+        meta: { standby?: boolean; standbyReason?: string };
+      } | null;
     }>;
-    expect(devicesAfter[0]!.renderCache).toBeNull();
     expect(devicesAfter[0]!.pinnedModuleInstanceId).toBeNull();
     expect(devicesAfter[0]!.activeModuleInstanceId).toBeNull();
+    expect(devicesAfter[0]!.renderCache).not.toBeNull();
+    expect(devicesAfter[0]!.renderCache!.moduleInstanceId).toBeNull();
+    expect(devicesAfter[0]!.renderCache!.meta.standby).toBe(true);
+    expect(devicesAfter[0]!.renderCache!.meta.standbyReason).toBe("no-modules");
 
-    const previewRes = await ctx.app.inject({
+    const simRes = await ctx.app.inject({
       method: "GET",
       url: `/api/devices/${device.id}/preview/sim.png`,
     });
-    expect(previewRes.statusCode).toBe(404);
+    expect(simRes.statusCode).toBe(200);
+    expect(simRes.headers["content-type"]).toContain("image/png");
 
-    // Real firmware gateway request must succeed with cached 4-bit standby BMP + ETag + 304 support
+    const origRes = await ctx.app.inject({
+      method: "GET",
+      url: `/api/devices/${device.id}/preview/orig.png`,
+    });
+    expect(origRes.statusCode).toBe(200);
+    expect(origRes.headers["content-type"]).toContain("image/png");
+
+    const dlRes = await ctx.app.inject({
+      method: "GET",
+      url: `/api/devices/${device.id}/preview/image.bmp`,
+    });
+    expect(dlRes.statusCode).toBe(200);
+    expect(dlRes.rawPayload.length).toBe(960118);
+
+    // Real firmware gateway request must serve pre-rendered 4-bit standby BMP instantaneously (<1s) + 304 support
+    const t0 = Date.now();
     const gw1 = await ctx.app.inject({
       method: "GET",
       url: `/d/${device.slug}/i.bmp`,
     });
+    expect(Date.now() - t0).toBeLessThan(1500);
     expect(gw1.statusCode).toBe(200);
-    expect(gw1.headers["etag"]).toBeTruthy();
+    const etag = gw1.headers["etag"] as string;
+    expect(etag).toBeTruthy();
+    expect(etag.length).toBeLessThanOrEqual(32);
     expect(Number(gw1.headers["x-openpaper-sleep-seconds"])).toBeGreaterThanOrEqual(60);
     const header = parse4BitBmpHeader(gw1.rawPayload);
     expect(header.width).toBe(1200);
@@ -259,8 +286,137 @@ describe("Device Gateway & Management API integration", () => {
     const gw2 = await ctx.app.inject({
       method: "GET",
       url: `/d/${device.slug}/i.bmp`,
-      headers: { "if-none-match": gw1.headers["etag"] as string },
+      headers: { "if-none-match": etag },
     });
     expect(gw2.statusCode).toBe(304);
-  }, 60_000);
+  });
+
+  it("switches to Standby when schedules are paused or deleted, handles OpenPaper 7 & survives render errors", async () => {
+    const tmpCfg = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-paused-"));
+    const tmpMedia = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-paused-med-"));
+    const entry: { ctx?: OpenPaperAppContext; dirs: string[] } = { dirs: [tmpCfg, tmpMedia] };
+    cleanupQueue.push(entry);
+
+    await sharp({
+      create: { width: 600, height: 800, channels: 3, background: { r: 20, g: 130, b: 220 } },
+    })
+      .jpeg()
+      .toFile(path.join(tmpMedia, "blue.jpg"));
+
+    const ctx = await buildOpenPaperApp({
+      configDir: tmpCfg,
+      mediaDir: tmpMedia,
+      chromePath: null,
+      startWorker: false,
+    });
+    entry.ctx = ctx;
+
+    const device = ctx.repo.listDeviceRows()[0]!;
+    const modRes = await ctx.app.inject({
+      method: "POST",
+      url: "/api/modules",
+      payload: {
+        pluginId: "slideshow",
+        name: "Galerie Aktiv",
+        config: { source: "local", fitMode: "cover" },
+      },
+    });
+    expect(modRes.statusCode).toBe(201);
+    const mod = modRes.json() as { id: string };
+
+    const rules = ctx.repo.listScheduleRulesForDevice(device.id);
+    await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/schedules/${rules[0]!.id}`,
+      payload: { moduleInstanceId: mod.id },
+    });
+
+    const activeGw = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+    });
+    expect(activeGw.statusCode).toBe(200);
+    const activeEtag = activeGw.headers["etag"] as string;
+
+    // Pause schedule rule -> frame must switch to Standby ("no-active-schedule"), NOT show the unscheduled module
+    const pauseRes = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/schedules/${rules[0]!.id}`,
+      payload: { enabled: false },
+    });
+    expect(pauseRes.statusCode).toBe(200);
+
+    const devRes = await ctx.app.inject({ method: "GET", url: `/api/devices/${device.id}` });
+    const devPaused = devRes.json() as {
+      activeModuleInstanceId: string | null;
+      renderCache: {
+        moduleInstanceId: string | null;
+        meta: { standby?: boolean; standbyReason?: string };
+      } | null;
+    };
+    expect(devPaused.activeModuleInstanceId).toBeNull();
+    expect(devPaused.renderCache?.meta.standby).toBe(true);
+    expect(devPaused.renderCache?.meta.standbyReason).toBe("no-active-schedule");
+
+    const standbyGw = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+      headers: { "if-none-match": activeEtag },
+    });
+    expect(standbyGw.statusCode).toBe(200);
+    expect(standbyGw.headers["etag"]).not.toBe(activeEtag);
+    expect(standbyGw.rawPayload.length).toBe(960118);
+
+    // Repeat fetch with standby ETag -> 304
+    const standby304 = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${device.slug}/i.bmp`,
+      headers: { "if-none-match": standbyGw.headers["etag"] as string },
+    });
+    expect(standby304.statusCode).toBe(304);
+
+    // Create OpenPaper 7 (epd7) in portrait & test Standby BMP dimensions (800x480 rotated = 192,118 bytes)
+    const epd7Res = await ctx.app.inject({
+      method: "POST",
+      url: "/api/devices",
+      payload: {
+        slug: "mini7",
+        name: "Flur Mini 7",
+        model: "epd7",
+        orientationMode: "portrait",
+      },
+    });
+    expect(epd7Res.statusCode).toBe(201);
+    const epd7Gw = await ctx.app.inject({ method: "GET", url: "/d/mini7/i.bmp" });
+    expect(epd7Gw.statusCode).toBe(200);
+    expect(epd7Gw.rawPayload.length).toBe(192118);
+    const epd7Hdr = parse4BitBmpHeader(epd7Gw.rawPayload);
+    expect(epd7Hdr.width).toBe(800);
+    expect(epd7Hdr.height).toBe(480);
+
+    // Deleting the paused rule keeps Standby cleanly
+    const delRuleRes = await ctx.app.inject({
+      method: "DELETE",
+      url: `/api/schedules/${rules[0]!.id}`,
+    });
+    expect(delRuleRes.statusCode).toBe(200);
+
+    // Simulate broken active module render on wakeup without Chromium -> gateway must NOT HTTP 500, falls back to Standby BMP
+    const epd7Dev = epd7Res.json() as { id: string; slug: string };
+    const seededCard = ctx.repo.listModuleInstanceRows().find((m) => m.plugin_id === "testcard")!;
+    const epd7PinRes = await ctx.app.inject({
+      method: "POST",
+      url: `/api/devices/${epd7Dev.id}/pin`,
+      payload: { moduleInstanceId: seededCard.id },
+    });
+    expect(epd7PinRes.statusCode).toBe(200);
+    ctx.repo.invalidateDeviceRenderCache(epd7Dev.id);
+
+    const brokenRenderGw = await ctx.app.inject({
+      method: "GET",
+      url: `/d/${epd7Dev.slug}/i.bmp`,
+    });
+    expect(brokenRenderGw.statusCode).toBe(200);
+    expect(brokenRenderGw.rawPayload.length).toBe(192118);
+  });
 });
