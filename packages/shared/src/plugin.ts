@@ -87,6 +87,7 @@ export const PluginManifestSchema = z.object({
   category: z.enum(["media", "info", "utility", "entertainment"]),
   icon: z.string(),
   recommendedPreset: z.enum([
+    "auto",
     "photo-calibrated",
     "photo-vivid",
     "editorial-crisp",

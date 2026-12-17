@@ -26,6 +26,11 @@ OpenPaper Hub incorporates or links to open-source libraries, container system p
 - **`react`**, **`react-dom`** — MIT License
 - **`lucide-react`** — ISC License
 
+### Spectra-6 Imaging Inspiration & Hardware Calibration Reference
+
+- **[`paperlesspaper/epdoptimize`](https://github.com/paperlesspaper/epdoptimize) (`v1.4.2`)** — **Apache-2.0 License**
+  - OpenPaper Hub's pure-TypeScript Spectra-6 quantization engine adopts core algorithmic techniques documented and implemented in `epdoptimize` (convex-hull gamut projection, signed floating-point error propagation, CIELAB / Chroma perceptual distance metrics, `Sierra-3` / `Blue Noise 64×64` kernels, S-curve + LAB dynamic-range preprocessing, and spatial text/graphics preservation) without native Cairo dependencies, alongside published Spyder Checkr 24 DKE panel measurements (`DEPG1330RTE133F5HP` for OpenPaper L and `DEPG0730RTE730F0HP` for OpenPaper 7) and the Open Integration `config.json` / `postMessage` protocol from <https://docs.paperlesspaper.de/>.
+
 Full dependency metadata is pinned in [`package-lock.json`](./package-lock.json).
 
 ---

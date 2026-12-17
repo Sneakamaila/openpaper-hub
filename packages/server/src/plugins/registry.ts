@@ -5,6 +5,7 @@ import { calendarPlugin } from "./calendar/index.js";
 import { commutePlugin } from "./commute/index.js";
 import { localizeManifest } from "./manifestI18n.js";
 import { newspaperPlugin } from "./newspaper/index.js";
+import { openintegrationPlugin } from "./openintegration/index.js";
 import { plexPlugin } from "./plex/index.js";
 import { slideshowPlugin } from "./slideshow/index.js";
 import { testcardPlugin } from "./testcard/index.js";
@@ -26,6 +27,7 @@ export class PluginRegistry {
     this.register(calendarPlugin);
     this.register(wikipediaPlugin);
     this.register(animalPlugin);
+    this.register(openintegrationPlugin);
   }
 
   register(plugin: OpenPaperPlugin<any>): void {

@@ -70,6 +70,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
   const [defaultIntervalSec, setDefaultIntervalSec] = useState(device.defaultIntervalSec);
   const [motionWakeup, setMotionWakeup] = useState(device.motionWakeup);
   const [autoRotation, setAutoRotation] = useState(device.autoRotation);
+  const [buttonWakeupAction, setButtonWakeupAction] = useState(device.buttonWakeupAction);
   const [httpAuthUser, setHttpAuthUser] = useState(device.httpAuthUser);
   const [httpAuthPassword, setHttpAuthPassword] = useState("");
   const [pinId, setPinId] = useState(device.pinnedModuleInstanceId ?? "");
@@ -119,6 +120,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
     setDefaultIntervalSec(device.defaultIntervalSec);
     setMotionWakeup(device.motionWakeup);
     setAutoRotation(device.autoRotation);
+    setButtonWakeupAction(device.buttonWakeupAction);
     setHttpAuthUser(device.httpAuthUser);
     setPinId(device.pinnedModuleInstanceId ?? "");
   }, [device]);
@@ -150,6 +152,7 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
         defaultIntervalSec,
         motionWakeup,
         autoRotation,
+        buttonWakeupAction,
         httpAuthUser,
         ...(httpAuthPassword !== "" ? { httpAuthPassword } : {}),
       });
@@ -236,6 +239,38 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
               <span className="font-mono">/{device.slug}</span> ·{" "}
               {DISPLAY_PROFILES[model].shortName}
             </p>
+            {device.quickSend?.active && (
+              <div className="mt-1.5 inline-flex flex-wrap items-center gap-2 rounded-lg bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                <span>
+                  {tr("Spontan-Bild aktiv", "Quick Send active")}
+                  {device.quickSend.label ? `: ${device.quickSend.label}` : ""}
+                </span>
+                <button
+                  type="button"
+                  disabled={rendering}
+                  onClick={async () => {
+                    setRendering(true);
+                    try {
+                      await api.clearQuickSendDevice(device.id);
+                      await onUpdated();
+                    } finally {
+                      setRendering(false);
+                    }
+                  }}
+                  className="underline hover:no-underline"
+                >
+                  {tr("Beenden", "Clear")}
+                </button>
+              </div>
+            )}
+            {device.battery.health === "cutoff" && (
+              <div className="mt-1.5 rounded-lg border border-red-300 bg-red-500/15 px-2.5 py-1 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:text-red-300">
+                {tr(
+                  "Achtung: ≤ 4,00 V Abschaltgrenze der Offline-Firmware erreicht — bitte Batterien wechseln.",
+                  "Warning: ≤ 4.00 V offline firmware battery cutoff reached — please replace batteries."
+                )}
+              </div>
+            )}
             {device.activeRotation && !device.pinnedModuleInstanceId && (
               <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
                 <Repeat className="h-3 w-3 shrink-0" />
@@ -656,6 +691,33 @@ export const DeviceDetailPage: React.FC<DeviceDetailPageProps> = ({
                 "Wakes the frame on motion detection (higher battery drain)."
               )}
             />
+            <div>
+              <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                {tr("Aktion bei Gerätetaste (Button Wakeup)", "On-Device Button Action")}
+              </label>
+              <select
+                value={buttonWakeupAction}
+                onChange={(e) =>
+                  setButtonWakeupAction(
+                    e.target.value as "rotate-next" | "rerender" | "keep"
+                  )
+                }
+                className="studio-input mt-1"
+              >
+                <option value="rotate-next">
+                  {tr(
+                    "Zur nächsten Anzeige wechseln (falls Rotation aktiv)",
+                    "Advance to next screen (if rotation active)"
+                  )}
+                </option>
+                <option value="rerender">
+                  {tr("Aktuelle Anzeige sofort neu laden", "Force refresh current screen")}
+                </option>
+                <option value="keep">
+                  {tr("Nur verbinden (Anzeige beibehalten)", "Check in only (keep current image)")}
+                </option>
+              </select>
+            </div>
             <div className="grid gap-3 pt-2 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">

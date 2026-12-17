@@ -1,13 +1,16 @@
 import fs from "node:fs";
+import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import {
   DeviceCreateSchema,
   DeviceUpdateSchema,
+  QuickSendSchema,
   type SimulateWakeupInput,
 } from "@openpaper/shared";
+import sharp from "sharp";
 import { z } from "zod";
 import type { AppConfig } from "../config.js";
-import type { HubRepository } from "../db/repositories.js";
+import type { DeviceRow, HubRepository } from "../db/repositories.js";
 import {
   rowToScheduleInput,
   type RenderService,
@@ -28,6 +31,70 @@ const SimulateBodySchema = z.object({
   firmwareVersion: z.string().max(32).optional(),
   ifNoneMatch: z.string().max(128).optional(),
 });
+
+const MAX_QUICK_SEND_BYTES = 12 * 1024 * 1024;
+
+function decodeImageBase64(rawInput: string): Buffer {
+  const cleaned = rawInput.includes(",")
+    ? rawInput.slice(rawInput.indexOf(",") + 1)
+    : rawInput;
+  const buf = Buffer.from(cleaned.trim(), "base64");
+  if (buf.length === 0) {
+    throw new Error("Empty image payload");
+  }
+  if (buf.length > MAX_QUICK_SEND_BYTES) {
+    throw new Error("Image exceeds 12 MB limit");
+  }
+  return buf;
+}
+
+async function applyQuickSend(params: {
+  device: DeviceRow;
+  body: unknown;
+  cfg: AppConfig;
+  repo: HubRepository;
+  renderService: RenderService;
+}) {
+  const parsed = QuickSendSchema.parse(params.body);
+  const rawBuffer = decodeImageBase64(parsed.imageDataBase64);
+  const meta = await sharp(rawBuffer).metadata();
+  if (!meta.width || !meta.height) {
+    throw new Error("Unsupported or corrupted image file");
+  }
+
+  fs.mkdirSync(params.cfg.quickSendDir, { recursive: true });
+  const targetPath = path.join(params.cfg.quickSendDir, `${params.device.id}.png`);
+  const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+  const normalizedPng = await sharp(rawBuffer).rotate().png().toBuffer();
+  fs.writeFileSync(tmpPath, normalizedPng);
+  fs.renameSync(tmpPath, targetPath);
+
+  const updated = params.repo.setDeviceQuickSend(params.device.id, {
+    imagePath: targetPath,
+    label: parsed.label,
+    fit: parsed.fit,
+    preset: parsed.ditherPreset,
+    durationMinutes: parsed.durationMinutes ?? null,
+  });
+  if (!updated) {
+    throw new Error("Gerät nicht gefunden");
+  }
+
+  params.repo.addSystemLog({
+    level: "info",
+    category: "device",
+    deviceId: params.device.id,
+    message: `Quick Send queued for /${params.device.slug}${parsed.label ? `: ${parsed.label}` : ""}`,
+    details: {
+      fit: parsed.fit,
+      preset: parsed.ditherPreset,
+      durationMinutes: parsed.durationMinutes ?? null,
+    },
+  });
+
+  await params.renderService.ensureDeviceRendered(params.device.id, true);
+  return params.renderService.buildEnrichedDeviceDto(updated);
+}
 
 export function registerDeviceApiRoutes(
   app: FastifyInstance,
@@ -246,5 +313,52 @@ export function registerDeviceApiRoutes(
       .header("Content-Disposition", `attachment; filename="${row.slug}.bmp"`)
       .header("Cache-Control", "no-store")
       .send(fs.readFileSync(cache.bmp_path));
+  });
+
+  app.post<{ Params: { id: string } }>("/api/devices/:id/quick-send", async (req, reply) => {
+    const row = repo.getDeviceRowById(req.params.id);
+    if (!row) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+    try {
+      const dto = await applyQuickSend({ device: row, body: req.body, cfg, repo, renderService });
+      return reply.send(dto);
+    } catch (err) {
+      return reply.code(400).send({
+        error: err instanceof Error ? err.message : "Quick Send fehlgeschlagen",
+      });
+    }
+  });
+
+  app.post<{ Params: { slug: string } }>("/api/devices/by-slug/:slug/quick-send", async (req, reply) => {
+    const row = repo.getDeviceRowBySlug(req.params.slug);
+    if (!row) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+    try {
+      const dto = await applyQuickSend({ device: row, body: req.body, cfg, repo, renderService });
+      return reply.send(dto);
+    } catch (err) {
+      return reply.code(400).send({
+        error: err instanceof Error ? err.message : "Quick Send fehlgeschlagen",
+      });
+    }
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/devices/:id/quick-send", async (req, reply) => {
+    const row = repo.getDeviceRowById(req.params.id);
+    if (!row) return reply.code(404).send({ error: "Gerät nicht gefunden" });
+    if (row.quick_send_path && fs.existsSync(row.quick_send_path)) {
+      try {
+        fs.unlinkSync(row.quick_send_path);
+      } catch {
+        // ignore unlink errors
+      }
+    }
+    const updated = repo.setDeviceQuickSend(row.id, null);
+    repo.addSystemLog({
+      level: "info",
+      category: "device",
+      deviceId: row.id,
+      message: `Quick Send cleared for /${row.slug}; returning to schedule`,
+    });
+    await renderService.ensureDeviceRendered(row.id, true);
+    return reply.send(renderService.buildEnrichedDeviceDto(updated ?? row));
   });
 }

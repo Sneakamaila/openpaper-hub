@@ -294,8 +294,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
           <ol className="list-decimal space-y-2.5 pl-4 text-xs text-stone-700 dark:text-zinc-300">
             <li>
               {tr(
-                "Offline-Firmware flashen (Chrome/Edge, Reset-Taste 1× drücken → Verbinden → Offline Firmware flashen).",
-                "Flash Offline Firmware (Chrome/Edge, press Reset once → Connect → Flash Offline Firmware)."
+                "Offline-Firmware flashen (Chrome/Edge, Reset-Taste 1× drücken = Standard-Start mit ~30 s Wartezeit · 2× innerhalb von 3 s = sofortige Bluetooth-Einrichtung).",
+                "Flash Offline Firmware (Chrome/Edge, press Reset 1× = normal boot with ~30s wait · press 2× within 3s = instant Bluetooth setup)."
               )}
             </li>
             <li>
@@ -326,8 +326,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
 
           <p className="text-xs text-stone-500 dark:text-zinc-400">
             {tr(
-              "Danach steuerst du Zeitpläne, Intervalle, Nachtruhe und Anzeigen komplett lokal über OpenPaper Hub — ganz ohne Bluetooth.",
-              "Once saved, schedules, refresh intervals, quiet hours, and screens are controlled 100% locally in OpenPaper Hub without Bluetooth."
+              "Danach steuerst du Zeitpläne, Intervalle, Nachtruhe und Anzeigen komplett lokal über OpenPaper Hub — ganz ohne Bluetooth. Hinweis: Unter 4,00 V greift die Batteriewarnung / Tiefentladeschutz-Abschaltung der Offline-Firmware.",
+              "Once saved, schedules, refresh intervals, quiet hours, and screens are controlled 100% locally in OpenPaper Hub without Bluetooth. Note: Offline firmware enforces hardware low-battery cutoff at 4.00 V."
             )}
           </p>
         </div>

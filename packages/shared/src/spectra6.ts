@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DisplayModel } from "./displays.js";
 
 export const SPECTRA6_COLOR_INDICES = {
   black: 0,
@@ -136,7 +137,74 @@ export const SPECTRA6_VIVID_PALETTE: ReadonlyArray<SpectraPaletteEntry> = [
   { ...CALIBRATED_SPECTRA6_PALETTE[5]!, calibratedRgb: [214, 214, 214], calibratedHex: "#d6d6d6" },
 ];
 
+function buildDkeMeasuredPalette(
+  measuredById: Record<SpectraColorName, readonly [number, number, number]>
+): ReadonlyArray<SpectraPaletteEntry> {
+  return CALIBRATED_SPECTRA6_PALETTE.map((base) => {
+    const rgb = measuredById[base.id];
+    const hex = rgbToHex(rgb);
+    return {
+      ...base,
+      measuredRgb: rgb,
+      calibratedRgb: rgb,
+      calibratedHex: hex,
+      previewRgb: rgb,
+      previewHex: hex,
+    };
+  });
+}
+
+/**
+ * Official Spyder Checkr 24 camera measurements from paperlesspaper docs (DEPG1330RTE133F5HP, 13.3").
+ */
+export const DKE_EPD13_PALETTE: ReadonlyArray<SpectraPaletteEntry> = buildDkeMeasuredPalette({
+  black: [33, 42, 57],
+  blue: [7, 87, 173],
+  green: [78, 107, 88],
+  red: [163, 33, 44],
+  yellow: [207, 191, 33],
+  white: [192, 192, 197],
+});
+
+/**
+ * Official Spyder Checkr 24 camera measurements from paperlesspaper docs (DEPG0730RTE730F0HP, 7.3").
+ */
+export const DKE_EPD7_PALETTE: ReadonlyArray<SpectraPaletteEntry> = buildDkeMeasuredPalette({
+  black: [49, 55, 64],
+  blue: [0, 80, 138],
+  green: [71, 106, 86],
+  red: [118, 37, 36],
+  yellow: [181, 173, 46],
+  white: [168, 156, 160],
+});
+
+export const PaletteModeSchema = z.enum(["calibrated", "vivid", "measured-dke"]);
+export type PaletteMode = z.infer<typeof PaletteModeSchema>;
+
+export function getSpectra6Palette(
+  paletteMode: PaletteMode,
+  model: DisplayModel = "epd13"
+): ReadonlyArray<SpectraPaletteEntry> {
+  if (paletteMode === "measured-dke") {
+    return model === "epd7" ? DKE_EPD7_PALETTE : DKE_EPD13_PALETTE;
+  }
+  const base = paletteMode === "vivid" ? SPECTRA6_VIVID_PALETTE : CALIBRATED_SPECTRA6_PALETTE;
+  if (model !== "epd7") {
+    return base;
+  }
+  const epd7ById = new Map(DKE_EPD7_PALETTE.map((e) => [e.id, e]));
+  return base.map((entry) => {
+    const measured = epd7ById.get(entry.id)!;
+    return {
+      ...entry,
+      previewRgb: measured.previewRgb,
+      previewHex: measured.previewHex,
+    };
+  });
+}
+
 export const DitherPresetSchema = z.enum([
+  "auto",
   "photo-calibrated",
   "photo-vivid",
   "editorial-crisp",
@@ -147,11 +215,19 @@ export type DitherPreset = z.infer<typeof DitherPresetSchema>;
 
 export const DitherAlgorithmSchema = z.enum([
   "floyd-steinberg",
+  "sierra3",
   "atkinson",
   "stucki",
+  "blue-noise",
   "nearest",
 ]);
 export type DitherAlgorithm = z.infer<typeof DitherAlgorithmSchema>;
+
+export const ColorMatchingModeSchema = z.enum(["lab", "chroma", "redmean"]);
+export type ColorMatchingMode = z.infer<typeof ColorMatchingModeSchema>;
+
+export const ToneMappingModeSchema = z.enum(["scurve", "linear"]);
+export type ToneMappingMode = z.infer<typeof ToneMappingModeSchema>;
 
 export const DitherSettingsSchema = z.object({
   preset: DitherPresetSchema.default("photo-calibrated"),
@@ -163,16 +239,39 @@ export const DitherSettingsSchema = z.object({
   contrast: z.number().min(-0.5).max(0.5).default(0.1),
   /** Saturation adjustment in [-0.5, 0.8] */
   saturation: z.number().min(-0.5).max(0.8).default(0.15),
-  /** Dynamic range percentile compression tuned for reflective E-Ink contrast */
+  /** Dynamic range percentile / LAB lightness compression tuned for reflective E-Ink */
   dynamicRangeCompression: z.boolean().default(true),
-  /** Palette mode: calibrated (natural photos) vs vivid (graphics/posters) */
-  paletteMode: z.enum(["calibrated", "vivid"]).default("calibrated"),
+  /** Palette mode: calibrated, vivid, or official DKE panel measurements */
+  paletteMode: PaletteModeSchema.default("calibrated"),
+  /** Color distance metric used when selecting quantized inks */
+  colorMatching: ColorMatchingModeSchema.default("lab"),
+  /** Project out-of-gamut source RGB onto reachable ink convex hull before error diffusion */
+  gamutProjection: z.boolean().default(true),
+  /** Spatial detection & protection of crisp text/graphics regions alongside photos */
+  protectTextAndGraphics: z.boolean().default(false),
+  /** Photographic S-curve vs linear contrast tone mapping */
+  toneMappingMode: ToneMappingModeSchema.default("scurve"),
   /** Protect exact Spectra-6 device colors (#000/#FFF/#F00/#00F/#0F0/#FF0) from dither noise */
   snapPureColors: z.boolean().default(false),
 });
 export type DitherSettings = z.infer<typeof DitherSettingsSchema>;
 
 export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
+  auto: {
+    preset: "auto",
+    algorithm: "floyd-steinberg",
+    serpentine: true,
+    exposure: 0.04,
+    contrast: 0.08,
+    saturation: 0.14,
+    dynamicRangeCompression: true,
+    paletteMode: "calibrated",
+    colorMatching: "lab",
+    gamutProjection: true,
+    protectTextAndGraphics: false,
+    toneMappingMode: "scurve",
+    snapPureColors: false,
+  },
   "photo-calibrated": {
     preset: "photo-calibrated",
     algorithm: "floyd-steinberg",
@@ -182,50 +281,70 @@ export const DITHER_PRESET_DEFAULTS: Record<DitherPreset, DitherSettings> = {
     saturation: 0.2,
     dynamicRangeCompression: true,
     paletteMode: "calibrated",
+    colorMatching: "lab",
+    gamutProjection: true,
+    protectTextAndGraphics: false,
+    toneMappingMode: "scurve",
     snapPureColors: false,
   },
   "photo-vivid": {
     preset: "photo-vivid",
-    algorithm: "stucki",
+    algorithm: "floyd-steinberg",
     serpentine: true,
     exposure: 0.04,
     contrast: 0.16,
     saturation: 0.32,
     dynamicRangeCompression: true,
     paletteMode: "vivid",
+    colorMatching: "chroma",
+    gamutProjection: true,
+    protectTextAndGraphics: false,
+    toneMappingMode: "scurve",
     snapPureColors: false,
   },
   "editorial-crisp": {
     preset: "editorial-crisp",
-    algorithm: "nearest",
-    serpentine: false,
+    algorithm: "sierra3",
+    serpentine: true,
     exposure: 0,
     contrast: 0.05,
     saturation: 0.1,
     dynamicRangeCompression: false,
     paletteMode: "vivid",
+    colorMatching: "lab",
+    gamutProjection: true,
+    protectTextAndGraphics: true,
+    toneMappingMode: "linear",
     snapPureColors: true,
   },
   "editorial-hybrid": {
     preset: "editorial-hybrid",
-    algorithm: "atkinson",
+    algorithm: "sierra3",
     serpentine: true,
     exposure: 0.08,
     contrast: 0.1,
     saturation: 0.22,
     dynamicRangeCompression: false,
     paletteMode: "calibrated",
+    colorMatching: "lab",
+    gamutProjection: true,
+    protectTextAndGraphics: true,
+    toneMappingMode: "linear",
     snapPureColors: true,
   },
   "poster-art": {
     preset: "poster-art",
-    algorithm: "atkinson",
+    algorithm: "blue-noise",
     serpentine: true,
     exposure: 0.02,
     contrast: 0.18,
     saturation: 0.28,
     dynamicRangeCompression: false,
-    paletteMode: "calibrated",
+    paletteMode: "vivid",
+    colorMatching: "chroma",
+    gamutProjection: true,
+    protectTextAndGraphics: false,
+    toneMappingMode: "scurve",
     snapPureColors: false,
   },
 };

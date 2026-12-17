@@ -10,6 +10,7 @@ import type {
   ModuleInstanceDto,
   ModuleInstanceUpdateInput,
   OrientationMode,
+  QuickSendInput,
   ScheduleRuleCreateInput,
   ScheduleRuleDto,
   ScheduleRuleUpdateInput,
@@ -126,6 +127,16 @@ export const api = {
     request<ModulePreviewResult>("/api/modules/preview", {
       method: "POST",
       body: JSON.stringify(input),
+    }),
+
+  quickSendDevice: (id: string, input: QuickSendInput) =>
+    request<DeviceDto>(`/api/devices/${id}/quick-send`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  clearQuickSendDevice: (id: string) =>
+    request<DeviceDto>(`/api/devices/${id}/quick-send`, {
+      method: "DELETE",
     }),
 
   listSchedules: (deviceId: string) =>

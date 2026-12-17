@@ -10,7 +10,7 @@ import { PluginRegistry } from "../src/plugins/registry.js";
 import { parseRssOrAtomFeed } from "../src/plugins/utils/rssParser.js";
 
 describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
-  it("registers all 10 plugins with valid manifests and Zod schemas", () => {
+  it("registers all 11 plugins with valid manifests and Zod schemas", () => {
     const registry = new PluginRegistry();
     const manifests = registry.listManifests();
     const ids = manifests.map((m) => m.id);
@@ -26,6 +26,7 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
       "calendar",
       "wikipedia",
       "animal",
+      "openintegration",
     ]);
 
     for (const m of manifests) {
@@ -35,13 +36,13 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     }
   });
 
-  it("categorizes and localizes field groups and conditional visibility across all 10 plugins", () => {
+  it("categorizes and localizes field groups and conditional visibility across all 11 plugins", () => {
     const registry = new PluginRegistry();
     const deManifests = registry.listManifests("de");
     const enManifests = registry.listManifests("en");
 
-    expect(deManifests).toHaveLength(10);
-    expect(enManifests).toHaveLength(10);
+    expect(deManifests).toHaveLength(11);
+    expect(enManifests).toHaveLength(11);
 
     for (const de of deManifests) {
       const en = enManifests.find((m) => m.id === de.id)!;

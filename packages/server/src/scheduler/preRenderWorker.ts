@@ -1,4 +1,5 @@
-import type { HubRepository } from "../db/repositories.js";
+import fs from "node:fs";
+import { safeJsonParse, type HubRepository } from "../db/repositories.js";
 import type { PluginRegistry } from "../plugins/registry.js";
 import type { RenderService } from "./renderService.js";
 
@@ -119,6 +120,24 @@ export class PreRenderWorker {
           inPreRenderLeadWindow && nextWakeMs !== null
             ? new Date(Math.max(nowMs, nextWakeMs))
             : new Date(nowMs);
+
+        if (device.quick_send_path) {
+          const quickSendExpired =
+            device.quick_send_until !== null &&
+            new Date(device.quick_send_until).getTime() <= evalDate.getTime();
+          const quickSendExists = fs.existsSync(device.quick_send_path);
+          if (quickSendExpired || !quickSendExists) {
+            await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
+            continue;
+          }
+          const cacheMeta = cache
+            ? safeJsonParse<Record<string, unknown>>(cache.meta_json, {})
+            : {};
+          if (!cache || cacheMeta.quickSend !== true) {
+            await this.renderService.ensureDeviceRendered(device.id, true, evalDate);
+          }
+          continue;
+        }
 
         const plan = this.renderService.getActivePlanForDevice(device, evalDate);
 

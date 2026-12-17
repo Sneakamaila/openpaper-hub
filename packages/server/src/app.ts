@@ -60,7 +60,7 @@ export async function buildOpenPaperApp(
     },
   });
 
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, bodyLimit: 18 * 1024 * 1024 });
   await app.register(cors, { origin: true });
 
   registerDeviceGatewayRoutes(app, cfg, repo, renderService);

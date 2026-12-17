@@ -22,6 +22,26 @@ function migrateDatabase(db: Database.Database): void {
   if (!colNames.has("frame_color")) {
     db.exec("ALTER TABLE devices ADD COLUMN frame_color TEXT NOT NULL DEFAULT 'natural-ash'");
   }
+  if (!colNames.has("button_wakeup_action")) {
+    db.exec(
+      "ALTER TABLE devices ADD COLUMN button_wakeup_action TEXT NOT NULL DEFAULT 'rotate-next'"
+    );
+  }
+  if (!colNames.has("quick_send_path")) {
+    db.exec("ALTER TABLE devices ADD COLUMN quick_send_path TEXT");
+  }
+  if (!colNames.has("quick_send_label")) {
+    db.exec("ALTER TABLE devices ADD COLUMN quick_send_label TEXT");
+  }
+  if (!colNames.has("quick_send_fit")) {
+    db.exec("ALTER TABLE devices ADD COLUMN quick_send_fit TEXT NOT NULL DEFAULT 'contain'");
+  }
+  if (!colNames.has("quick_send_preset")) {
+    db.exec("ALTER TABLE devices ADD COLUMN quick_send_preset TEXT NOT NULL DEFAULT 'auto'");
+  }
+  if (!colNames.has("quick_send_until")) {
+    db.exec("ALTER TABLE devices ADD COLUMN quick_send_until TEXT");
+  }
 
   const ruleCols = db
     .prepare("PRAGMA table_info(schedule_rules)")
@@ -61,14 +81,14 @@ function migrateDatabase(db: Database.Database): void {
     "INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('language', 'de', ?)"
   ).run(now);
 
-  // Invalidate stale render caches when upgrading render/preview calibration pipelines (v0.4.8)
+  // Invalidate stale render caches when upgrading render/preview calibration pipelines (v0.6.0)
   const pipeVerRow = db
     .prepare("SELECT value FROM app_settings WHERE key = 'render_pipeline_version'")
     .get() as { value: string } | undefined;
-  if (pipeVerRow?.value !== "4") {
+  if (pipeVerRow?.value !== "5") {
     db.exec("DELETE FROM render_cache");
     db.prepare(
-      `INSERT INTO app_settings (key, value, updated_at) VALUES ('render_pipeline_version', '4', ?)
+      `INSERT INTO app_settings (key, value, updated_at) VALUES ('render_pipeline_version', '5', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
     ).run(now);
   }

@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Repeat,
+  Send,
   Settings2,
   SkipForward,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  BATTERY_CUTOFF_MV,
   resolveFrameColorForModel,
   type DeviceDto,
   type DeviceTimelineDto,
@@ -28,6 +30,7 @@ import { api, formatDurationSeconds, formatRelativeTime } from "../api";
 import { FrameColorPicker } from "../components/FrameColorPicker";
 import { FrameMockup } from "../components/FrameMockup";
 import { Modal } from "../components/Modal";
+import { QuickSendModal } from "../components/QuickSendModal";
 import {
   EndpointRow,
   formatVoltageVolts,
@@ -88,6 +91,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [previewMode, setPreviewMode] = useState<"sim" | "orig">("sim");
   const [heroTimeline, setHeroTimeline] = useState<DeviceTimelineDto | null>(null);
   const [switchingChem, setSwitchingChem] = useState(false);
+  const [quickSendDevice, setQuickSendDevice] = useState<DeviceDto | null>(null);
+  const [clearingQuickSendId, setClearingQuickSendId] = useState<string | null>(null);
 
   const singleHeroDevice = devices.length === 1 ? devices[0]! : null;
   const [endpointsOpen, setEndpointsOpen] = useState<boolean>(
@@ -161,6 +166,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     }
   };
 
+  const handleClearQuickSend = async (id: string) => {
+    setClearingQuickSendId(id);
+    try {
+      await api.clearQuickSendDevice(id);
+      await onRefresh();
+    } finally {
+      setClearingQuickSendId(null);
+    }
+  };
+
   const handleModelChange = (model: "epd13" | "epd7") => {
     setNewModel(model);
     setNewFrameColor((prev) => resolveFrameColorForModel(model, prev));
@@ -188,6 +203,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         defaultIntervalSec: 3600,
         motionWakeup: false,
         autoRotation: true,
+        buttonWakeupAction: "rotate-next",
         httpAuthUser: "",
       });
       setShowAddModal(false);
@@ -251,6 +267,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               style={{ width: `${Math.max(4, pct)}%` }}
               className={`h-full rounded-full transition-all ${barColor}`}
             />
+          </div>
+        )}
+
+        {dev.battery.health === "cutoff" && dev.lastVoltageMv !== null && (
+          <div className="rounded-lg bg-red-500/15 px-2 py-1 text-[11px] font-semibold text-red-700 dark:text-red-300">
+            ≤ {(BATTERY_CUTOFF_MV / 1000).toFixed(1)} V{" "}
+            {tr("Abschaltgrenze — Batterien wechseln!", "cutoff — replace batteries!")}
           </div>
         )}
 
@@ -453,6 +476,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         )}
                       </>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setQuickSendDevice(dev)}
+                      className="studio-btn-secondary"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {tr("Spontan senden", "Quick Send")}
+                    </button>
                   </div>
                 </div>
 
@@ -478,20 +509,32 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         <span>
                           {tr("Aktive Anzeige:", "Active screen:")}{" "}
                           <strong className="text-stone-900 dark:text-zinc-100">
-                            {hasActiveScreen
-                              ? dev.activeModuleName
-                              : !hasModules
-                                ? tr(
-                                    "Standby (keine Anzeige angelegt)",
-                                    "Standby (no screens created)"
-                                  )
-                                : tr(
-                                    "Standby (kein Zeitplan aktiv)",
-                                    "Standby (no active schedule)"
-                                  )}
+                            {dev.quickSend?.active
+                              ? `${tr("Spontan-Bild", "Quick Send")}${dev.quickSend.label ? `: ${dev.quickSend.label}` : ""}`
+                              : hasActiveScreen
+                                ? dev.activeModuleName
+                                : !hasModules
+                                  ? tr(
+                                      "Standby (keine Anzeige angelegt)",
+                                      "Standby (no screens created)"
+                                    )
+                                  : tr(
+                                      "Standby (kein Zeitplan aktiv)",
+                                      "Standby (no active schedule)"
+                                    )}
                           </strong>
                         </span>
-                        {!hasActiveScreen && (
+                        {dev.quickSend?.active && (
+                          <button
+                            type="button"
+                            disabled={clearingQuickSendId === dev.id}
+                            onClick={() => void handleClearQuickSend(dev.id)}
+                            className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+                          >
+                            × {tr("Beenden", "Clear")}
+                          </button>
+                        )}
+                        {!hasActiveScreen && !dev.quickSend?.active && (
                           <button
                             type="button"
                             onClick={!hasModules ? onOpenModules : onOpenSchedules}
@@ -652,6 +695,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           url={settingsUrl}
                           showCounter
                         />
+                        <p className="text-[11px] text-stone-500 dark:text-zinc-400">
+                          {tr(
+                            "Tipp: 2× Reset (< 3 s) startet die Bluetooth-Einrichtung sofort ohne 30 s Wartezeit.",
+                            "Tip: Pressing Reset twice (< 3s) enters Bluetooth setup immediately without waiting 30s."
+                          )}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -695,12 +744,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           </span>
                         </div>
                         <p className="truncate text-xs text-stone-500 dark:text-zinc-400">
-                          {hasActiveScreen
-                            ? dev.activeModuleName
-                            : !hasModules
-                              ? tr("Standby (keine Anzeige angelegt)", "Standby (no screens created)")
-                              : tr("Standby (kein Zeitplan aktiv)", "Standby (no active schedule)")}
+                          {dev.quickSend?.active
+                            ? `${tr("Spontan-Bild", "Quick Send")}${dev.quickSend.label ? `: ${dev.quickSend.label}` : ""}`
+                            : hasActiveScreen
+                              ? dev.activeModuleName
+                              : !hasModules
+                                ? tr("Standby (keine Anzeige angelegt)", "Standby (no screens created)")
+                                : tr("Standby (kein Zeitplan aktiv)", "Standby (no active schedule)")}
                         </p>
+                        {dev.quickSend?.active && (
+                          <button
+                            type="button"
+                            disabled={clearingQuickSendId === dev.id}
+                            onClick={() => void handleClearQuickSend(dev.id)}
+                            className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"
+                          >
+                            × {tr("Spontan-Bild beenden", "Clear Quick Send")}
+                          </button>
+                        )}
                         {dev.activeRotation && !dev.pinnedModuleInstanceId && (
                           <p className="mt-0.5 inline-flex items-center gap-1 truncate text-[11px] font-semibold text-violet-700 dark:text-violet-300">
                             <Repeat className="h-3 w-3 shrink-0" />
@@ -807,6 +868,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         </button>
                       </>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setQuickSendDevice(dev)}
+                      className="studio-btn-secondary"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {tr("Spontan senden", "Quick Send")}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -943,6 +1012,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </form>
       </Modal>
+      <QuickSendModal
+        device={quickSendDevice}
+        onClose={() => setQuickSendDevice(null)}
+        onSent={onRefresh}
+      />
     </div>
   );
 };

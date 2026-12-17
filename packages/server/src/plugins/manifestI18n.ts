@@ -555,6 +555,49 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       showWeatherStrip: { label: "Show current weather at destination" },
     },
   },
+  openintegration: {
+    name: "paperlesspaper Open Integration",
+    description:
+      "Loads and renders any compatible paperlesspaper Open Integration (config.json + renderPage via postMessage protocol) locally on your frame.",
+    groups: {
+      integration: { label: "Open Integration Source" },
+      settings: {
+        label: "Settings & Content Push",
+        description: "Optional JSON settings plus optional push text for the integration.",
+      },
+      advanced: {
+        label: "Appearance & Timeout",
+        description: "Preferred color scheme and maximum render timeout for dynamic web apps.",
+      },
+    },
+    fields: {
+      manifestUrl: {
+        label: "Manifest URL (config.json)",
+        placeholder: "https://integrations.paperlesspaper.de/quote/config.json",
+        description: "Public HTTP/HTTPS URL of a paperlesspaper Open Integration (config.json).",
+      },
+      settingsJson: {
+        label: "Integration Settings (JSON)",
+        placeholder: '{"index": 7}',
+        description:
+          "Optional key/value object merged on top of the manifest's nativeSettings.",
+      },
+      customContentText: {
+        label: "Optional Push Text (integrationContent)",
+        placeholder: "e.g. Short note or shopping reminder",
+        description:
+          "Delivered via postMessage to integrations that support integrationContent.",
+      },
+      colorTheme: {
+        label: "Preferred Color Scheme",
+        options: {
+          light: "Light (E-Paper optimized · Recommended)",
+          dark: "Dark (Dark Mode)",
+        },
+      },
+      waitTimeoutMs: { label: "Max Render Wait Timeout (ms)" },
+    },
+  },
 };
 
 export function localizeManifest(manifest: PluginManifest, lang: AppLanguage): PluginManifest {

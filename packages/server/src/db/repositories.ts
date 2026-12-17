@@ -2,16 +2,20 @@ import crypto from "node:crypto";
 import type Database from "better-sqlite3";
 import {
   AppLanguageSchema,
+  DitherPresetSchema,
   DitherSettingsSchema,
   estimateBatteryStatus,
   resolveDitherSettings,
   resolveFrameColorForModel,
   type AppLanguage,
+  type ButtonWakeupAction,
   type DeviceActiveRotationDto,
   type DeviceCreateInput,
   type DeviceDto,
+  type DeviceQuickSendDto,
   type DeviceRenderInfo,
   type DeviceUpdateInput,
+  type DitherPreset,
   type ModuleInstanceCreateInput,
   type ModuleInstanceDto,
   type ModuleInstanceUpdateInput,
@@ -46,6 +50,12 @@ export interface DeviceRow {
   default_interval_sec: number;
   motion_wakeup: number;
   auto_rotation: number;
+  button_wakeup_action: ButtonWakeupAction;
+  quick_send_path: string | null;
+  quick_send_label: string | null;
+  quick_send_fit: "contain" | "cover";
+  quick_send_preset: DitherPreset;
+  quick_send_until: string | null;
   http_auth_user: string;
   http_auth_password_enc: string;
   pinned_module_instance_id: string | null;
@@ -177,6 +187,19 @@ export class HubRepository {
         }
       : null;
 
+    const quickSendValidUntil =
+      row.quick_send_until === null || new Date(row.quick_send_until).getTime() > Date.now();
+    const quickSend: DeviceQuickSendDto | null =
+      row.quick_send_path && quickSendValidUntil
+        ? {
+            active: true,
+            label: row.quick_send_label || "",
+            fit: row.quick_send_fit === "cover" ? "cover" : "contain",
+            preset: DitherPresetSchema.catch("auto").parse(row.quick_send_preset),
+            until: row.quick_send_until,
+          }
+        : null;
+
     return {
       id: row.id,
       slug: row.slug,
@@ -195,6 +218,8 @@ export class HubRepository {
       defaultIntervalSec: row.default_interval_sec,
       motionWakeup: Boolean(row.motion_wakeup),
       autoRotation: Boolean(row.auto_rotation),
+      buttonWakeupAction: row.button_wakeup_action || "rotate-next",
+      quickSend,
       httpAuthUser: row.http_auth_user,
       hasHttpAuthPassword: row.http_auth_password_enc.length > 0,
       pinnedModuleInstanceId: row.pinned_module_instance_id,
@@ -232,9 +257,9 @@ export class HubRepository {
           id, slug, name, model, frame_color, orientation_mode, landscape_rotation,
           battery_chemistry, eco_mode_enabled, eco_voltage_mv, eco_multiplier,
           quiet_hours_enabled, quiet_start, quiet_end, default_interval_sec,
-          motion_wakeup, auto_rotation, http_auth_user, http_auth_password_enc,
+          motion_wakeup, auto_rotation, button_wakeup_action, http_auth_user, http_auth_password_enc,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -254,6 +279,7 @@ export class HubRepository {
         input.defaultIntervalSec,
         input.motionWakeup ? 1 : 0,
         input.autoRotation ? 1 : 0,
+        input.buttonWakeupAction ?? "rotate-next",
         input.httpAuthUser,
         passEnc,
         now,
@@ -284,7 +310,7 @@ export class HubRepository {
           slug = ?, name = ?, model = ?, frame_color = ?, orientation_mode = ?, landscape_rotation = ?,
           battery_chemistry = ?, eco_mode_enabled = ?, eco_voltage_mv = ?, eco_multiplier = ?,
           quiet_hours_enabled = ?, quiet_start = ?, quiet_end = ?, default_interval_sec = ?,
-          motion_wakeup = ?, auto_rotation = ?, http_auth_user = ?, http_auth_password_enc = ?,
+          motion_wakeup = ?, auto_rotation = ?, button_wakeup_action = ?, http_auth_user = ?, http_auth_password_enc = ?,
           updated_at = ?
          WHERE id = ?`
       )
@@ -305,6 +331,7 @@ export class HubRepository {
         input.defaultIntervalSec ?? existing.default_interval_sec,
         (input.motionWakeup ?? Boolean(existing.motion_wakeup)) ? 1 : 0,
         (input.autoRotation ?? Boolean(existing.auto_rotation)) ? 1 : 0,
+        input.buttonWakeupAction ?? existing.button_wakeup_action ?? "rotate-next",
         input.httpAuthUser ?? existing.http_auth_user,
         passEnc,
         now,
@@ -337,6 +364,64 @@ export class HubRepository {
         `UPDATE devices SET pinned_module_instance_id = ?, pinned_until = ?, updated_at = ? WHERE id = ?`
       )
       .run(moduleInstanceId, pinnedUntil, now.toISOString(), id);
+
+    return this.getDeviceRowById(id);
+  }
+
+  setDeviceQuickSend(
+    id: string,
+    params: {
+      imagePath: string;
+      label: string;
+      fit: "contain" | "cover";
+      preset: DitherPreset;
+      durationMinutes?: number | null;
+    } | null
+  ): DeviceRow | null {
+    const existing = this.getDeviceRowById(id);
+    if (!existing) return null;
+    const now = new Date();
+    if (!params) {
+      this.db
+        .prepare(
+          `UPDATE devices SET
+            quick_send_path = NULL,
+            quick_send_label = NULL,
+            quick_send_fit = 'contain',
+            quick_send_preset = 'auto',
+            quick_send_until = NULL,
+            updated_at = ?
+           WHERE id = ?`
+        )
+        .run(now.toISOString(), id);
+      return this.getDeviceRowById(id);
+    }
+
+    const until =
+      params.durationMinutes && params.durationMinutes > 0
+        ? new Date(now.getTime() + params.durationMinutes * 60_000).toISOString()
+        : null;
+
+    this.db
+      .prepare(
+        `UPDATE devices SET
+          quick_send_path = ?,
+          quick_send_label = ?,
+          quick_send_fit = ?,
+          quick_send_preset = ?,
+          quick_send_until = ?,
+          updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        params.imagePath,
+        params.label,
+        params.fit,
+        params.preset,
+        until,
+        now.toISOString(),
+        id
+      );
 
     return this.getDeviceRowById(id);
   }

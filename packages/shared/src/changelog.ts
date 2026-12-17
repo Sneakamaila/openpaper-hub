@@ -15,6 +15,40 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.6.0",
+    date: "2026-12-17",
+    title: {
+      de: "Spectra-6 Imaging 2.0 (epdoptimize 1.4), Open Integration Bridge, Tasten-Steuerung & Spontan senden",
+      en: "Spectra-6 Imaging 2.0 (epdoptimize 1.4), Open Integration Bridge, Button Actions & Quick Send",
+    },
+    summary: {
+      de: "Bringt die Bildberechnung auf das offizielle epdoptimize-1.4-Niveau (Convex-Hull-Gamut-Schutz, Sierra-3, Blue Noise, Text-Kantenschutz & Auto-Erkennung), ergänzt das offizielle „Open Integration“-Plugin, modellspezifische DKE-Panel-Profile für OpenPaper L & 7, konfigurierbare Tasten-Aktionen und „Spontan ans Display senden“ per Drag & Drop.",
+      en: "Upgrades Spectra-6 image processing to epdoptimize 1.4 standards (convex-hull gamut projection, Sierra-3, Blue Noise, edge protection & Auto preset), adds the official Open Integration plugin, model-specific DKE panel palettes for OpenPaper L & 7, button-wakeup actions, and drag-and-drop Quick Send.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Spectra-6 Pipeline 2.0: Signierte Fließkomma-Fehlerverteilung, Convex-Hull-Gamut-Projektion gegen weiße/schwarze Streupunkte, Sierra-3 & 64×64 Blue Noise, CIELAB/Chroma-Farbabgleich, räumlicher Text-/Grafikschutz sowie neuer „Automatisch“-Modus.",
+        en: "Spectra-6 Pipeline 2.0: signed floating-point error buffers, convex-hull gamut projection for spotless whites/blacks, Sierra-3 & 64×64 Blue Noise dithering, CIELAB/Chroma matching, spatial text & UI protection, and a new Automatic preset.",
+      },
+      {
+        tag: "new",
+        de: "Open Integration Plugin (#11): Bindet beliebige lokale oder offizielle paperlesspaper Open Integrations lokal über Chromium inkl. Konfigurations-JSON und Loading-Marker ein.",
+        en: "Open Integration Plugin (#11): renders any paperlesspaper Open Integration URL locally through Chromium with full postMessage settings injection and loading markers.",
+      },
+      {
+        tag: "new",
+        de: "Spontan senden (Quick Send) & Button-Aktionen: Beliebiges Foto oder Notiz per Drag & Drop temporär auf jeden Rahmen laden; Verhalten der Gerätetaste (Rotieren, Neu laden, Beibehalten) inkl. 10-Sekunden-Entprellung pro Rahmen einstellbar.",
+        en: "Drag & Drop Quick Send & Button Actions: temporarily send any image directly to a frame via Web UI or REST API, and configure physical button wakeups (advance rotation, refresh, or keep) with 10s duplicate-GET debounce.",
+      },
+      {
+        tag: "improved",
+        de: "Modellspezifische DKE-Paletten & OpenPaper-Details: Eigene kalibrierte Panel-Profile und exakte Außenmaße für OpenPaper L (319×395 mm, „Ahorn natur“) und OpenPaper 7 (180×240 mm) sowie 4,00-V-Abschaltwarnung und 2×-Reset-Hinweis.",
+        en: "Model-specific DKE palettes & hardware specs: measured Spyder Checkr palettes and exact outer dimensions for OpenPaper L (319×395 mm, Natural Maple) and OpenPaper 7 (180×240 mm), plus 4.00 V cutoff alerts and 2× Reset setup tip.",
+      },
+    ],
+  },
+  {
     version: "v0.5.2",
     date: "2026-12-17",
     title: {
@@ -64,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "new",
         de: "Optionale Pexels- & Unsplash-Fotokunst: Beide API-Keys lassen sich verschlüsselt für moderne 2020er-Fotografie und Architektur hinterlegen; bestehende Konfigurationen werden automatisch migriert.",
         en: "Optional Pexels & Unsplash photography: encrypted API-key support for contemporary 2020s art & architecture with automatic migration of legacy saved configurations.",
-      },
-    ],
-  },
-  {
-    version: "v0.5.0",
-    date: "2026-12-17",
-    title: {
-      de: "Moderne Kunstgalerie 2.0: Generativ-Studio, Openverse CC0, Cleveland Museum, Unsplash & Anti-Rahmen-Filter",
-      en: "Modern Fine Art Gallery 2.0: Generative Studio, Openverse CC0, Cleveland Museum, Unsplash & Studio-Border Filter",
-    },
-    summary: {
-      de: "Komplett modernisierte Kunstgalerie für Spectra-6 E-Paper: kombiniert moderne Open-Access-Museen & zeitgenössische Kunst mit einem eingebauten 6-Farb-Generativ-Studio (Bauhaus bis Op-Art) und filtert abfotografierte Bilderrahmen vor dunklen Studio-Hintergründen automatisch aus.",
-      en: "Redesigned Modern Art Gallery for Spectra-6 displays: blends contemporary & modernist open-access collections with an offline 6-pigment Generative Studio (Bauhaus to Op-Art) and automatically skips dark studio frame photos.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "OpenPaper Generativ-Studio (100 % Offline · Spectra-6 nativ): 6 kuratierte Stilwelten (Bauhaus & Konstruktivismus, De Stijl / Mondrian, Mid-Century & Matisse Cut-Outs, Schweizer Ausstellungsplakat, Color Field & Op-Art) als gestochen scharfe reine 6-Farb-Grafiken ohne Dithering-Rauschen.",
-        en: "OpenPaper Generative Studio (100% Offline · Native Spectra-6): 6 curated geometric movements (Bauhaus, De Stijl / Mondrian, Mid-Century Cut-Outs, Swiss Poster, Color Field & Op-Art) rendered directly in pure Spectra-6 pigment tones with zero dithering noise.",
-      },
-      {
-        tag: "new",
-        de: "Neue moderne Quellen & Stile: Openverse (Rawpixel & StockSnap CC0/PDM für Kandinsky, Mondrian, Mucha, Street Art & Architektur), Cleveland Museum of Art (CC0) sowie optionale Unsplash Fotokunst per verschlüsseltem Access Key.",
-        en: "New modern collections: Openverse (Rawpixel & StockSnap CC0/PDM), Cleveland Museum of Art (CC0), and optional Unsplash contemporary photography via encrypted Access Key.",
-      },
-      {
-        tag: "improved",
-        de: "Anti-„Rahmen-im-Rahmen“-Schutz & Randlos-Standard: Erkennt abfotografierte Zierrahmen vor dunklem Samt-Hintergrund per Randpixel- und Metadatenanalyse (auch Miniaturen, Vasen & Clipart), weicht auf den nächsten sauberen Treffer aus und nutzt standardmäßig die randlose Vollbild-Darstellung.",
-        en: "Anti-“Frame-in-a-Frame” quality gate & borderless default: automatically detects photographed frames against dark studio backdrops as well as miniatures, decorative objects & clipart, skipping cleanly to the next candidate.",
       },
     ],
   },

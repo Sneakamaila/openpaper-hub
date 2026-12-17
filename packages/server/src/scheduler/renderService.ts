@@ -241,6 +241,88 @@ export class RenderService {
     const existingCache = this.repo.getRenderCache(deviceId);
     const language = this.repo.getLanguage();
 
+    if (row.quick_send_path) {
+      const quickSendExpired =
+        row.quick_send_until !== null &&
+        new Date(row.quick_send_until).getTime() <= referenceDate.getTime();
+      const quickSendFileExists = fs.existsSync(row.quick_send_path);
+
+      if (quickSendExpired || !quickSendFileExists) {
+        this.repo.setDeviceQuickSend(row.id, null);
+        if (quickSendFileExists) {
+          try {
+            fs.unlinkSync(row.quick_send_path);
+          } catch {
+            // ignore cleanup errors
+          }
+        }
+        this.repo.addSystemLog({
+          level: "info",
+          category: "device",
+          deviceId,
+          message: `Quick Send ${quickSendExpired ? "expired" : "file missing"} for ${row.name}; returning to schedule`,
+        });
+      } else {
+        const fit = row.quick_send_fit === "cover" ? "cover" : "contain";
+        const preset = resolveDitherSettings({ preset: row.quick_send_preset });
+        const fileStat = fs.statSync(row.quick_send_path);
+        const quickSendKey = `${dims.orientation}:${dims.logicalWidth}x${dims.logicalHeight}:${dims.needsRotation}:${fit}:${preset.preset}:${row.quick_send_label ?? ""}:${row.quick_send_until ?? "indefinite"}:${fileStat.mtimeMs}:${fileStat.size}`;
+        const existingMeta = existingCache
+          ? safeJsonParse<Record<string, unknown>>(existingCache.meta_json, {})
+          : {};
+
+        if (
+          !force &&
+          existingCache &&
+          existingCache.module_instance_id === null &&
+          existingMeta.quickSend === true &&
+          existingMeta.quickSendKey === quickSendKey &&
+          fs.existsSync(existingCache.bmp_path) &&
+          fs.existsSync(existingCache.preview_sim_path) &&
+          fs.existsSync(existingCache.preview_orig_path)
+        ) {
+          return existingCache;
+        }
+
+        const rawBuf = fs.readFileSync(row.quick_send_path);
+        const processed = await processImageToSpectra6(rawBuf, {
+          logicalWidth: dims.logicalWidth,
+          logicalHeight: dims.logicalHeight,
+          physicalRotation: dims.needsRotation,
+          displayModel: row.model,
+          ditherSettings: preset,
+          fit,
+        });
+        const cacheRow = this.writeAndUpsertRenderCache({
+          deviceId,
+          moduleInstanceId: null,
+          dims,
+          processed,
+          startMs,
+          meta: {
+            quickSend: true,
+            quickSendLabel: row.quick_send_label ?? "",
+            quickSendUntil: row.quick_send_until,
+            quickSendKey,
+          },
+        });
+        this.repo.addSystemLog({
+          level: "info",
+          category: "render",
+          deviceId,
+          message: `Rendered ${row.name} (Quick Send${row.quick_send_label ? `: ${row.quick_send_label}` : ""}, ${dims.logicalWidth}x${dims.logicalHeight}) in ${cacheRow.render_duration_ms} ms`,
+          details: {
+            quickSend: true,
+            label: row.quick_send_label || null,
+            orientation: dims.orientation,
+            durationMs: cacheRow.render_duration_ms,
+            etag: processed.etag,
+          },
+        });
+        return cacheRow;
+      }
+    }
+
     if (moduleRow === null) {
       const hasEnabledModules = this.repo
         .listModuleInstanceRows()
@@ -267,45 +349,25 @@ export class RenderService {
       }
 
       const processed = await this.renderStandbyAssets(row, dims, language, standbyReason);
-      const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
-      const bmpPath = path.join(deviceRenderDir, "image.bmp");
-      const simPath = path.join(deviceRenderDir, "sim.png");
-      const origPath = path.join(deviceRenderDir, "orig.png");
-
-      writeFileAtomic(bmpPath, processed.bmpBuffer);
-      writeFileAtomic(simPath, processed.simPngBuffer);
-      writeFileAtomic(origPath, processed.origPngBuffer);
-
-      const durationMs = Date.now() - startMs;
-      const cacheRow: RenderCacheRow = {
-        device_id: deviceId,
-        module_instance_id: null,
-        logical_width: dims.logicalWidth,
-        logical_height: dims.logicalHeight,
-        physical_width: dims.physicalWidth,
-        physical_height: dims.physicalHeight,
-        orientation: dims.orientation,
-        etag: processed.etag,
-        bmp_path: bmpPath,
-        preview_sim_path: simPath,
-        preview_orig_path: origPath,
-        rendered_at: new Date().toISOString(),
-        render_duration_ms: durationMs,
-        meta_json: JSON.stringify({ standby: true, standbyReason, standbyKey }),
-      };
-
-      this.repo.upsertRenderCache(cacheRow);
+      const cacheRow = this.writeAndUpsertRenderCache({
+        deviceId,
+        moduleInstanceId: null,
+        dims,
+        processed,
+        startMs,
+        meta: { standby: true, standbyReason, standbyKey },
+      });
       this.repo.addSystemLog({
         level: "info",
         category: "render",
         deviceId,
-        message: `Rendered ${row.name} (Standby: ${standbyReason}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${durationMs} ms`,
+        message: `Rendered ${row.name} (Standby: ${standbyReason}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${cacheRow.render_duration_ms} ms`,
         details: {
           standby: true,
           standbyReason,
           orientation: dims.orientation,
           language,
-          durationMs,
+          durationMs: cacheRow.render_duration_ms,
           etag: processed.etag,
         },
       });
@@ -378,49 +440,30 @@ export class RenderService {
         logicalWidth: dims.logicalWidth,
         logicalHeight: dims.logicalHeight,
         physicalRotation: dims.needsRotation,
+        displayModel: row.model,
         ditherSettings,
         fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
       });
 
-      const deviceRenderDir = path.join(this.cfg.rendersDir, deviceId);
-      const bmpPath = path.join(deviceRenderDir, "image.bmp");
-      const simPath = path.join(deviceRenderDir, "sim.png");
-      const origPath = path.join(deviceRenderDir, "orig.png");
-
-      writeFileAtomic(bmpPath, processed.bmpBuffer);
-      writeFileAtomic(simPath, processed.simPngBuffer);
-      writeFileAtomic(origPath, processed.origPngBuffer);
-
-      const durationMs = Date.now() - startMs;
-      const cacheRow: RenderCacheRow = {
-        device_id: deviceId,
-        module_instance_id: moduleRow.id,
-        logical_width: dims.logicalWidth,
-        logical_height: dims.logicalHeight,
-        physical_width: dims.physicalWidth,
-        physical_height: dims.physicalHeight,
-        orientation: dims.orientation,
-        etag: processed.etag,
-        bmp_path: bmpPath,
-        preview_sim_path: simPath,
-        preview_orig_path: origPath,
-        rendered_at: new Date().toISOString(),
-        render_duration_ms: durationMs,
-        meta_json: JSON.stringify(renderRes.meta ?? {}),
-      };
-
-      this.repo.upsertRenderCache(cacheRow);
+      const cacheRow = this.writeAndUpsertRenderCache({
+        deviceId,
+        moduleInstanceId: moduleRow.id,
+        dims,
+        processed,
+        startMs,
+        meta: renderRes.meta ?? {},
+      });
       this.repo.addSystemLog({
         level: "info",
         category: "render",
         deviceId,
-        message: `Rendered ${row.name} (${moduleRow.name}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${durationMs} ms`,
+        message: `Rendered ${row.name} (${moduleRow.name}, ${dims.logicalWidth}x${dims.logicalHeight}, ${language.toUpperCase()}) in ${cacheRow.render_duration_ms} ms`,
         details: {
           moduleInstanceId: moduleRow.id,
           pluginId: moduleRow.plugin_id,
           orientation: dims.orientation,
           language,
-          durationMs,
+          durationMs: cacheRow.render_duration_ms,
           etag: processed.etag,
         },
       });
@@ -444,6 +487,44 @@ export class RenderService {
     }
   }
 
+  private writeAndUpsertRenderCache(params: {
+    deviceId: string;
+    moduleInstanceId: string | null;
+    dims: LogicalDimensions;
+    processed: Spectra6PipelineResult;
+    startMs: number;
+    meta: Record<string, unknown>;
+  }): RenderCacheRow {
+    const deviceRenderDir = path.join(this.cfg.rendersDir, params.deviceId);
+    const bmpPath = path.join(deviceRenderDir, "image.bmp");
+    const simPath = path.join(deviceRenderDir, "sim.png");
+    const origPath = path.join(deviceRenderDir, "orig.png");
+
+    writeFileAtomic(bmpPath, params.processed.bmpBuffer);
+    writeFileAtomic(simPath, params.processed.simPngBuffer);
+    writeFileAtomic(origPath, params.processed.origPngBuffer);
+
+    const cacheRow: RenderCacheRow = {
+      device_id: params.deviceId,
+      module_instance_id: params.moduleInstanceId,
+      logical_width: params.dims.logicalWidth,
+      logical_height: params.dims.logicalHeight,
+      physical_width: params.dims.physicalWidth,
+      physical_height: params.dims.physicalHeight,
+      orientation: params.dims.orientation,
+      etag: params.processed.etag,
+      bmp_path: bmpPath,
+      preview_sim_path: simPath,
+      preview_orig_path: origPath,
+      rendered_at: new Date().toISOString(),
+      render_duration_ms: Date.now() - params.startMs,
+      meta_json: JSON.stringify(params.meta),
+    };
+
+    this.repo.upsertRenderCache(cacheRow);
+    return cacheRow;
+  }
+
   private async renderStandbyAssets(
     row: DeviceRow,
     dims: LogicalDimensions,
@@ -462,6 +543,7 @@ export class RenderService {
       logicalWidth: dims.logicalWidth,
       logicalHeight: dims.logicalHeight,
       physicalRotation: dims.needsRotation,
+      displayModel: row.model,
       ditherSettings: resolveDitherSettings({ preset: "editorial-crisp" }),
       fit: "cover",
     });
@@ -604,6 +686,7 @@ export class RenderService {
       logicalWidth: dims.logicalWidth,
       logicalHeight: dims.logicalHeight,
       physicalRotation: dims.needsRotation,
+      displayModel: params.model ?? "epd13",
       ditherSettings,
       fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
     });

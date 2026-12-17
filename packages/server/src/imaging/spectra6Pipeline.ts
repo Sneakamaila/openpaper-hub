@@ -1,15 +1,26 @@
 import crypto from "node:crypto";
 import sharp from "sharp";
 import {
-  CALIBRATED_SPECTRA6_PALETTE,
-  SPECTRA6_VIVID_PALETTE,
+  getSpectra6Palette,
   resolveDitherSettings,
+  type DisplayModel,
   type DitherAlgorithm,
   type DitherSettings,
   type PhysicalRotation,
   type SpectraPaletteEntry,
 } from "@openpaper/shared";
 import { encode4BitBmp, rotateColorIndices } from "./bmpEncoder.js";
+import {
+  getBlueNoiseThreshold,
+  getRgbHue,
+  getRgbSaturation,
+  labDistSq,
+  prepareAdjustedRgb,
+  redmeanDistSq,
+  rgbToLab,
+} from "./colorSpace.js";
+import { createPaletteGamutProjector, type RgbTriplet } from "./paletteGamut.js";
+import { classifyImageForAutoPreset, detectTextAndGraphicsMask } from "./textGraphicsMask.js";
 
 interface DiffusionTap {
   dx: number;
@@ -17,7 +28,10 @@ interface DiffusionTap {
   weight: number;
 }
 
-const DIFFUSION_KERNELS: Record<Exclude<DitherAlgorithm, "nearest">, { divisor: number; taps: DiffusionTap[] }> = {
+const DIFFUSION_KERNELS: Record<
+  Exclude<DitherAlgorithm, "nearest" | "blue-noise">,
+  { divisor: number; taps: DiffusionTap[] }
+> = {
   "floyd-steinberg": {
     divisor: 16,
     taps: [
@@ -25,6 +39,21 @@ const DIFFUSION_KERNELS: Record<Exclude<DitherAlgorithm, "nearest">, { divisor: 
       { dx: -1, dy: 1, weight: 3 },
       { dx: 0, dy: 1, weight: 5 },
       { dx: 1, dy: 1, weight: 1 },
+    ],
+  },
+  sierra3: {
+    divisor: 32,
+    taps: [
+      { dx: 1, dy: 0, weight: 5 },
+      { dx: 2, dy: 0, weight: 3 },
+      { dx: -2, dy: 1, weight: 2 },
+      { dx: -1, dy: 1, weight: 4 },
+      { dx: 0, dy: 1, weight: 5 },
+      { dx: 1, dy: 1, weight: 4 },
+      { dx: 2, dy: 1, weight: 2 },
+      { dx: -1, dy: 2, weight: 2 },
+      { dx: 0, dy: 2, weight: 3 },
+      { dx: 1, dy: 2, weight: 2 },
     ],
   },
   atkinson: {
@@ -57,103 +86,66 @@ const DIFFUSION_KERNELS: Record<Exclude<DitherAlgorithm, "nearest">, { divisor: 
   },
 };
 
-function clampByte(v: number): number {
-  return v < 0 ? 0 : v > 255 ? 255 : v;
-}
-
-/**
- * Redmean perceptual RGB squared distance (noticeably better greens/skin tones than plain Euclidean).
- */
-function redmeanDistSq(
-  r1: number,
-  g1: number,
-  b1: number,
-  r2: number,
-  g2: number,
-  b2: number
-): number {
-  const rmean = (r1 + r2) * 0.5;
-  const dr = r1 - r2;
-  const dg = g1 - g2;
-  const db = b1 - b2;
-  return (
-    (2 + rmean / 256) * dr * dr +
-    4 * dg * dg +
-    (2 + (255 - rmean) / 256) * db * db
-  );
-}
-
-function applyToneMapping(
+function resolveEffectiveSettings(
+  base: DitherSettings,
   rgbBytes: Uint8Array,
   width: number,
-  height: number,
-  settings: DitherSettings
-): Float32Array {
-  const totalPixels = width * height;
-  const work = new Float32Array(totalPixels * 3);
-
-  let lowClip = 0;
-  let highClip = 255;
-
-  if (settings.dynamicRangeCompression) {
-    const lums: number[] = [];
-    const stride = Math.max(1, Math.floor(totalPixels / 12000));
-    for (let p = 0; p < totalPixels; p += stride) {
-      const i = p * 3;
-      const lum =
-        0.299 * rgbBytes[i]! + 0.587 * rgbBytes[i + 1]! + 0.114 * rgbBytes[i + 2]!;
-      lums.push(lum);
-    }
-    lums.sort((a, b) => a - b);
-    if (lums.length > 20) {
-      const pLow = lums[Math.floor(lums.length * 0.003)]!;
-      const pHigh = lums[Math.min(lums.length - 1, Math.floor(lums.length * 0.999))]!;
-      if (pHigh - pLow > 24) {
-        lowClip = pLow * 0.85;
-        highClip = 255 - (255 - pHigh) * 0.85;
-      }
-    }
+  height: number
+): DitherSettings {
+  if (base.preset !== "auto") return base;
+  const kind = classifyImageForAutoPreset(rgbBytes, width, height);
+  if (kind === "graphic-text") {
+    return {
+      ...base,
+      algorithm: "sierra3",
+      colorMatching: "lab",
+      gamutProjection: true,
+      protectTextAndGraphics: true,
+      snapPureColors: true,
+      toneMappingMode: "linear",
+      dynamicRangeCompression: false,
+      exposure: 0.02,
+      contrast: 0.06,
+      saturation: 0.14,
+      serpentine: true,
+    };
   }
-
-  const range = Math.max(1, highClip - lowClip);
-  const exposureGain = Math.pow(2, settings.exposure * 1.4);
-  const contrastFactor = 1 + settings.contrast * 1.6;
-  const saturationFactor = 1 + settings.saturation * 1.5;
-
-  for (let p = 0; p < totalPixels; p++) {
-    const i = p * 3;
-    let r = ((rgbBytes[i]! - lowClip) * 255) / range;
-    let g = ((rgbBytes[i + 1]! - lowClip) * 255) / range;
-    let b = ((rgbBytes[i + 2]! - lowClip) * 255) / range;
-
-    // Exposure
-    r *= exposureGain;
-    g *= exposureGain;
-    b *= exposureGain;
-
-    // Contrast around midpoint
-    r = (r - 127.5) * contrastFactor + 127.5;
-    g = (g - 127.5) * contrastFactor + 127.5;
-    b = (b - 127.5) * contrastFactor + 127.5;
-
-    // Saturation around Rec.601 luminance
-    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    r = luma + (r - luma) * saturationFactor;
-    g = luma + (g - luma) * saturationFactor;
-    b = luma + (b - luma) * saturationFactor;
-
-    work[i] = clampByte(r);
-    work[i + 1] = clampByte(g);
-    work[i + 2] = clampByte(b);
+  if (kind === "mixed-editorial") {
+    return {
+      ...base,
+      algorithm: "sierra3",
+      colorMatching: "lab",
+      gamutProjection: true,
+      protectTextAndGraphics: true,
+      snapPureColors: true,
+      toneMappingMode: "linear",
+      dynamicRangeCompression: false,
+      exposure: 0.06,
+      contrast: 0.08,
+      saturation: 0.18,
+      serpentine: true,
+    };
   }
-
-  return work;
+  return {
+    ...base,
+    algorithm: "floyd-steinberg",
+    colorMatching: "lab",
+    gamutProjection: true,
+    protectTextAndGraphics: false,
+    snapPureColors: false,
+    toneMappingMode: "scurve",
+    dynamicRangeCompression: true,
+    exposure: 0.07,
+    contrast: 0.1,
+    saturation: 0.18,
+    serpentine: true,
+  };
 }
 
 /**
  * Detects antialiased UI and text edges rendered against solid Spectra-6 backgrounds
  * and snaps them directly to crisp ink colors before error diffusion, eliminating
- * LCD subpixel fringes, green grayscale quantization artifacts, and halftone gaps.
+ * LCD subpixel fringes, grayscale quantization noise, and halftone gaps.
  */
 function buildCrispUiSnapMap(
   rgbBytes: Uint8Array,
@@ -289,6 +281,7 @@ export interface Spectra6PipelineOptions {
   logicalWidth: number;
   logicalHeight: number;
   physicalRotation: PhysicalRotation;
+  displayModel?: DisplayModel;
   ditherSettings?: Partial<DitherSettings>;
   fit?: "cover" | "contain";
 }
@@ -320,7 +313,7 @@ export async function processImageToSpectra6(
   inputBuffer: Buffer,
   options: Spectra6PipelineOptions
 ): Promise<Spectra6PipelineResult> {
-  const settings = resolveDitherSettings(options.ditherSettings);
+  const baseSettings = resolveDitherSettings(options.ditherSettings);
   const { logicalWidth, logicalHeight, physicalRotation } = options;
 
   let pipeline = sharp(inputBuffer).rotate(); // honor EXIF orientation
@@ -337,19 +330,16 @@ export async function processImageToSpectra6(
   const rgbRaw = await pipeline.removeAlpha().raw().toBuffer();
   const rgbBytes = new Uint8Array(rgbRaw.buffer, rgbRaw.byteOffset, rgbRaw.byteLength);
 
+  const settings = resolveEffectiveSettings(baseSettings, rgbBytes, logicalWidth, logicalHeight);
+
   const origPngBuffer = await sharp(rgbRaw, {
     raw: { width: logicalWidth, height: logicalHeight, channels: 3 },
   })
     .png({ compressionLevel: 6 })
     .toBuffer();
 
-  const palette: ReadonlyArray<SpectraPaletteEntry> =
-    settings.paletteMode === "vivid"
-      ? SPECTRA6_VIVID_PALETTE
-      : CALIBRATED_SPECTRA6_PALETTE;
+  const palette = getSpectra6Palette(settings.paletteMode, options.displayModel ?? "epd13");
 
-  // Match colors using calibrated perception, but snap pure paper white / pure ink black cleanly
-  // so crisp white backgrounds or borders never accumulate stray error-diffusion speckles.
   const whiteEntry = palette.find((p) => p.id === "white")!;
   const blackEntry = palette.find((p) => p.id === "black")!;
   const redEntry = palette.find((p) => p.id === "red")!;
@@ -361,38 +351,133 @@ export async function processImageToSpectra6(
   for (const entry of palette) {
     snappedByColorIdx.set(entry.index, entry);
   }
+
   const preSnapMap = snapPure
     ? buildCrispUiSnapMap(rgbBytes, logicalWidth, logicalHeight, palette)
     : null;
 
+  const adjustedRgb = prepareAdjustedRgb(
+    rgbBytes,
+    logicalWidth,
+    logicalHeight,
+    settings,
+    palette
+  );
+
+  const textMask = settings.protectTextAndGraphics
+    ? detectTextAndGraphicsMask(adjustedRgb, logicalWidth, logicalHeight)
+    : null;
+
   const pLen = palette.length;
-  const pR = new Int32Array(pLen);
-  const pG = new Int32Array(pLen);
-  const pB = new Int32Array(pLen);
+  const pR = new Float64Array(pLen);
+  const pG = new Float64Array(pLen);
+  const pB = new Float64Array(pLen);
+  const pL = new Float64Array(pLen);
+  const pA = new Float64Array(pLen);
+  const pLabB = new Float64Array(pLen);
+  const pSat = new Float64Array(pLen);
+  const pHue = new Float64Array(pLen);
   const simR = new Uint8Array(pLen);
   const simG = new Uint8Array(pLen);
   const simB = new Uint8Array(pLen);
   const pIdxArr = new Uint8Array(pLen);
+  const gamutColors: RgbTriplet[] = [];
+
   for (let i = 0; i < pLen; i++) {
     const entry = palette[i]!;
     pR[i] = entry.calibratedRgb[0];
     pG[i] = entry.calibratedRgb[1];
     pB[i] = entry.calibratedRgb[2];
+    const [l, a, bCh] = rgbToLab(pR[i]!, pG[i]!, pB[i]!);
+    pL[i] = l;
+    pA[i] = a;
+    pLabB[i] = bCh;
+    pSat[i] = getRgbSaturation(pR[i]!, pG[i]!, pB[i]!);
+    pHue[i] = getRgbHue(pR[i]!, pG[i]!, pB[i]!);
     simR[i] = entry.previewRgb[0];
     simG[i] = entry.previewRgb[1];
     simB[i] = entry.previewRgb[2];
     pIdxArr[i] = entry.index;
+    gamutColors.push(entry.calibratedRgb);
   }
 
-  const work = applyToneMapping(rgbBytes, logicalWidth, logicalHeight, settings);
-  const logicalIndices = new Uint8Array(logicalWidth * logicalHeight);
-  const simRgb = new Uint8Array(logicalWidth * logicalHeight * 3);
-
   const kernel =
-    settings.algorithm === "nearest" ? null : DIFFUSION_KERNELS[settings.algorithm];
+    settings.algorithm === "nearest" || settings.algorithm === "blue-noise"
+      ? null
+      : DIFFUSION_KERNELS[settings.algorithm];
+  const isBlueNoise = settings.algorithm === "blue-noise";
+
+  const gamutProjector =
+    settings.gamutProjection && (kernel !== null || isBlueNoise)
+      ? createPaletteGamutProjector(gamutColors, logicalWidth * logicalHeight)
+      : null;
+  const projOut = new Float64Array(3);
+
+  const totalPixels = logicalWidth * logicalHeight;
+  const logicalIndices = new Uint8Array(totalPixels);
+  const simRgb = new Uint8Array(totalPixels * 3);
+  const errBuf = kernel ? new Float64Array(totalPixels * 3) : null;
+
   const taps = kernel?.taps ?? [];
   const tapCount = taps.length;
   const divisor = kernel?.divisor ?? 1;
+
+  const colorMatching = settings.colorMatching;
+
+  const pickBestPaletteIndex = (
+    tr: number,
+    tg: number,
+    tb: number,
+    srcSat: number,
+    srcHue: number
+  ): number => {
+    let bestK = 0;
+    let minDist = Infinity;
+
+    if (colorMatching === "lab") {
+      const [tl, ta, tbLab] = rgbToLab(tr, tg, tb);
+      for (let k = 0; k < pLen; k++) {
+        const d = labDistSq(tl, ta, tbLab, pL[k]!, pA[k]!, pLabB[k]!);
+        if (d < minDist) {
+          minDist = d;
+          bestK = k;
+        }
+      }
+      return bestK;
+    }
+
+    if (colorMatching === "chroma") {
+      const hasHue = srcSat >= 0.12;
+      const chromaPen = Math.min(330, srcSat * 1300);
+      for (let k = 0; k < pLen; k++) {
+        const dr = tr - pR[k]!;
+        const dg = tg - pG[k]!;
+        const db = tb - pB[k]!;
+        let dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (pSat[k]! <= 0.12 && srcSat >= 0.12) {
+          dist += chromaPen;
+        }
+        if (hasHue && pSat[k]! > 0.12) {
+          const hd = Math.abs(srcHue - pHue[k]!) % 360;
+          dist += Math.min(hd, 360 - hd) * 3;
+        }
+        if (dist < minDist) {
+          minDist = dist;
+          bestK = k;
+        }
+      }
+      return bestK;
+    }
+
+    for (let k = 0; k < pLen; k++) {
+      const d = redmeanDistSq(tr, tg, tb, pR[k]!, pG[k]!, pB[k]!);
+      if (d < minDist) {
+        minDist = d;
+        bestK = k;
+      }
+    }
+    return bestK;
+  };
 
   for (let y = 0; y < logicalHeight; y++) {
     const reverse = Boolean(kernel && settings.serpentine && (y & 1) === 1);
@@ -404,9 +489,33 @@ export async function processImageToSpectra6(
     for (let x = xStart; x !== xEnd; x += xStep) {
       const pIdx = y * logicalWidth + x;
       const cIdx = pIdx * 3;
-      const r = clampByte(work[cIdx]!);
-      const g = clampByte(work[cIdx + 1]!);
-      const b = clampByte(work[cIdx + 2]!);
+
+      const rawR = rgbBytes[cIdx]!;
+      const rawG = rgbBytes[cIdx + 1]!;
+      const rawB = rgbBytes[cIdx + 2]!;
+
+      const adjR = adjustedRgb[cIdx]!;
+      const adjG = adjustedRgb[cIdx + 1]!;
+      const adjB = adjustedRgb[cIdx + 2]!;
+
+      let snappedEntry: SpectraPaletteEntry | null = null;
+      const forcedIdx = preSnapMap ? preSnapMap[pIdx]! : -1;
+      if (forcedIdx >= 0) {
+        snappedEntry = snappedByColorIdx.get(forcedIdx) ?? null;
+      } else if (rawR >= 249 && rawG >= 249 && rawB >= 249) {
+        snappedEntry = whiteEntry;
+      } else if (rawR <= 6 && rawG <= 6 && rawB <= 6) {
+        snappedEntry = blackEntry;
+      } else if (snapPure) {
+        if (rawR >= 243 && rawG >= 243 && rawB >= 243) snappedEntry = whiteEntry;
+        else if (rawR <= 12 && rawG <= 12 && rawB <= 12) snappedEntry = blackEntry;
+        else if (rawR >= 243 && rawG <= 12 && rawB <= 12) snappedEntry = redEntry;
+        else if (rawR <= 12 && rawG <= 12 && rawB >= 243) snappedEntry = blueEntry;
+        else if (rawR <= 12 && rawG >= 243 && rawB <= 12) snappedEntry = greenEntry;
+        else if (rawR >= 243 && rawG >= 243 && rawB <= 12) snappedEntry = yellowEntry;
+      }
+
+      const isProtectedText = snappedEntry === null && Boolean(textMask && textMask.mask[pIdx]);
 
       let chosenIdx: number;
       let tr: number;
@@ -416,23 +525,9 @@ export async function processImageToSpectra6(
       let pg: number;
       let pb: number;
       let suppressDiffusion = false;
-
-      let snappedEntry: SpectraPaletteEntry | null = null;
-      const forcedIdx = preSnapMap ? preSnapMap[pIdx]! : -1;
-      if (forcedIdx >= 0) {
-        snappedEntry = snappedByColorIdx.get(forcedIdx) ?? null;
-      } else if (r >= 249 && g >= 249 && b >= 249) {
-        snappedEntry = whiteEntry;
-      } else if (r <= 6 && g <= 6 && b <= 6) {
-        snappedEntry = blackEntry;
-      } else if (snapPure) {
-        if (r >= 243 && g >= 243 && b >= 243) snappedEntry = whiteEntry;
-        else if (r <= 12 && g <= 12 && b <= 12) snappedEntry = blackEntry;
-        else if (r >= 243 && g <= 12 && b <= 12) snappedEntry = redEntry;
-        else if (r <= 12 && g <= 12 && b >= 243) snappedEntry = blueEntry;
-        else if (r <= 12 && g >= 243 && b <= 12) snappedEntry = greenEntry;
-        else if (r >= 243 && g >= 243 && b <= 12) snappedEntry = yellowEntry;
-      }
+      let targetR = adjR;
+      let targetG = adjG;
+      let targetB = adjB;
 
       if (snappedEntry) {
         chosenIdx = snappedEntry.index;
@@ -443,16 +538,41 @@ export async function processImageToSpectra6(
         pg = snappedEntry.previewRgb[1];
         pb = snappedEntry.previewRgb[2];
         suppressDiffusion = true;
+      } else if (isProtectedText) {
+        const srcSat = colorMatching === "chroma" ? getRgbSaturation(adjR, adjG, adjB) : 0;
+        const srcHue = srcSat >= 0.12 ? getRgbHue(adjR, adjG, adjB) : 0;
+        const bestK = pickBestPaletteIndex(adjR, adjG, adjB, srcSat, srcHue);
+        chosenIdx = pIdxArr[bestK]!;
+        tr = pR[bestK]!;
+        tg = pG[bestK]!;
+        tb = pB[bestK]!;
+        pr = simR[bestK]!;
+        pg = simG[bestK]!;
+        pb = simB[bestK]!;
+        suppressDiffusion = true;
       } else {
-        let bestK = 0;
-        let minDist = Infinity;
-        for (let k = 0; k < pLen; k++) {
-          const dist = redmeanDistSq(r, g, b, pR[k]!, pG[k]!, pB[k]!);
-          if (dist < minDist) {
-            minDist = dist;
-            bestK = k;
-          }
+        if (gamutProjector) {
+          gamutProjector(adjR, adjG, adjB, projOut, 0);
+          targetR = projOut[0]!;
+          targetG = projOut[1]!;
+          targetB = projOut[2]!;
         }
+
+        if (isBlueNoise) {
+          const offset = (getBlueNoiseThreshold(x, y) - 0.5) * 92;
+          targetR += offset;
+          targetG += offset;
+          targetB += offset;
+        } else if (errBuf) {
+          targetR += errBuf[cIdx]!;
+          targetG += errBuf[cIdx + 1]!;
+          targetB += errBuf[cIdx + 2]!;
+        }
+
+        const srcSat = colorMatching === "chroma" ? getRgbSaturation(adjR, adjG, adjB) : 0;
+        const srcHue = srcSat >= 0.12 ? getRgbHue(adjR, adjG, adjB) : 0;
+        const bestK = pickBestPaletteIndex(targetR, targetG, targetB, srcSat, srcHue);
+
         chosenIdx = pIdxArr[bestK]!;
         tr = pR[bestK]!;
         tg = pG[bestK]!;
@@ -467,10 +587,10 @@ export async function processImageToSpectra6(
       simRgb[cIdx + 1] = pg;
       simRgb[cIdx + 2] = pb;
 
-      if (kernel && !suppressDiffusion) {
-        const errR = Math.max(-120, Math.min(120, r - tr));
-        const errG = Math.max(-120, Math.min(120, g - tg));
-        const errB = Math.max(-120, Math.min(120, b - tb));
+      if (errBuf && !suppressDiffusion) {
+        const errR = Math.max(-160, Math.min(160, targetR - tr));
+        const errG = Math.max(-160, Math.min(160, targetG - tg));
+        const errB = Math.max(-160, Math.min(160, targetB - tb));
 
         for (let t = 0; t < tapCount; t++) {
           const tap = taps[t]!;
@@ -479,9 +599,9 @@ export async function processImageToSpectra6(
           if (nx < 0 || nx >= logicalWidth || ny < 0 || ny >= logicalHeight) continue;
           const nIdx = (ny * logicalWidth + nx) * 3;
           const factor = tap.weight / divisor;
-          work[nIdx] = work[nIdx]! + errR * factor;
-          work[nIdx + 1] = work[nIdx + 1]! + errG * factor;
-          work[nIdx + 2] = work[nIdx + 2]! + errB * factor;
+          errBuf[nIdx] = errBuf[nIdx]! + errR * factor;
+          errBuf[nIdx + 1] = errBuf[nIdx + 1]! + errG * factor;
+          errBuf[nIdx + 2] = errBuf[nIdx + 2]! + errB * factor;
         }
       }
     }

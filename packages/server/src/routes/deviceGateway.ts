@@ -1,14 +1,27 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { SimulateWakeupInput, SimulateWakeupResult } from "@openpaper/shared";
+import {
+  BATTERY_CUTOFF_MV,
+  type SimulateWakeupInput,
+  type SimulateWakeupResult,
+} from "@openpaper/shared";
 import type { AppConfig } from "../config.js";
-import type { DeviceRow, HubRepository, RenderCacheRow } from "../db/repositories.js";
+import {
+  safeJsonParse,
+  type DeviceRow,
+  type HubRepository,
+  type RenderCacheRow,
+} from "../db/repositories.js";
 import {
   rowToScheduleInput,
   type RenderService,
 } from "../scheduler/renderService.js";
 import { calculateNextWakeup } from "../scheduler/sleepCalculator.js";
+
+// Offline firmware (v0.1.41) often sends two back-to-back GETs ~25ms apart on button wakeups.
+const BUTTON_TRIGGER_DEBOUNCE_MS = 10_000;
+const lastButtonTriggerByDevice = new Map<string, number>();
 
 export interface GatewayTelemetryInput {
   voltageMv: number | null;
@@ -174,10 +187,48 @@ export async function executeDeviceImageRequest(params: {
     repo.invalidateDeviceRenderCache(device.id);
   }
 
-  // Fallback rotation advance on real wakeups (e.g. button press / early RTC wake) with 30s retry debounce
+  const hasActiveQuickSend = Boolean(
+    effectiveDeviceRow.quick_send_path &&
+      (effectiveDeviceRow.quick_send_until === null ||
+        new Date(effectiveDeviceRow.quick_send_until).getTime() > now.getTime())
+  );
+  let forceRender = false;
+
+  // Handle button wakeups and fallback rotation advances on real device wakeups
   if (!isSimulated) {
     const prePlan = renderService.getActivePlanForDevice(effectiveDeviceRow, now);
-    if (
+    if (telemetry.wakeupReason === "button") {
+      const prevTriggerAt = lastButtonTriggerByDevice.get(device.id) ?? 0;
+      const isDuplicateButtonGet = now.getTime() - prevTriggerAt < BUTTON_TRIGGER_DEBOUNCE_MS;
+      if (!isDuplicateButtonGet) {
+        lastButtonTriggerByDevice.set(device.id, now.getTime());
+        const action = effectiveDeviceRow.button_wakeup_action || "rotate-next";
+        if (action === "rotate-next" && !hasActiveQuickSend) {
+          if (
+            !prePlan.selection.isPinned &&
+            prePlan.selection.ruleId &&
+            prePlan.selection.rotation &&
+            prePlan.selection.rotationLastServedAt !== null
+          ) {
+            repo.advanceScheduleRuleRotation(prePlan.selection.ruleId);
+            forceRender = true;
+            repo.addSystemLog({
+              level: "info",
+              category: "gateway",
+              deviceId: device.id,
+              message: `Button wakeup rotated "${prePlan.selection.ruleName}" on /${device.slug} -> ${prePlan.selection.rotation.nextModuleName}`,
+              details: {
+                ruleId: prePlan.selection.ruleId,
+                nextModuleInstanceId: prePlan.selection.rotation.nextModuleInstanceId,
+              },
+            });
+          }
+        } else if (action === "rerender") {
+          forceRender = true;
+        }
+      }
+    } else if (
+      !hasActiveQuickSend &&
       !prePlan.selection.isPinned &&
       prePlan.selection.ruleId &&
       prePlan.selection.rotation &&
@@ -203,7 +254,7 @@ export async function executeDeviceImageRequest(params: {
 
   let cache: RenderCacheRow | null = null;
   try {
-    cache = await renderService.ensureDeviceRendered(device.id, false, now);
+    cache = await renderService.ensureDeviceRendered(device.id, forceRender, now);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     cache = repo.getRenderCache(device.id);
@@ -228,11 +279,20 @@ export async function executeDeviceImageRequest(params: {
     pinnedRow?.name ?? null
   );
 
-  if (!isSimulated && !plan.selection.isPinned && plan.selection.ruleId && plan.selection.rotation) {
+  const hasRenderedBmp = Boolean(cache && fs.existsSync(cache.bmp_path));
+  const cacheMeta = cache ? safeJsonParse<Record<string, unknown>>(cache.meta_json, {}) : {};
+  const isQuickSendServed = Boolean(cache && hasRenderedBmp && cacheMeta.quickSend === true);
+
+  if (
+    !isSimulated &&
+    !isQuickSendServed &&
+    !plan.selection.isPinned &&
+    plan.selection.ruleId &&
+    plan.selection.rotation
+  ) {
     repo.markScheduleRuleServed(plan.selection.ruleId, now.toISOString());
   }
 
-  const hasRenderedBmp = Boolean(cache && fs.existsSync(cache.bmp_path));
   const standbyFallback = hasRenderedBmp
     ? null
     : await renderService.renderStandbyBmp(effectiveDeviceRow);
@@ -267,7 +327,13 @@ export async function executeDeviceImageRequest(params: {
 
   const servedModuleInstanceId =
     cache && hasRenderedBmp && cache.module_instance_id ? cache.module_instance_id : null;
-  const servedModuleName = servedModuleInstanceId ? plan.selection.moduleName : null;
+  const servedModuleName = isQuickSendServed
+    ? typeof cacheMeta.quickSendLabel === "string" && cacheMeta.quickSendLabel
+      ? `Quick Send: ${cacheMeta.quickSendLabel}`
+      : "Quick Send"
+    : servedModuleInstanceId
+      ? plan.selection.moduleName
+      : null;
 
   const responseMs = Date.now() - startMs;
   const nextWakeAt = plan.nextWakeAt.toISOString();
@@ -292,17 +358,21 @@ export async function executeDeviceImageRequest(params: {
   });
 
   if (!isSimulated) {
+    const cutoffBattery =
+      telemetry.voltageMv !== null && telemetry.voltageMv <= BATTERY_CUTOFF_MV;
     const lowBattery =
       device.eco_mode_enabled &&
       telemetry.voltageMv !== null &&
       telemetry.voltageMv <= device.eco_voltage_mv;
     const slowGateway = responseMs > 2000;
-    const level = lowBattery || slowGateway ? "warn" : "info";
+    const level = cutoffBattery || lowBattery || slowGateway ? "warn" : "info";
     repo.addSystemLog({
       level,
       category: "gateway",
       deviceId: device.id,
-      message: `Frame /${device.slug} served HTTP ${status} (${servedModuleName ?? "Standby"}) in ${responseMs} ms`,
+      message: cutoffBattery
+        ? `Frame /${device.slug} below ${BATTERY_CUTOFF_MV} mV hardware cutoff (${telemetry.voltageMv} mV) — served HTTP ${status}`
+        : `Frame /${device.slug} served HTTP ${status} (${servedModuleName ?? "Standby"}) in ${responseMs} ms`,
       details: {
         httpStatus: status,
         responseMs,
@@ -311,6 +381,7 @@ export async function executeDeviceImageRequest(params: {
         rssi: telemetry.rssi,
         wakeupReason: telemetry.wakeupReason,
         lowBattery,
+        cutoffBattery,
         slowGateway,
       },
     });

@@ -15,6 +15,7 @@ import {
   Palette,
   PawPrint,
   Plus,
+  Puzzle,
   RefreshCw,
   Save,
   Sparkles,
@@ -54,6 +55,7 @@ const SHORT_BASE_NAMES: Record<string, { de: string; en: string }> = {
   calendar: { de: "Kalender", en: "Calendar" },
   wikipedia: { de: "Wikipedia", en: "Wikipedia" },
   animal: { de: "Tier des Tages", en: "Animal of the Day" },
+  openintegration: { de: "Open Integration", en: "Open Integration" },
 };
 
 const PLUGIN_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -67,6 +69,7 @@ const PLUGIN_ICON_MAP: Record<string, React.ComponentType<{ className?: string }
   CalendarDays,
   BookOpen,
   PawPrint,
+  Puzzle,
 };
 
 function getCategoryLabel(cat: PluginManifest["category"], lang: AppLanguage): string {
@@ -90,7 +93,15 @@ const CATEGORY_ORDER: PluginManifest["category"][] = [
   "utility",
 ];
 
-const INFO_PLUGIN_PRIORITY = ["weather", "calendar", "commute", "newspaper", "wikipedia", "animal"];
+const INFO_PLUGIN_PRIORITY = [
+  "weather",
+  "calendar",
+  "commute",
+  "newspaper",
+  "wikipedia",
+  "animal",
+  "openintegration",
+];
 
 function sortPluginsInCategory(
   cat: PluginManifest["category"],
@@ -526,6 +537,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
+                      { id: "auto", label: tr("Automatisch", "Automatic") },
                       { id: "photo-calibrated", label: tr("Foto natürlich", "Natural Photo") },
                       { id: "photo-vivid", label: tr("Foto kräftig", "Vivid Photo") },
                       { id: "editorial-hybrid", label: tr("Text & Foto", "Text & Photo") },
@@ -567,11 +579,17 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         <option value="floyd-steinberg">
                           {tr("Floyd-Steinberg (Standard Foto)", "Floyd-Steinberg (Default Photo)")}
                         </option>
+                        <option value="sierra3">
+                          {tr("Sierra-3 (Fein & ausgewogen)", "Sierra-3 (Smooth & Fine)")}
+                        </option>
                         <option value="atkinson">
                           {tr("Atkinson (Kontrastreich)", "Atkinson (High Contrast)")}
                         </option>
                         <option value="stucki">
                           {tr("Stucki (Weiche Verläufe)", "Stucki (Smooth Gradients)")}
+                        </option>
+                        <option value="blue-noise">
+                          {tr("Blue Noise 64×64 (Filmisch, ohne Muster)", "Blue Noise 64×64 (Organic Grain)")}
                         </option>
                         <option value="nearest">
                           {tr("Ohne Rasterung (Scharfe Schrift)", "No Dithering (Sharp Text)")}
@@ -588,16 +606,71 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         onChange={(e) =>
                           setDither((d) => ({
                             ...d,
-                            paletteMode: e.target.value as "calibrated" | "vivid",
+                            paletteMode: e.target.value as DitherSettings["paletteMode"],
                           }))
                         }
                         className="studio-input mt-1"
                       >
+                        <option value="measured-dke">
+                          {tr("Gemessen (DKE Spectra 6 Profil)", "Measured (DKE Spectra 6 Panel)")}
+                        </option>
                         <option value="calibrated">
-                          {tr("Kalibriert (paperlesspaper Profil)", "Calibrated (paperlesspaper Profile)")}
+                          {tr("Kalibriert (paperlesspaper Standard)", "Calibrated (paperlesspaper Standard)")}
                         </option>
                         <option value="vivid">
                           {tr("Kräftig (Reine Vollfarben)", "Vivid (Pure Ink Primaries)")}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        {tr("Farbabgleich", "Color Matching")}
+                      </label>
+                      <select
+                        value={dither.colorMatching ?? "lab"}
+                        onChange={(e) =>
+                          setDither((d) => ({
+                            ...d,
+                            colorMatching: e.target.value as DitherSettings["colorMatching"],
+                          }))
+                        }
+                        className="studio-input mt-1"
+                      >
+                        <option value="lab">
+                          {tr("CIELAB ΔE (Wahrnehmungstreu)", "CIELAB ΔE (Perceptual)")}
+                        </option>
+                        <option value="chroma">
+                          {tr("Chroma (Lebendige Farbsättigung)", "Chroma (Vivid Saturation)")}
+                        </option>
+                        <option value="redmean">
+                          {tr("Redmean (Klassisch schnell)", "Redmean (Classic Fast)")}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
+                        {tr("Kontrast-Kurve", "Tone Mapping")}
+                      </label>
+                      <select
+                        value={dither.toneMappingMode ?? "scurve"}
+                        onChange={(e) =>
+                          setDither((d) => ({
+                            ...d,
+                            toneMappingMode: e.target.value as DitherSettings["toneMappingMode"],
+                          }))
+                        }
+                        className="studio-input mt-1"
+                      >
+                        <option value="scurve">
+                          {tr("S-Kurve + LAB-Dynamik (Standard)", "S-Curve + LAB Dynamic (Default)")}
+                        </option>
+                        <option value="lab-range">
+                          {tr("LAB-Dynamik (Ohne Kontrast-Kurve)", "LAB Range Only (Softer)")}
+                        </option>
+                        <option value="none">
+                          {tr("Unverändert (1:1 Helligkeit)", "Linear (None)")}
                         </option>
                       </select>
                     </div>
@@ -677,6 +750,20 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           setDither((d) => ({ ...d, snapPureColors: checked }))
                         }
                         label={tr("Akzentfarben scharf halten", "Protect Pure Accent Colors")}
+                      />
+                      <Switch
+                        checked={dither.gamutProjection ?? true}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, gamutProjection: checked }))
+                        }
+                        label={tr("Gamut-Schutz (Convex-Hull)", "Gamut Protection (Convex Hull)")}
+                      />
+                      <Switch
+                        checked={dither.protectTextAndGraphics ?? false}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, protectTextAndGraphics: checked }))
+                        }
+                        label={tr("Text & UI-Kanten schützen", "Protect Text & UI Edges")}
                       />
                     </div>
                   </div>

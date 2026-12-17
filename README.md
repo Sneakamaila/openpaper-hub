@@ -19,7 +19,7 @@
 
 OpenPaper Hub replaces cloud dependencies with a fast, self-hosted controller engineered specifically for battery-powered **paperlesspaper OpenPaper L** (`13.3"`, `1200×1600`) and **OpenPaper 7** (`7.3"`, `800×480`) picture frames running the official [Offline Firmware](https://github.com/paperlesspaper/paperlesspaper-firmware-offline).
 
-Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP NAS, Proxmox VE, Raspberry Pi, Portainer, Docker Desktop, or Unraid — and manage multiple frames, schedules, Spectra-6 calibration, and 10 built-in content modules from a responsive, bilingual (`DE` / `EN`) Web UI.
+Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP NAS, Proxmox VE, Raspberry Pi, Portainer, Docker Desktop, or Unraid — and manage multiple frames, schedules, Spectra-6 calibration, and 11 built-in content modules from a responsive, bilingual (`DE` / `EN`) Web UI.
 
 ---
 
@@ -48,13 +48,14 @@ Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP N
 - **Battery-First Firmware Gateway:**
   - **Predictive Pre-Rendering:** Renders scheduled artwork into native **4-bit top-down BMP** ahead of wakeup windows so ESP32 frames receive images in milliseconds rather than waiting through headless renders or HTTP timeouts.
   - **`HTTP 304 Not Modified` + `X-OpenPaper-Sleep-Seconds`:** Unchanged screens skip BMP transfers, flash writes, and unnecessary full E-Ink panel refreshes while dynamically pacing sleep intervals.
-  - **Quiet Hours & Battery Eco Mode:** Skips overnight wakeups completely and stretches sleep intervals automatically when battery voltage drops below configurable NiMH or Alkaline thresholds.
-  - **Multi-Module Playlist Rotation:** Rotate any selection of enabled modules sequentially or via anti-repeat shuffle with live 24-hour wakeup timeline previews and instant manual advance controls.
-- **Hardware-Calibrated Spectra-6 Imaging:**
-  - **Direct 4-Bit BMP Fast Path:** Uses calibrated 6-color Spectra-6 sRGB mapping so the offline firmware displays pixels 1:1 without lossy on-device re-dithering.
-  - **Selectable Rendering Presets:** Choose between *Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid* (protects pure solid ink black/white/red/yellow/blue/green typography while dithering embedded photos), *Text / Crisp*, and *Poster / Atkinson*, plus an interactive **E-Ink vs. Original** comparison slider.
+  - **Quiet Hours, Battery Eco Mode & 4.00 V Cutoff Alerts:** Skips overnight wakeups completely, stretches sleep intervals automatically when voltage drops below configurable NiMH or Alkaline thresholds, and flags firmware hardware cutoff (`<= 4.00 V`) in both Web UI and logs.
+  - **Configurable Button Wakeups & Multi-Module Rotation:** Rotate any selection of enabled modules sequentially or via anti-repeat shuffle, and choose per frame how physical button presses (`rotate-next`, `rerender`, `keep`) behave with automatic 10-second duplicate-GET debouncing.
+  - **Instant Quick Send (`Spontan senden`):** Drop any photo, poster, or note directly onto a frame card (or `POST /api/devices/by-slug/:slug/quick-send`) to override the schedule temporarily with automatic expiry back to normal rotation.
+- **`epdoptimize` 1.4-Grade Spectra-6 Imaging:**
+  - **Pure-TS Convex-Hull & Signed Float Diffusion Pipeline:** Projects source pixels onto the display palette's convex hull prior to error propagation, runs signed `Float64Array` serpentine dithering (`Floyd-Steinberg`, `Sierra-3`, `Atkinson`, `Stucki`, `Blue Noise 64×64`, or `Nearest`), matches colors via perceptual **CIELAB ΔE**, **Chroma**, or **Redmean**, and detects flat UI/typography regions (`protectTextAndGraphics`) to eliminate dithering grain around crisp text.
+  - **Model-Specific DKE Spectra-6 Profiles & Presets:** Uses Spyder Checkr 24 measured panel palettes for **OpenPaper L** (`DEPG1330RTE133F5HP`) and **OpenPaper 7** (`DEPG0730RTE730F0HP`), alongside *Automatic*, *Photo Calibrated*, *Photo Vivid*, *Editorial Hybrid*, *Text / Crisp*, and *Poster / Atkinson*, plus an interactive **E-Ink vs. Original** comparison slider.
 - **True-to-Hardware Studio & Multi-Frame Control:**
-  - **Realistic Frame Simulation:** Switch live previews between **OpenPaper L** (8 official frame finishes) and **OpenPaper 7** (3 solid ash wood finishes) with physical matboard proportions, cool slate panel reflectance, and glass sheen.
+  - **Realistic Frame Simulation:** Switch live previews between **OpenPaper L** (`319×395×33 mm`, 8 official finishes incl. *Natural Maple*) and **OpenPaper 7** (`180×240 mm`, 3 solid ash wood finishes) with physical matboard proportions, cool slate panel reflectance, and glass sheen.
   - **Portrait, Landscape & Auto-Rotation:** Lossless `90°` / `270°` rotation transforms plus automatic adaptation to frame orientation sensor headers.
   - **Bilingual UI & Screens (`DE` / `EN`):** Switch dashboard copy and module rendering language simultaneously, backed by a 7-day rolling diagnostic log and one-click masked JSON config backups.
 
@@ -62,7 +63,7 @@ Deploy it on **any Docker-compatible host** — Linux servers, Synology / QNAP N
 
 ## Built-in Modules
 
-OpenPaper Hub ships with **10 modular plugins** ready out of the box:
+OpenPaper Hub ships with **11 modular plugins** ready out of the box:
 
 | Module | Plugin ID | Capabilities | Credentials / Keys |
 | --- | --- | --- | --- |
@@ -76,6 +77,7 @@ OpenPaper Hub ships with **10 modular plugins** ready out of the box:
 | **Calendar (iCal / ICS)** | `calendar` | Up to 4 encrypted ICS calendar feeds rendered as Agenda, Monthly Wall, or 7-Day Week view + optional German public holidays | ICS feed URLs |
 | **Wikipedia Featured Article** | `wikipedia` | Daily featured encyclopedia article with lead photo, historical *"On This Day"* section, and QR link | None |
 | **Animal of the Day** | `animal` | Natural history plate of 60 curated species with live Wikipedia photography, habitat facts, conservation badge & trivia | None |
+| **paperlesspaper Open Integration** | `openintegration` | Runs any [paperlesspaper Open Integration](https://docs.paperlesspaper.de/) (`config.json` + `renderPage`) locally via Chromium with `postMessage` settings injection and loading markers | Manifest URL |
 
 ---
 
@@ -170,7 +172,7 @@ PUBLIC_BASE_URL=http://192.168.1.100:8765 docker compose up -d --build
 
 > **Before first flashing:** Connect your frame via USB and back up its factory certificates (`spiffs`) in the [paperlesspaper Offline Web Flasher](https://paperlesspaper.github.io/paperlesspaper-firmware-offline/) (**Firmware -> USB Cable -> Backup Certificates**) so you can restore cloud mode at any time.
 
-1. Open the Web Flasher in Chrome or Edge, press **Reset** once on your frame, click **Connect**, and flash the **Offline Firmware**.
+1. Open the Web Flasher in Chrome or Edge, press **Reset** once on your frame for normal boot (~30 s setup window) — or press **Reset twice within 3 seconds** to trigger Bluetooth setup immediately — click **Connect**, and flash the **Offline Firmware**.
 2. Enter your **Wi-Fi credentials** in the firmware's **Device** section.
 3. Configure the short gateway endpoints for Frame `1` (well within the 128-character firmware limit):
    - **Download URL:** `http://<YOUR-HOST-IP>:8765/d/1/i.bmp`
@@ -193,7 +195,7 @@ Once saved, refresh intervals, quiet hours, battery eco multipliers, rotation pl
 openpaper-hub/
 ├── packages/
 │   ├── shared/                 # Shared TypeScript types, display presets, Spectra-6 calibration, changelog, APP_VERSION
-│   ├── server/                 # Fastify API + ESP32 firmware gateway + SQLite + Scheduler + Spectra-6 pipeline + 10 plugins
+│   ├── server/                 # Fastify API + ESP32 firmware gateway + SQLite + Scheduler + Spectra-6 pipeline + 11 plugins
 │   │   ├── src/
 │   │   │   ├── db/             # SQLite schema, migrations, encrypted repository layer
 │   │   │   ├── imaging/        # Headless Chromium renderer, Floyd/Atkinson dithering & 4-bit BMP encoder

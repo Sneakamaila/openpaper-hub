@@ -1,3 +1,4 @@
+import type { AppLanguage } from "@openpaper/shared";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { detectChromePath } from "../config.js";
 
@@ -86,7 +87,10 @@ export class HtmlRenderer {
     return this.launchPromise;
   }
 
-  async withBrowserPage<T>(fn: (page: Page) => Promise<T>): Promise<T> {
+  async withBrowserPage<T>(
+    fn: (page: Page) => Promise<T>,
+    contextOpts?: { locale?: string; colorScheme?: "light" | "dark" }
+  ): Promise<T> {
     if (this.closed) {
       throw new Error("HtmlRenderer is closed");
     }
@@ -98,7 +102,8 @@ export class HtmlRenderer {
     const browser = await this.getBrowser();
     const context = await browser.newContext({
       deviceScaleFactor: 1,
-      locale: "de-DE",
+      locale: contextOpts?.locale ?? "de-DE",
+      ...(contextOpts?.colorScheme ? { colorScheme: contextOpts.colorScheme } : {}),
     });
     const page = await context.newPage();
     try {
@@ -141,6 +146,107 @@ export class HtmlRenderer {
             omitBackground: false,
           });
         });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isTransient =
+          /captureScreenshot|Protocol error|Target closed|Session closed/i.test(msg);
+        if (attempt === 0 && isTransient && !this.closed) {
+          await this.resetBrowser();
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error("Unreachable");
+  }
+
+  async renderOpenIntegrationToPng(params: {
+    renderUrl: string;
+    initPayload: Record<string, unknown>;
+    width: number;
+    height: number;
+    language: AppLanguage;
+    colorScheme: "light" | "dark";
+    timeoutMs: number;
+  }): Promise<Buffer> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await this.withBrowserPage(
+          async (page) => {
+            await page.setViewportSize({ width: params.width, height: params.height });
+            await page.goto(params.renderUrl, {
+              waitUntil: "load",
+              timeout: params.timeoutMs,
+            });
+
+            await page.evaluate((payload) => {
+              window.postMessage({ type: "INIT", cmd: "message", data: payload }, "*");
+            }, params.initPayload);
+
+            const hasLoadingMarker = await page.evaluate(() =>
+              Boolean(document.getElementById("website-has-loading-element"))
+            );
+
+            if (hasLoadingMarker) {
+              await page
+                .waitForFunction(
+                  () =>
+                    Boolean(document.getElementById("website-has-loaded")) ||
+                    !document.getElementById("website-has-loading-element"),
+                  null,
+                  { timeout: Math.max(2000, params.timeoutMs) }
+                )
+                .catch(() => undefined);
+            } else {
+              await page
+                .waitForLoadState("networkidle", {
+                  timeout: Math.min(params.timeoutMs, 4500),
+                })
+                .catch(() => undefined);
+            }
+
+            await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
+            await page
+              .evaluate(
+                () =>
+                  new Promise<void>((resolve) => {
+                    const imgs = Array.from(document.querySelectorAll("img"));
+                    if (imgs.length === 0 || imgs.every((img) => img.complete)) {
+                      resolve();
+                      return;
+                    }
+                    const timer = setTimeout(resolve, 2500);
+                    let remaining = imgs.filter((img) => !img.complete).length;
+                    const done = () => {
+                      remaining--;
+                      if (remaining <= 0) {
+                        clearTimeout(timer);
+                        resolve();
+                      }
+                    };
+                    for (const img of imgs) {
+                      if (!img.complete) {
+                        img.addEventListener("load", done, { once: true });
+                        img.addEventListener("error", done, { once: true });
+                      }
+                    }
+                  })
+              )
+              .catch(() => undefined);
+            await page.evaluate(
+              () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+            );
+            return await page.screenshot({
+              type: "png",
+              fullPage: false,
+              omitBackground: false,
+            });
+          },
+          {
+            locale: params.language === "en" ? "en-US" : "de-DE",
+            colorScheme: params.colorScheme,
+          }
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         const isTransient =

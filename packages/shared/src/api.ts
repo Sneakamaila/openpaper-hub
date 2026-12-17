@@ -11,7 +11,10 @@ import {
   type FrameColorId,
 } from "./displays.js";
 import type { PluginManifest } from "./plugin.js";
-import { DitherSettingsSchema, type DitherSettings } from "./spectra6.js";
+import { DitherPresetSchema, DitherSettingsSchema, type DitherPreset, type DitherSettings } from "./spectra6.js";
+
+export const ButtonWakeupActionSchema = z.enum(["rotate-next", "rerender", "keep"]);
+export type ButtonWakeupAction = z.infer<typeof ButtonWakeupActionSchema>;
 
 export const DeviceCreateSchema = z.object({
   slug: z
@@ -34,6 +37,7 @@ export const DeviceCreateSchema = z.object({
   defaultIntervalSec: z.number().int().min(60).max(2592000).default(3600),
   motionWakeup: z.boolean().default(false),
   autoRotation: z.boolean().default(true),
+  buttonWakeupAction: ButtonWakeupActionSchema.default("rotate-next"),
   httpAuthUser: z.string().max(64).default(""),
   httpAuthPassword: z.string().max(64).optional(),
 });
@@ -66,6 +70,23 @@ export interface DeviceActiveRotationDto {
   nextModuleName: string;
 }
 
+export interface DeviceQuickSendDto {
+  active: boolean;
+  label: string;
+  fit: "contain" | "cover";
+  preset: DitherPreset;
+  until: string | null;
+}
+
+export const QuickSendSchema = z.object({
+  imageDataBase64: z.string().min(32),
+  label: z.string().max(80).default(""),
+  fit: z.enum(["contain", "cover"]).default("contain"),
+  durationMinutes: z.number().int().min(5).max(43200).nullable().optional(),
+  ditherPreset: DitherPresetSchema.default("auto"),
+});
+export type QuickSendInput = z.infer<typeof QuickSendSchema>;
+
 export interface DeviceDto {
   id: string;
   slug: string;
@@ -84,6 +105,8 @@ export interface DeviceDto {
   defaultIntervalSec: number;
   motionWakeup: boolean;
   autoRotation: boolean;
+  buttonWakeupAction: ButtonWakeupAction;
+  quickSend: DeviceQuickSendDto | null;
   httpAuthUser: string;
   hasHttpAuthPassword: boolean;
   pinnedModuleInstanceId: string | null;
