@@ -4,7 +4,7 @@ import {
   escapeHtml,
   generateQrSvg,
   getDayOfYear,
-  truncateText,
+  truncateProse,
 } from "../utils/htmlHelpers.js";
 import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
@@ -178,9 +178,9 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
         : Promise.resolve(""),
     ]);
 
-    const bodyText = truncateText(
+    const bodyText = truncateProse(
       summaryData?.extract || displayFallbackSummary,
-      isSmall ? 185 : isLandscape ? 390 : 410
+      isSmall ? 205 : isLandscape ? 490 : 650
     );
     const iucn = getIucnMeta(entry.iucnStatus, lang);
     const plateStr = String(plateNumber).padStart(3, "0");
@@ -257,6 +257,7 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
   }
   .info-col {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;

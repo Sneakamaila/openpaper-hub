@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import type { AppLanguage } from "@openpaper/shared";
 import type { OpenPaperPlugin } from "../types.js";
-import { escapeHtml, generateQrSvg, truncateText } from "../utils/htmlHelpers.js";
+import { escapeHtml, generateQrSvg, truncateProse, truncateText } from "../utils/htmlHelpers.js";
 import { fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 import {
@@ -502,9 +502,9 @@ function renderCatalogCardHtml(params: {
   const styleName = STYLE_LABELS[stylePreset][lang];
   const noteBadge = formatRelaxationBadge(relaxedNote, isEn);
   const bodyCopy = showDescription
-    ? truncateText(
+    ? truncateProse(
         buildCuratorialSummary(artwork, isEn),
-        isSmall ? 150 : isLandscape ? 320 : 340
+        isSmall ? 160 : isLandscape ? 360 : 410
       )
     : "";
 
@@ -770,9 +770,9 @@ function renderMuseumPlaqueHtml(params: {
 
   const descText =
     hasDesc && artwork.description
-      ? truncateText(
+      ? truncateProse(
           artwork.description,
-          isSmall ? (isLandscape ? 200 : 115) : isLandscape ? 240 : 220
+          isSmall ? (isLandscape ? 210 : 125) : isLandscape ? 270 : 250
         )
       : "";
   const noteBadge = formatRelaxationBadge(relaxedNote, isEn);

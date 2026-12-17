@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { OpenPaperPlugin } from "../types.js";
-import { escapeHtml, truncateText } from "../utils/htmlHelpers.js";
+import { escapeHtml, truncateProse, truncateText } from "../utils/htmlHelpers.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 import {
   buildPlexHeaders,
@@ -205,7 +205,7 @@ function buildActivePlexHtml(params: {
       : null;
 
   const storyText = params.showTagline
-    ? item.tagline || (item.summary ? truncateText(item.summary, isSmall ? 110 : isLandscape ? 230 : 210) : "")
+    ? item.tagline || (item.summary ? truncateProse(item.summary, isSmall ? 120 : isLandscape ? 260 : 240) : "")
     : "";
 
   if (layoutStyle === "poster-fullbleed") {

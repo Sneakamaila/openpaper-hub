@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.6.2",
+    date: "2026-12-17",
+    title: {
+      de: "Intelligente Satzgrenzen-Kürzung & großzügigere Textbudgets",
+      en: "Sentence-Aware Prose Truncation & Balanced Editorial Text Budgets",
+    },
+    summary: {
+      de: "Fließtexte bei Tier des Tages, Wikipedia, Tageszeitung, Plex und Kunstgalerie brechen nicht mehr abrupt mitten im Satz ab, sondern enden sauber an vollständigen Satzgrenzen (inkl. Schutz für Abkürzungen und Daten) und nutzen verfügbaren Platz besser aus.",
+      en: "Editorial prose across Animal of the Day, Wikipedia, Newspaper, Plex, and Fine Art Gallery now truncates cleanly at complete sentence boundaries (preserving abbreviations and ordinal dates) with expanded layout budgets.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Satzbasierte Fließtext-Kürzung (truncateProse): Erkennt vollständige Sätze inkl. Schutz für Abkürzungen (z. B., Dr., Chr., u. a., e.g.) und Ordinaldaten (17. Dezember, 19. Jahrhundert) sowie Fallback auf saubere Teilsatz-Grenzen (; / –).",
+        en: "Sentence-aware truncation (truncateProse): ends at full grammatical sentences while respecting abbreviations (e.g., Dr., z. B.) and ordinal dates, falling back gracefully to independent clause boundaries.",
+      },
+      {
+        tag: "improved",
+        de: "Erweiterte Textbudgets & sauberer Rest-Schutz: Tier des Tages (bis 650 Zeichen Hochformat), Wikipedia, Zeitung, Plex und Kunstgalerie nutzen den vorhandenen Kartenplatz deutlich besser; Fallbacks schneiden lose Konjunktionen/Artikel (und…, der…) automatisch ab.",
+        en: "Expanded editorial text budgets & clean fallback stripping: enlarges prose limits across Animal, Wikipedia, Newspaper, Plex, and Art Gallery cards while stripping dangling articles or conjunctions from short headline truncations.",
+      },
+    ],
+  },
+  {
     version: "v0.6.1",
     date: "2026-12-17",
     title: {
@@ -74,30 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Modellspezifische DKE-Paletten & OpenPaper-Details: Eigene kalibrierte Panel-Profile und exakte Außenmaße für OpenPaper L (319×395 mm, „Ahorn natur“) und OpenPaper 7 (180×240 mm) sowie 4,00-V-Abschaltwarnung und 2×-Reset-Hinweis.",
         en: "Model-specific DKE palettes & hardware specs: measured Spyder Checkr palettes and exact outer dimensions for OpenPaper L (319×395 mm, Natural Maple) and OpenPaper 7 (180×240 mm), plus 4.00 V cutoff alerts and 2× Reset setup tip.",
-      },
-    ],
-  },
-  {
-    version: "v0.5.2",
-    date: "2026-12-17",
-    title: {
-      de: "Quellenabhängiges Stil- & Themen-Dropdown in der Kunstgalerie",
-      en: "Source-Adaptive Style & Theme Selector in Fine Art Gallery",
-    },
-    summary: {
-      de: "Das Auswahlfeld unterhalb der Kunst-Quelle passt Beschriftung und Optionen jetzt automatisch an Kuratierte Ausstellungen, Pexels/Unsplash-Fotokunst, Openverse CC0 oder offene Museen an.",
-      en: "The style selector in the Fine Art Gallery now dynamically adapts its label, description, and options to match Curated Exhibitions, Pexels/Unsplash photography, Openverse CC0, or open museum APIs.",
-    },
-    highlights: [
-      {
-        tag: "improved",
-        de: "Kontextabhängiges Stil-Dropdown: Zeigt bei Pexels & Unsplash passende Foto-/Design-Themen, bei Openverse geprüfte CC0-Suchthemen, bei Museen historische Stilrichtungen (Barock, Romantik, Renaissance, Impressionismus) und bei kuratierten Sammlungen die 6 handverlesenen Ausstellungen.",
-        en: "Context-aware dropdown variants: displays curated collections for curated mode, photography/architecture themes for Pexels & Unsplash, CC0 search themes for Openverse, and historical movements/periods for museum sources.",
-      },
-      {
-        tag: "fix",
-        de: "Automatische Konfig-Übernahme beim Quellenwechsel: Beim Umschalten der Kunst-Quelle ordnet das Dashboard den bisherigen Stil nahtlos der passendsten Kategorie zu, und der Server behält quellspezifische Stile beim Speichern unverändert bei.",
-        en: "Seamless value reconciliation & persistence fix: switching art sources automatically maps compatible themes across variants and preserves non-curated presets on save.",
       },
     ],
   },

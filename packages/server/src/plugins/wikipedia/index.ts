@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { OpenPaperPlugin } from "../types.js";
-import { escapeHtml, generateQrSvg, truncateText } from "../utils/htmlHelpers.js";
+import { escapeHtml, generateQrSvg, truncateProse } from "../utils/htmlHelpers.js";
 import { cachedPluginData, fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 
@@ -156,7 +156,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
 
     const onThisDayItems = (featured.onthisday ?? [])
       .filter((e) => typeof e.year === "number" && Boolean(e.text))
-      .slice(0, isLandscape ? 3 : 6);
+      .slice(0, isLandscape ? 3 : 5);
 
     const dateReadable = new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-US", {
       timeZone: ctx.timezone,
@@ -171,7 +171,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
       month: "long",
     }).format(now);
 
-    const trimmedExtract = truncateText(extract, isSmall ? 230 : isLandscape ? 580 : 690);
+    const trimmedExtract = truncateProse(extract, isSmall ? 240 : isLandscape ? 580 : 720);
     const firstChar = trimmedExtract.slice(0, 1);
     const restExtract = trimmedExtract.slice(1);
 
@@ -383,7 +383,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
                         .map(
                           (item) => `<div class="otd-row">
                             <span class="otd-year">${item.year}</span>
-                            <span>${escapeHtml(truncateText(item.text ?? "", 135))}</span>
+                            <span>${escapeHtml(truncateProse(item.text ?? "", 180))}</span>
                           </div>`
                         )
                         .join("")}
@@ -420,7 +420,7 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
                       .map(
                         (item) => `<div class="otd-row">
                           <span class="otd-year">${item.year}</span>
-                          <span>${escapeHtml(truncateText(item.text ?? "", 165))}</span>
+                          <span>${escapeHtml(truncateProse(item.text ?? "", 235))}</span>
                         </div>`
                       )
                       .join("")}

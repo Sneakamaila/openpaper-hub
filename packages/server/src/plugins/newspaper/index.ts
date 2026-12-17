@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AppLanguage } from "@openpaper/shared";
 import type { OpenPaperPlugin } from "../types.js";
-import { escapeHtml, getIsoWeekNumber, truncateText } from "../utils/htmlHelpers.js";
+import { escapeHtml, getIsoWeekNumber, truncateProse, truncateText } from "../utils/htmlHelpers.js";
 import { cachedPluginData, fetchTextWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 import { parseRssOrAtomFeed, type RssItem } from "../utils/rssParser.js";
@@ -495,7 +495,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
             <div>
               <div class="kicker">${isEn ? "Top Story" : "Titelthema"} · ${escapeHtml(lead.source)}</div>
               <h1>${escapeHtml(truncateText(lead.title, 110))}</h1>
-              <p>${escapeHtml(truncateText(lead.description || lead.title, isLandscape ? 300 : 340))}</p>
+              <p>${escapeHtml(truncateProse(lead.description || lead.title, isLandscape ? 340 : 390))}</p>
               <div class="lead-meta">${
                 formatPubTime(lead, ctx.timezone, lang)
                   ? isEn
@@ -527,7 +527,7 @@ export const newspaperPlugin: OpenPaperPlugin<NewspaperConfig> = {
                 : ""
             }</div>
             <h2>${escapeHtml(truncateText(item.title, 95))}</h2>
-            <p>${escapeHtml(truncateText(item.description, isLandscape ? 185 : 220))}</p>
+            <p>${escapeHtml(truncateProse(item.description, isLandscape ? 210 : 260))}</p>
           </article>`
         )
         .join("")}
