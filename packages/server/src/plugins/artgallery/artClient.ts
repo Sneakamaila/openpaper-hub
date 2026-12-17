@@ -284,7 +284,7 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     vamQuery: "ukiyo-e",
     vamObjectType: "Woodblock print",
     cmaQueries: ["woodblock", "landscape"],
-    openverseQueries: ["japanese woodblock", "modern poster"],
+    openverseQueries: ["japanese woodblock"],
     photoQuery: "minimalist japanese architecture torii lantern art",
   },
   "botanical-minimal": {
@@ -297,7 +297,7 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     vamObjectType: "Watercolour",
     cmaQueries: ["flowers", "landscape"],
     cmaType: "Painting",
-    openverseQueries: ["botanical art print", "abstract painting modern art"],
+    openverseQueries: ["botanical art print"],
     photoQuery: "minimalist botanical leaf plant fine art studio",
   },
   "impressionism-classics": {
@@ -340,7 +340,7 @@ export const STYLE_PROFILES: Record<ArtStylePreset, StyleProfile> = {
     cmaType: "Painting",
     cmaAfterYear: 1900,
     openverseQueries: ["abstract painting modern art", "kandinsky"],
-    photoQuery: "contemporary abstract painting vibrant",
+    photoQuery: "vibrant abstract art texture color",
   },
   "midcentury-minimal": {
     metQuery: "minimalist OR color field OR constructivist",

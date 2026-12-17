@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.5.2",
+    date: "2026-12-17",
+    title: {
+      de: "Quellenabhängiges Stil- & Themen-Dropdown in der Kunstgalerie",
+      en: "Source-Adaptive Style & Theme Selector in Fine Art Gallery",
+    },
+    summary: {
+      de: "Das Auswahlfeld unterhalb der Kunst-Quelle passt Beschriftung und Optionen jetzt automatisch an Kuratierte Ausstellungen, Pexels/Unsplash-Fotokunst, Openverse CC0 oder offene Museen an.",
+      en: "The style selector in the Fine Art Gallery now dynamically adapts its label, description, and options to match Curated Exhibitions, Pexels/Unsplash photography, Openverse CC0, or open museum APIs.",
+    },
+    highlights: [
+      {
+        tag: "improved",
+        de: "Kontextabhängiges Stil-Dropdown: Zeigt bei Pexels & Unsplash passende Foto-/Design-Themen, bei Openverse geprüfte CC0-Suchthemen, bei Museen historische Stilrichtungen (Barock, Romantik, Renaissance, Impressionismus) und bei kuratierten Sammlungen die 6 handverlesenen Ausstellungen.",
+        en: "Context-aware dropdown variants: displays curated collections for curated mode, photography/architecture themes for Pexels & Unsplash, CC0 search themes for Openverse, and historical movements/periods for museum sources.",
+      },
+      {
+        tag: "fix",
+        de: "Automatische Konfig-Übernahme beim Quellenwechsel: Beim Umschalten der Kunst-Quelle ordnet das Dashboard den bisherigen Stil nahtlos der passendsten Kategorie zu, und der Server behält quellspezifische Stile beim Speichern unverändert bei.",
+        en: "Seamless value reconciliation & persistence fix: switching art sources automatically maps compatible themes across variants and preserves non-curated presets on save.",
+      },
+    ],
+  },
+  {
     version: "v0.5.1",
     date: "2026-12-17",
     title: {
@@ -69,30 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Anti-„Rahmen-im-Rahmen“-Schutz & Randlos-Standard: Erkennt abfotografierte Zierrahmen vor dunklem Samt-Hintergrund per Randpixel- und Metadatenanalyse (auch Miniaturen, Vasen & Clipart), weicht auf den nächsten sauberen Treffer aus und nutzt standardmäßig die randlose Vollbild-Darstellung.",
         en: "Anti-“Frame-in-a-Frame” quality gate & borderless default: automatically detects photographed frames against dark studio backdrops as well as miniatures, decorative objects & clipart, skipping cleanly to the next candidate.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.9",
-    date: "2026-12-17",
-    title: {
-      de: "Automatische Wiederherstellung nach Rahmen-Downloadfehlern & Batteriewechseln",
-      en: "Automatic Recovery After Frame Download Errors & Battery Swaps",
-    },
-    summary: {
-      de: "Der Bild-Gateway-Endpunkt /d/:slug/i.bmp sendet ab sofort immer einen gültigen Last-Modified-Header zusammen mit dem ETag, um einen Cache-Deadlock in der OpenPaper Offline-Firmware (v0.1.41) dauerhaft zu beheben.",
-      en: "The image gateway endpoint /d/:slug/i.bmp now always sends a valid Last-Modified header alongside ETag to eliminate a cache-skip deadlock in the OpenPaper offline firmware (v0.1.41).",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Behebung des „Picture download failed“-Stillstands: Nach einem früheren Ladefehler oder Batteriewechsel löscht die Firmware ihr EEPROM-ETag-Feld. Ohne Last-Modified-Header wertete die Firmware den Vergleich als ‚unverändert‘ und lud das Bild nicht mehr herunter — jetzt erholt sich der Rahmen automatisch beim nächsten Aufwachen.",
-        en: "Fixes permanent 'Picture download failed' lockups: after any prior error or battery swap, firmware v0.1.41 clears its EEPROM validator and mistakenly treated an omitted Last-Modified header as a match. Emitting Last-Modified unblocks affected frames on the next wakeup.",
-      },
-      {
-        tag: "improved",
-        de: "Vollständige 304-Cache- & Telemetrie-Kompatibilität: Unveränderte Aufrufe beantworten Anfragen weiterhin sparsam per If-None-Match (HTTP 304) inklusive konsistenter Header auch in der Abruf-Simulation.",
-        en: "Full 304 cache & telemetry parity: unchanged wakeups still short-circuit via If-None-Match (HTTP 304) with consistent headers across live gateway responses and wakeup simulations.",
       },
     ],
   },

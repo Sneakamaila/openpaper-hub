@@ -25,6 +25,18 @@ export interface PluginFieldCondition {
   notIn?: unknown[];
 }
 
+export interface PluginFieldVariant {
+  id: string;
+  when: PluginFieldCondition[];
+  label?: string;
+  description?: string;
+  placeholder?: string;
+  defaultValue?: unknown;
+  options?: PluginFieldOption[];
+  /** Optional mapping from an option value in another variant to the closest option value in this variant */
+  valueMap?: Record<string, string>;
+}
+
 export interface PluginFieldGroup {
   id: string;
   label: string;
@@ -51,6 +63,7 @@ export interface PluginFieldSchema {
   group?: string;
   width?: "full" | "half";
   visibleWhen?: PluginFieldCondition[];
+  variants?: PluginFieldVariant[];
 }
 
 export interface PluginManifest {

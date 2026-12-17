@@ -55,13 +55,38 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(deManifest!.groups?.length).toBe(4);
     expect(enManifest!.groups?.length).toBe(4);
 
-    // Ensure every field label and select option translated cleanly
+    // Ensure every field label, select option, and conditional variant translated cleanly
     for (const f of enManifest!.fields) {
       expect(f.label.length).toBeGreaterThan(2);
       if (f.options) {
         for (const opt of f.options) {
           expect(opt.label.length).toBeGreaterThan(1);
         }
+      }
+    }
+
+    const deStyleField = deManifest!.fields.find((f) => f.key === "stylePreset")!;
+    const enStyleField = enManifest!.fields.find((f) => f.key === "stylePreset")!;
+    expect(deStyleField.variants?.map((v) => v.id)).toEqual([
+      "curated",
+      "photo",
+      "openverse",
+      "museums",
+    ]);
+    expect(enStyleField.variants?.map((v) => v.id)).toEqual([
+      "curated",
+      "photo",
+      "openverse",
+      "museums",
+    ]);
+    for (const deVar of deStyleField.variants ?? []) {
+      const enVar = enStyleField.variants!.find((v) => v.id === deVar.id)!;
+      expect(deVar.label).toBeTruthy();
+      expect(enVar.label).toBeTruthy();
+      expect(enVar.label).not.toBe(deVar.label);
+      const validValues = new Set((deVar.options ?? []).map((o) => o.value));
+      for (const target of Object.values(deVar.valueMap ?? {})) {
+        expect(validValues.has(target)).toBe(true);
       }
     }
 
@@ -92,6 +117,34 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(legacyMix.source).toBe("curated-plus-live");
     expect(legacyMix.stylePreset).toBe("posters-graphic");
     expect(legacyMix.layoutStyle).toBe("museum-plaque");
+
+    // Preserve source-specific presets for Pexels, Unsplash, Openverse & open museums
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "pexels", stylePreset: "contemporary-photo" })
+        .stylePreset
+    ).toBe("contemporary-photo");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "pexels", stylePreset: "maritime-nature" })
+        .stylePreset
+    ).toBe("maritime-nature");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "pexels", stylePreset: "street-pop" }).stylePreset
+    ).toBe("street-pop");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "unsplash", stylePreset: "modern-abstract" })
+        .stylePreset
+    ).toBe("modern-abstract");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "openverse", stylePreset: "contemporary-photo" })
+        .stylePreset
+    ).toBe("contemporary-photo");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "museums", stylePreset: "baroque-dutch" })
+        .stylePreset
+    ).toBe("baroque-dutch");
+    expect(
+      ArtGalleryConfigSchema.parse({ source: "museums", stylePreset: "all" }).stylePreset
+    ).toBe("all");
 
     const legacyMet = ArtGalleryConfigSchema.parse({
       source: "met",

@@ -1,11 +1,19 @@
 import type { AppLanguage, PluginFieldSchema, PluginManifest } from "@openpaper/shared";
 
+interface FieldVariantI18n {
+  label?: string;
+  description?: string;
+  placeholder?: string;
+  options?: Record<string, string>;
+}
+
 interface FieldI18n {
   label?: string;
   description?: string;
   placeholder?: string;
   defaultValue?: unknown;
   options?: Record<string, string>;
+  variants?: Record<string, FieldVariantI18n>;
 }
 
 interface GroupI18n {
@@ -137,6 +145,8 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       },
       stylePreset: {
         label: "Exhibition Collection",
+        description:
+          "Selects one of 6 hand-curated collections or the full exhibition mix.",
         options: {
           "modern-curated": "Curated Modern (All Exhibition Highlights)",
           "modern-masters": "Modern Masters (Kandinsky, Mondrian, Klee, Klimt, af Klint)",
@@ -145,6 +155,66 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
           "japanese-prints": "Japanese Woodblock Prints (Hasui, Koson, Hokusai, Hiroshige)",
           "botanical-minimal": "Botanical Plates & Ernst Haeckel",
           "impressionism-classics": "Impressionism & Classics (Van Gogh, Monet, Rousseau, Munch)",
+        },
+        variants: {
+          curated: {
+            label: "Exhibition Collection",
+            description:
+              "Selects one of 6 hand-curated collections or the full exhibition mix.",
+            options: {
+              "modern-curated": "Curated Modern (All Exhibition Highlights)",
+              "modern-masters": "Modern Masters (Kandinsky, Mondrian, Klee, Klimt, af Klint)",
+              "posters-graphic": "Exhibition Posters & Prints (1960s, WPA, Mucha, Paris)",
+              "contemporary-modern": "Contemporary Abstract Art & Minimal Architecture",
+              "japanese-prints": "Japanese Woodblock Prints (Hasui, Koson, Hokusai, Hiroshige)",
+              "botanical-minimal": "Botanical Plates & Ernst Haeckel",
+              "impressionism-classics":
+                "Impressionism & Classics (Van Gogh, Monet, Rousseau, Munch)",
+            },
+          },
+          photo: {
+            label: "Photo & Design Theme",
+            description:
+              "Controls the search topic on Pexels & Unsplash (overridden if Keyword Filter is filled).",
+            options: {
+              "modern-curated": "Modern Mix (Architecture & Abstract Art)",
+              "contemporary-photo": "Minimalist Architecture & Geometry",
+              "modern-abstract": "Abstract Color & Textures",
+              "maritime-nature": "Landscape, Ocean & Nature",
+              "botanical-minimal": "Botanical & Minimal Plants",
+              "japanese-prints": "Japanese Aesthetics & Minimalism",
+              "street-pop": "Street Art, Murals & Pop Graphic",
+            },
+          },
+          openverse: {
+            label: "Search Theme (CC0)",
+            description:
+              "Chooses verified CC0 search queries on Openverse (Rawpixel & StockSnap).",
+            options: {
+              "modern-curated": "Modern CC0 Mix (Abstract, Posters, Architecture)",
+              "modern-abstract": "Abstract Modern & Painting",
+              "posters-graphic": "Vintage, Bauhaus & Graphic Posters",
+              "contemporary-photo": "Minimalist Architecture",
+              "japanese-prints": "Japanese Woodblock Prints",
+              "botanical-minimal": "Botanical Prints & Flora",
+            },
+          },
+          museums: {
+            label: "Style / Movement",
+            description: "Filters open museum collections by artistic movement and period.",
+            options: {
+              "modern-curated": "Modern & Highlights (Curated)",
+              "modern-abstract": "Modern & Abstract Art (1900+)",
+              "posters-graphic": "Posters, Art Deco & Graphic Design",
+              impressionism: "Impressionism (1860–1920)",
+              "japanese-prints": "Japanese Woodblock Prints (Ukiyo-e)",
+              "botanical-minimal": "Botanical, Flowers & Still Life",
+              "baroque-dutch": "Dutch Masters & Baroque (1590–1720)",
+              romanticism: "Romanticism & Landscape Painting",
+              renaissance: "Renaissance (1400–1600)",
+              all: "All Periods & Styles",
+            },
+          },
         },
       },
       selectionMode: {
@@ -189,11 +259,25 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
         placeholder: "e.g. Kandinsky, Mondrian, Klee, Mucha, Hasui, Haeckel",
         description:
           "Separate multiple artist names with commas. Leave blank for the full collection.",
+        variants: {
+          museums: {
+            placeholder: "e.g. Monet, Van Gogh, Vermeer, Rembrandt, Hokusai",
+            description:
+              "Separate multiple artist names with commas. Filters open museum collections.",
+          },
+        },
       },
       searchQuery: {
         label: "Subject / Keyword Filter (optional)",
         placeholder: "e.g. minimalist architecture, poster, ocean, yellowstone",
         description: "Filters curated titles/descriptions or serves as a live search keyword.",
+        variants: {
+          photo: {
+            placeholder: "e.g. minimalist architecture, colorful abstract, ocean",
+            description:
+              "Free English search query (overrides the selected Photo & Design Theme above).",
+          },
+        },
       },
       studioBorderFilter: {
         label: "Anti-“Frame-in-a-Frame” Filter Active",
@@ -491,6 +575,20 @@ export function localizeManifest(manifest: PluginManifest, lang: AppLanguage): P
         ...opt,
         label: fSpec.options?.[opt.value] ?? opt.label,
       })),
+      variants: field.variants?.map((variant) => {
+        const vSpec = fSpec.variants?.[variant.id];
+        if (!vSpec) return variant;
+        return {
+          ...variant,
+          label: vSpec.label ?? variant.label,
+          description: vSpec.description ?? variant.description,
+          placeholder: vSpec.placeholder ?? variant.placeholder,
+          options: variant.options?.map((opt) => ({
+            ...opt,
+            label: vSpec.options?.[opt.value] ?? opt.label,
+          })),
+        };
+      }),
     };
   });
 

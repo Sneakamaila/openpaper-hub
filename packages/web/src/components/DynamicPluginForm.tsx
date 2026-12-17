@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
-import type { PluginFieldGroup, PluginFieldSchema } from "@openpaper/shared";
+import type {
+  PluginFieldCondition,
+  PluginFieldGroup,
+  PluginFieldSchema,
+  PluginFieldVariant,
+} from "@openpaper/shared";
 import { useI18n } from "../i18n";
 import { Switch } from "./ui";
 
@@ -13,13 +18,13 @@ interface DynamicPluginFormProps {
   resetKey?: string;
 }
 
-function isFieldVisible(
-  field: PluginFieldSchema,
+function matchesConditions(
+  conditions: PluginFieldCondition[] | undefined,
   values: Record<string, unknown>,
   fieldMap: Map<string, PluginFieldSchema>
 ): boolean {
-  if (!field.visibleWhen || field.visibleWhen.length === 0) return true;
-  return field.visibleWhen.every((cond) => {
+  if (!conditions || conditions.length === 0) return true;
+  return conditions.every((cond) => {
     const targetField = fieldMap.get(cond.field);
     const current = values[cond.field] ?? targetField?.defaultValue;
     if (cond.equals !== undefined && current !== cond.equals) return false;
@@ -28,6 +33,61 @@ function isFieldVisible(
     if (cond.notIn !== undefined && cond.notIn.includes(current)) return false;
     return true;
   });
+}
+
+function isFieldVisible(
+  field: PluginFieldSchema,
+  values: Record<string, unknown>,
+  fieldMap: Map<string, PluginFieldSchema>
+): boolean {
+  return matchesConditions(field.visibleWhen, values, fieldMap);
+}
+
+function resolveFieldVariant(
+  field: PluginFieldSchema,
+  values: Record<string, unknown>,
+  fieldMap: Map<string, PluginFieldSchema>
+): { resolved: PluginFieldSchema; activeVariant?: PluginFieldVariant } {
+  if (!field.variants || field.variants.length === 0) {
+    return { resolved: field };
+  }
+  const activeVariant = field.variants.find((v) =>
+    matchesConditions(v.when, values, fieldMap)
+  );
+  if (!activeVariant) {
+    return { resolved: field };
+  }
+  return {
+    resolved: {
+      ...field,
+      label: activeVariant.label ?? field.label,
+      description: activeVariant.description ?? field.description,
+      placeholder: activeVariant.placeholder ?? field.placeholder,
+      defaultValue:
+        activeVariant.defaultValue !== undefined ? activeVariant.defaultValue : field.defaultValue,
+      options: activeVariant.options ?? field.options,
+    },
+    activeVariant,
+  };
+}
+
+function getValidSelectValue(
+  resolved: PluginFieldSchema,
+  activeVariant: PluginFieldVariant | undefined,
+  rawVal: unknown
+): string {
+  const options = resolved.options;
+  const rawStr = rawVal === undefined || rawVal === null ? "" : String(rawVal);
+  if (!options || options.length === 0) return rawStr;
+  if (options.some((o) => o.value === rawStr)) return rawStr;
+  const mapped = activeVariant?.valueMap?.[rawStr];
+  if (mapped && options.some((o) => o.value === mapped)) return mapped;
+  const defStr =
+    resolved.defaultValue === undefined || resolved.defaultValue === null
+      ? ""
+      : String(resolved.defaultValue);
+  if (defStr && options.some((o) => o.value === defStr)) return defStr;
+  return options[0]!.value;
 }
 
 function isFieldPopulated(
@@ -66,6 +126,8 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [draftNumbers, setDraftNumbers] = useState<Record<string, string>>({});
 
+  const fieldMap = new Map(fields.map((f) => [f.key, f]));
+
   useEffect(() => {
     const nextOpen: Record<string, boolean> = {};
     for (const g of groups ?? []) {
@@ -78,21 +140,56 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
     setDraftNumbers({});
   }, [resetKey]);
 
-  const fieldMap = new Map(fields.map((f) => [f.key, f]));
+  useEffect(() => {
+    for (const f of fields) {
+      if (f.type !== "select" || !f.variants || f.variants.length === 0) continue;
+      if (!isFieldVisible(f, values, fieldMap)) continue;
+      const rawVal = values[f.key];
+      if (rawVal === undefined || rawVal === null) continue;
+      const currStr = String(rawVal);
+      const { resolved, activeVariant } = resolveFieldVariant(f, values, fieldMap);
+      if (!resolved.options || resolved.options.length === 0) continue;
+      if (!resolved.options.some((o) => o.value === currStr)) {
+        const reconciled = getValidSelectValue(resolved, activeVariant, currStr);
+        if (reconciled !== currStr) {
+          onChange(f.key, reconciled);
+        }
+      }
+    }
+  }, [fields, values, resetKey]);
+
+  const handleFieldChange = (changedKey: string, nextValue: unknown) => {
+    onChange(changedKey, nextValue);
+    const nextValues = { ...values, [changedKey]: nextValue };
+    for (const f of fields) {
+      if (f.key === changedKey || f.type !== "select" || !f.variants || f.variants.length === 0) {
+        continue;
+      }
+      if (!isFieldVisible(f, nextValues, fieldMap)) continue;
+      const { resolved, activeVariant } = resolveFieldVariant(f, nextValues, fieldMap);
+      const curr = String(nextValues[f.key] ?? resolved.defaultValue ?? "");
+      const reconciled = getValidSelectValue(resolved, activeVariant, curr);
+      if (reconciled !== curr) {
+        onChange(f.key, reconciled);
+      }
+    }
+  };
+
   const visibleFields = fields.filter((f) => isFieldVisible(f, values, fieldMap));
 
   const renderField = (field: PluginFieldSchema, insideGroup: boolean) => {
-    const val = values[field.key] ?? field.defaultValue ?? "";
+    const { resolved, activeVariant } = resolveFieldVariant(field, values, fieldMap);
+    const val = values[resolved.key] ?? resolved.defaultValue ?? "";
     const spanClass = insideGroup
-      ? field.width === "half"
+      ? resolved.width === "half"
         ? "sm:col-span-1"
         : "sm:col-span-2"
       : "";
 
-    if (field.type === "boolean") {
+    if (resolved.type === "boolean") {
       return (
         <div
-          key={field.key}
+          key={resolved.key}
           className={
             insideGroup
               ? `${spanClass} flex h-full items-center rounded-xl border border-stone-200/80 bg-white px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-[#0d1016]/70`
@@ -102,57 +199,60 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
           <div className="w-full">
             <Switch
               checked={Boolean(val)}
-              onChange={(checked) => onChange(field.key, checked)}
-              label={field.label}
-              description={field.description}
+              onChange={(checked) => handleFieldChange(resolved.key, checked)}
+              label={resolved.label}
+              description={resolved.description}
             />
           </div>
         </div>
       );
     }
 
-    if (field.type === "select") {
+    if (resolved.type === "select") {
+      const selectValue = getValidSelectValue(resolved, activeVariant, val);
       return (
-        <div key={field.key} className={spanClass}>
+        <div key={resolved.key} className={spanClass}>
           <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-            {field.label}
+            {resolved.label}
           </label>
           <select
-            value={String(val)}
-            onChange={(e) => onChange(field.key, e.target.value)}
+            value={selectValue}
+            onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
             className="studio-input mt-1.5"
           >
-            {field.options?.map((opt) => (
+            {resolved.options?.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}
           </select>
-          {field.description && (
-            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+          {resolved.description && (
+            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+              {resolved.description}
+            </p>
           )}
         </div>
       );
     }
 
-    if (field.type === "folder") {
+    if (resolved.type === "folder") {
       return (
-        <div key={field.key} className={spanClass}>
+        <div key={resolved.key} className={spanClass}>
           <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-            {field.label}
+            {resolved.label}
           </label>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={String(val)}
-              onChange={(e) => onChange(field.key, e.target.value)}
-              placeholder={field.placeholder ?? ""}
+              onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
+              placeholder={resolved.placeholder ?? ""}
               className="studio-input min-w-0 flex-1"
             />
             {mediaFolders.length > 0 && (
               <select
                 value=""
-                onChange={(e) => onChange(field.key, e.target.value)}
+                onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
                 aria-label={tr("Ordner aus /media wählen", "Choose folder from /media")}
                 className="studio-input w-full sm:max-w-[200px]"
               >
@@ -167,94 +267,102 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
               </select>
             )}
           </div>
-          {field.description && (
-            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+          {resolved.description && (
+            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+              {resolved.description}
+            </p>
           )}
         </div>
       );
     }
 
-    if (field.type === "number") {
+    if (resolved.type === "number") {
       const displayVal =
-        draftNumbers[field.key] !== undefined
-          ? draftNumbers[field.key]
+        draftNumbers[resolved.key] !== undefined
+          ? draftNumbers[resolved.key]
           : val === "" || val === undefined || val === null
             ? ""
             : String(Number(val));
       return (
-        <div key={field.key} className={spanClass}>
+        <div key={resolved.key} className={spanClass}>
           <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-            {field.label}
+            {resolved.label}
           </label>
           <input
             type="number"
-            min={field.min}
-            max={field.max}
-            step={field.step ?? 1}
+            min={resolved.min}
+            max={resolved.max}
+            step={resolved.step ?? 1}
             value={displayVal}
             onChange={(e) => {
               const raw = e.target.value;
-              setDraftNumbers((prev) => ({ ...prev, [field.key]: raw }));
+              setDraftNumbers((prev) => ({ ...prev, [resolved.key]: raw }));
               if (raw.trim() === "") return;
               const num = Number(raw);
-              if (Number.isFinite(num)) onChange(field.key, num);
+              if (Number.isFinite(num)) handleFieldChange(resolved.key, num);
             }}
             onBlur={() => {
-              const raw = draftNumbers[field.key];
+              const raw = draftNumbers[resolved.key];
               if (raw !== undefined && raw.trim() === "") {
                 const fallback =
-                  typeof field.defaultValue === "number" ? field.defaultValue : (field.min ?? 0);
-                onChange(field.key, fallback);
+                  typeof resolved.defaultValue === "number"
+                    ? resolved.defaultValue
+                    : (resolved.min ?? 0);
+                handleFieldChange(resolved.key, fallback);
               }
               setDraftNumbers((prev) => {
-                if (!(field.key in prev)) return prev;
+                if (!(resolved.key in prev)) return prev;
                 const next = { ...prev };
-                delete next[field.key];
+                delete next[resolved.key];
                 return next;
               });
             }}
             className="studio-input mt-1.5"
           />
-          {field.description && (
-            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+          {resolved.description && (
+            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+              {resolved.description}
+            </p>
           )}
         </div>
       );
     }
 
-    if (field.type === "textarea") {
+    if (resolved.type === "textarea") {
       return (
-        <div key={field.key} className={spanClass}>
+        <div key={resolved.key} className={spanClass}>
           <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-            {field.label}
+            {resolved.label}
           </label>
           <textarea
             rows={3}
             value={String(val)}
-            onChange={(e) => onChange(field.key, e.target.value)}
-            placeholder={field.placeholder}
+            onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
+            placeholder={resolved.placeholder}
             className="studio-input mt-1.5"
           />
-          {field.description && (
-            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+          {resolved.description && (
+            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+              {resolved.description}
+            </p>
           )}
         </div>
       );
     }
 
-    if (field.type === "secret") {
-      const isShown = Boolean(revealedSecrets[field.key]);
+    if (resolved.type === "secret") {
+      const isShown = Boolean(revealedSecrets[resolved.key]);
       return (
-        <div key={field.key} className={spanClass}>
+        <div key={resolved.key} className={spanClass}>
           <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-            {field.label}
+            {resolved.label}
           </label>
           <div className="relative mt-1.5 flex items-center">
             <input
               type={isShown ? "text" : "password"}
               value={String(val)}
-              onChange={(e) => onChange(field.key, e.target.value)}
-              placeholder={field.placeholder}
+              onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
+              placeholder={resolved.placeholder}
               className="studio-input pr-10 font-mono text-xs"
             />
             <button
@@ -262,7 +370,7 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
               onClick={() =>
                 setRevealedSecrets((prev) => ({
                   ...prev,
-                  [field.key]: !prev[field.key],
+                  [resolved.key]: !prev[resolved.key],
                 }))
               }
               aria-label={isShown ? tr("Verbergen", "Hide") : tr("Anzeigen", "Show")}
@@ -271,27 +379,31 @@ export const DynamicPluginForm: React.FC<DynamicPluginFormProps> = ({
               {isShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
-          {field.description && (
-            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+          {resolved.description && (
+            <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+              {resolved.description}
+            </p>
           )}
         </div>
       );
     }
 
     return (
-      <div key={field.key} className={spanClass}>
+      <div key={resolved.key} className={spanClass}>
         <label className="block text-xs font-semibold text-stone-700 dark:text-zinc-300">
-          {field.label}
+          {resolved.label}
         </label>
         <input
           type="text"
           value={String(val)}
-          onChange={(e) => onChange(field.key, e.target.value)}
-          placeholder={field.placeholder}
+          onChange={(e) => handleFieldChange(resolved.key, e.target.value)}
+          placeholder={resolved.placeholder}
           className="studio-input mt-1.5"
         />
-        {field.description && (
-          <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">{field.description}</p>
+        {resolved.description && (
+          <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">
+            {resolved.description}
+          </p>
         )}
       </div>
     );

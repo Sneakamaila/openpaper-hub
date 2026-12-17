@@ -15,7 +15,7 @@ import {
 } from "./artClient.js";
 import { hasDarkMuseumStudioBackdrop } from "./imageQuality.js";
 
-const MUSEUM_ONLY_SOURCES = new Set(["museums", "cma", "met", "rijksmuseum", "vam"]);
+const CURATED_SOURCES = new Set(["curated", "curated-plus-live"]);
 
 function preprocessLegacyArtConfig(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== "object") return {};
@@ -24,7 +24,7 @@ function preprocessLegacyArtConfig(raw: unknown): Record<string, unknown> {
   if (typeof obj.source === "string") {
     obj.source = normalizedSource;
   }
-  if (typeof obj.stylePreset === "string" && !MUSEUM_ONLY_SOURCES.has(normalizedSource)) {
+  if (typeof obj.stylePreset === "string" && CURATED_SOURCES.has(normalizedSource)) {
     obj.stylePreset = resolveCuratedCollection(obj.stylePreset as ArtStylePreset);
   }
   return obj;
@@ -1145,6 +1145,8 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       {
         key: "stylePreset",
         label: "Ausstellungs-Kollektion",
+        description:
+          "Wählt eine der 6 handkuratierten Sammlungen oder den kompletten Ausstellungs-Mix.",
         type: "select",
         group: "collection",
         width: "half",
@@ -1174,6 +1176,236 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
           {
             value: "impressionism-classics",
             label: "Impressionismus & Klassiker (Van Gogh, Monet, Rousseau, Munch)",
+          },
+        ],
+        variants: [
+          {
+            id: "curated",
+            when: [{ field: "source", in: ["curated", "curated-plus-live"] }],
+            label: "Ausstellungs-Kollektion",
+            description:
+              "Wählt eine der 6 handkuratierten Sammlungen oder den kompletten Ausstellungs-Mix.",
+            defaultValue: "modern-curated",
+            options: [
+              {
+                value: "modern-curated",
+                label: "Kuratiert Modern (Alle Ausstellungs-Highlights)",
+              },
+              {
+                value: "modern-masters",
+                label: "Klassische Moderne (Kandinsky, Mondrian, Klee, Klimt, af Klint)",
+              },
+              {
+                value: "posters-graphic",
+                label: "Design-Plakate & Grafik (1960er, WPA, Mucha, Paris)",
+              },
+              {
+                value: "contemporary-modern",
+                label: "Zeitgenössische Abstraktion & Minimal-Architektur",
+              },
+              {
+                value: "japanese-prints",
+                label: "Japanische Farbholzschnitte (Hasui, Koson, Hokusai, Hiroshige)",
+              },
+              {
+                value: "botanical-minimal",
+                label: "Botanische Tafeln & Ernst Haeckel",
+              },
+              {
+                value: "impressionism-classics",
+                label: "Impressionismus & Klassiker (Van Gogh, Monet, Rousseau, Munch)",
+              },
+            ],
+            valueMap: {
+              "modern-abstract": "modern-masters",
+              "bauhaus-geometric": "modern-masters",
+              "contemporary-photo": "contemporary-modern",
+              "midcentury-minimal": "contemporary-modern",
+              "street-pop": "posters-graphic",
+              "posters-artdeco": "posters-graphic",
+              "art-nouveau": "posters-graphic",
+              "ukiyo-e": "japanese-prints",
+              "still-life-botanical": "botanical-minimal",
+              "maritime-nature": "impressionism-classics",
+              impressionism: "impressionism-classics",
+              romanticism: "impressionism-classics",
+              "baroque-dutch": "impressionism-classics",
+              renaissance: "impressionism-classics",
+              portraits: "impressionism-classics",
+              "classical-ancient": "impressionism-classics",
+              all: "modern-curated",
+            },
+          },
+          {
+            id: "photo",
+            when: [{ field: "source", in: ["pexels", "unsplash"] }],
+            label: "Foto- & Design-Thema",
+            description:
+              "Steuert das Suchthema bei Pexels & Unsplash (wird vom optionalen Stichwort-Filter überschrieben).",
+            defaultValue: "modern-curated",
+            options: [
+              {
+                value: "modern-curated",
+                label: "Moderner Mix (Architektur & Abstrakte Kunst)",
+              },
+              {
+                value: "contemporary-photo",
+                label: "Minimalistische Architektur & Formen",
+              },
+              {
+                value: "modern-abstract",
+                label: "Abstrakte Farbe & Texturen",
+              },
+              {
+                value: "maritime-nature",
+                label: "Landschaft, Meer & Natur",
+              },
+              {
+                value: "botanical-minimal",
+                label: "Botanik & Pflanzen-Minimalismus",
+              },
+              {
+                value: "japanese-prints",
+                label: "Japanische Ästhetik & Minimalismus",
+              },
+              {
+                value: "street-pop",
+                label: "Street Art, Murals & Pop-Grafik",
+              },
+            ],
+            valueMap: {
+              "modern-masters": "modern-abstract",
+              "bauhaus-geometric": "modern-abstract",
+              "contemporary-modern": "contemporary-photo",
+              "midcentury-minimal": "contemporary-photo",
+              "posters-graphic": "street-pop",
+              "posters-artdeco": "street-pop",
+              "art-nouveau": "street-pop",
+              "impressionism-classics": "maritime-nature",
+              impressionism: "maritime-nature",
+              romanticism: "maritime-nature",
+              "baroque-dutch": "modern-curated",
+              renaissance: "contemporary-photo",
+              "ukiyo-e": "japanese-prints",
+              "still-life-botanical": "botanical-minimal",
+              all: "modern-curated",
+            },
+          },
+          {
+            id: "openverse",
+            when: [{ field: "source", equals: "openverse" }],
+            label: "Suchthema (CC0)",
+            description:
+              "Wählt geprüfte CC0-Suchbegriffe bei Openverse (Rawpixel & StockSnap).",
+            defaultValue: "modern-curated",
+            options: [
+              {
+                value: "modern-curated",
+                label: "Moderner CC0-Mix (Abstrakt, Plakate, Architektur)",
+              },
+              {
+                value: "modern-abstract",
+                label: "Abstrakte Moderne & Malerei",
+              },
+              {
+                value: "posters-graphic",
+                label: "Vintage-, Bauhaus- & Grafik-Plakate",
+              },
+              {
+                value: "contemporary-photo",
+                label: "Minimalistische Architektur",
+              },
+              {
+                value: "japanese-prints",
+                label: "Japanische Holzschnitte",
+              },
+              {
+                value: "botanical-minimal",
+                label: "Botanische Drucke & Flora",
+              },
+            ],
+            valueMap: {
+              "modern-masters": "modern-abstract",
+              "bauhaus-geometric": "modern-abstract",
+              "impressionism-classics": "modern-abstract",
+              impressionism: "modern-abstract",
+              "contemporary-modern": "contemporary-photo",
+              "midcentury-minimal": "contemporary-photo",
+              "street-pop": "posters-graphic",
+              "posters-artdeco": "posters-graphic",
+              "art-nouveau": "posters-graphic",
+              "ukiyo-e": "japanese-prints",
+              "still-life-botanical": "botanical-minimal",
+              "maritime-nature": "modern-curated",
+              romanticism: "modern-curated",
+              "baroque-dutch": "modern-curated",
+              renaissance: "modern-curated",
+              all: "modern-curated",
+            },
+          },
+          {
+            id: "museums",
+            when: [{ field: "source", in: ["museums", "cma", "met", "rijksmuseum", "vam"] }],
+            label: "Stilrichtung / Epoche",
+            description:
+              "Filtert die offenen Museums-Sammlungen nach Stilrichtung und Zeitraum.",
+            defaultValue: "modern-curated",
+            options: [
+              {
+                value: "modern-curated",
+                label: "Moderne & Highlights (Kuratiert)",
+              },
+              {
+                value: "modern-abstract",
+                label: "Moderne & Abstrakte Kunst (ab 1900)",
+              },
+              {
+                value: "posters-graphic",
+                label: "Plakate, Art Deco & Grafikdesign",
+              },
+              {
+                value: "impressionism",
+                label: "Impressionismus (1860–1920)",
+              },
+              {
+                value: "japanese-prints",
+                label: "Japanische Holzschnitte (Ukiyo-e)",
+              },
+              {
+                value: "botanical-minimal",
+                label: "Botanik, Blumen & Stillleben",
+              },
+              {
+                value: "baroque-dutch",
+                label: "Niederländische Meister & Barock (1590–1720)",
+              },
+              {
+                value: "romanticism",
+                label: "Romantik & Landschaftsmalerei",
+              },
+              {
+                value: "renaissance",
+                label: "Renaissance (1400–1600)",
+              },
+              {
+                value: "all",
+                label: "Alle Epochen & Stile",
+              },
+            ],
+            valueMap: {
+              "modern-masters": "modern-abstract",
+              "bauhaus-geometric": "modern-abstract",
+              "contemporary-modern": "modern-abstract",
+              "contemporary-photo": "modern-abstract",
+              "midcentury-minimal": "modern-abstract",
+              "street-pop": "posters-graphic",
+              "posters-artdeco": "posters-graphic",
+              "art-nouveau": "posters-graphic",
+              "impressionism-classics": "impressionism",
+              "maritime-nature": "romanticism",
+              "ukiyo-e": "japanese-prints",
+              "still-life-botanical": "botanical-minimal",
+            },
           },
         ],
       },
@@ -1258,6 +1490,15 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         placeholder: "z. B. Kandinsky, Mondrian, Klee, Mucha, Hasui, Haeckel",
         description:
           "Mehrere Künstlernamen mit Komma trennen. Leer lassen für die gesamte Kollektion.",
+        variants: [
+          {
+            id: "museums",
+            when: [{ field: "source", in: ["museums", "cma", "met", "rijksmuseum", "vam"] }],
+            placeholder: "z. B. Monet, Van Gogh, Vermeer, Rembrandt, Hokusai",
+            description:
+              "Mehrere Künstlernamen mit Komma trennen. Filtert die offenen Museums-Sammlungen.",
+          },
+        ],
       },
       {
         key: "searchQuery",
@@ -1269,6 +1510,15 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         placeholder: "z. B. minimalist architecture, poster, ocean, yellowstone",
         description:
           "Filtert kuratierte Titel/Beschreibungen oder dient als Live-Suchbegriff.",
+        variants: [
+          {
+            id: "photo",
+            when: [{ field: "source", in: ["pexels", "unsplash"] }],
+            placeholder: "z. B. minimalist architecture, colorful abstract, ocean",
+            description:
+              "Freier englischer Suchbegriff (überschreibt oben das ausgewählte Foto- & Design-Thema).",
+          },
+        ],
       },
       {
         key: "studioBorderFilter",

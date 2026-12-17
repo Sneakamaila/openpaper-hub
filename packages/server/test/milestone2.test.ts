@@ -58,6 +58,26 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
         for (const cond of f.visibleWhen ?? []) {
           expect(fieldKeys.has(cond.field)).toBe(true);
         }
+        const enField = en.fields.find((ef) => ef.key === f.key);
+        expect(enField).toBeDefined();
+        for (const variant of f.variants ?? []) {
+          for (const cond of variant.when) {
+            expect(fieldKeys.has(cond.field)).toBe(true);
+          }
+          const enVariant = enField!.variants?.find((ev) => ev.id === variant.id);
+          expect(enVariant).toBeDefined();
+          if (variant.label) {
+            expect(enVariant!.label?.trim().length ?? 0).toBeGreaterThan(2);
+            expect(enVariant!.label).not.toBe(variant.label);
+          }
+          if (variant.options) {
+            expect(enVariant!.options?.length).toBe(variant.options.length);
+            for (const opt of variant.options) {
+              const enOpt = enVariant!.options?.find((eo) => eo.value === opt.value);
+              expect(enOpt?.label.trim().length ?? 0).toBeGreaterThan(1);
+            }
+          }
+        }
       }
 
       for (let i = 0; i < de.groups!.length; i++) {
