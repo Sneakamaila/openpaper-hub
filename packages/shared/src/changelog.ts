@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.7",
+    date: "2026-12-17",
+    title: {
+      de: "Konstante Rahmengröße & exakte Display-Proportionen bei allen Rahmenfarben",
+      en: "Locked Frame Geometry & Exact Display Aspect Ratio Across All Frame Finishes",
+    },
+    summary: {
+      de: "Verhindert das Schrumpfen der Rahmenvorschau beim Wechsel zu kürzeren Farbnamen (z. B. Weiß, Grau, Wenge oder Echtholz) und setzt das E-Paper-Passepartout auf das exakte Panel-Seitenverhältnis.",
+      en: "Prevents frame preview resizing when switching between frame finishes with shorter color labels and locks the passepartout cutout to the exact physical E-Ink panel aspect ratio.",
+    },
+    highlights: [
+      {
+        tag: "fix",
+        de: "Stabile Rahmenbreite bei allen 8 OpenPaper-L- & 3 OpenPaper-7-Farben: Die Vorschau richtet sich nicht mehr nach der Textlänge der Info-Plakette darunter, sondern behält exakt ihre festen Außenmaße.",
+        en: "Consistent outer frame dimensions across all 8 OpenPaper L and 3 OpenPaper 7 finishes — switching colors never resizes the frame to fit the label width below.",
+      },
+      {
+        tag: "fix",
+        de: "Exaktes E-Ink Seitenverhältnis im Passepartout: Der Ausschnitt bildet 1200×1600 (3:4), 1600×1200 (4:3), 480×800 (3:5) und 800×480 (5:3) geometrisch exakt statt über breitenabhängiges Prozent-Padding ab.",
+        en: "Mathematically exact screen cutout ratio inside the mat: renders true 3:4 / 4:3 (OpenPaper L) and 3:5 / 5:3 (OpenPaper 7) panel geometry instead of percentage-padding distortion.",
+      },
+    ],
+  },
+  {
     version: "v0.4.6",
     date: "2026-12-17",
     title: {
@@ -69,35 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Unsichtbare Scrollbar-Kompensation: Statt dauerhaft Platz am rechten Bildschirmrand zu reservieren, hält `calc(100vw - 100%)` das Layout auf kurzen und langen Seiten exakt zentriert.",
         en: "Zero-gutter scrollbar compensation: replaces reserved right-edge `scrollbar-gutter: stable` space with `calc(100vw - 100%)` compensation so short and tall tabs align pixel-perfectly without visible gutters.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.4",
-    date: "2026-12-17",
-    title: {
-      de: "Kategorisierte Modul-Optionen, intelligente Sichtbarkeit & klare Menü-Untertitel",
-      en: "Categorized Screen Options, Smart Field Visibility & Refreshed Page Subtitles",
-    },
-    summary: {
-      de: "Ordnet die Einstellungen aller 10 Module in übersichtliche Themenbereiche, blendet nicht benötigte Optionen kontextabhängig aus und passt alle Menü-Untertitel an den aktuellen Funktionsumfang an.",
-      en: "Organizes every module's settings into clear thematic sections, hides irrelevant options dynamically based on active mode/layout selections, and updates navigation page subtitles.",
-    },
-    highlights: [
-      {
-        tag: "improved",
-        de: "Kategorisierte & sortierte Modul-Formulare (alle 10 Plugins): Klare Sektionen (z. B. Bildquelle, Darstellung, Verbindung, Feiertage), aufgeräumtes 2-Spalten-Raster und zuklappbare Experten-/Optional-Bereiche.",
-        en: "Categorized & sorted forms across all 10 plugins: clean thematic sections, compact 2-column grids on desktop/tablet, and collapsible optional sections for advanced filters, manual coordinates, API keys, and extra calendars.",
-      },
-      {
-        tag: "improved",
-        de: "Kontextsensitive Optionen: Unpassende Felder (z. B. Google-Fotos-Link bei rein lokalem Ordner, Tage-Vorschau im Monatskalender oder Plaketten-Extras im Randlos-Vollbild) werden automatisch ausgeblendet.",
-        en: "Context-aware field visibility: irrelevant settings (such as Google Photos sync when using local folders, agenda lookahead in month/week view, or caption extras in borderless full-bleed modes) hide automatically.",
-      },
-      {
-        tag: "improved",
-        de: "Vorlagen-Auswahl nach Kategorien sortiert & angepasste Untertitel in „Anzeigen & Studio“, „Zeitpläne & Rotation“ sowie „System & Einrichtung“.",
-        en: "Template picker grouped cleanly by category alongside updated subtitles across Screens & Studio, Schedules & Rotation, and System & Setup.",
       },
     ],
   },

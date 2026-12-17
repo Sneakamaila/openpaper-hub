@@ -100,29 +100,38 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
           : "480×800 px";
 
   // Authentic bezel & passepartout proportions measured from real paperlesspaper hardware:
-  // OpenPaper L: 320x400mm outer, 200x268mm visible panel (~15% L/R, ~13% T/B gallery mat)
-  // OpenPaper 7: 200x260mm outer, 95x159mm visible panel (~22% L/R, ~15.5% T/B wide signature mat)
+  // OpenPaper L: 320x400mm outer, 200x268mm visible panel (~70% cutout with exact 3:4 / 4:3 screen aspect)
+  // OpenPaper 7: 200x260mm outer, 95x159mm visible panel (~54% cutout with exact 3:5 / 5:3 screen aspect)
   const bezelPadPx = size === "hero" ? (effectiveModel === "epd7" ? 14 : 17) : 10;
-  const matPadStyle: React.CSSProperties =
-    effectiveModel === "epd7"
-      ? isLandscape
-        ? { padding: "22% 15.5%" }
-        : { padding: "15.5% 22%" }
-      : isLandscape
-        ? { padding: "15% 13%" }
-        : { padding: "13% 15%" };
+  const screenRatioW =
+    effectiveModel === "epd13" ? (isLandscape ? 1600 : 1200) : isLandscape ? 800 : 480;
+  const screenRatioH =
+    effectiveModel === "epd13" ? (isLandscape ? 1200 : 1600) : isLandscape ? 480 : 800;
+  const screenExtentPct = effectiveModel === "epd7" ? "54%" : "70%";
+  const screenBoxStyle: React.CSSProperties = isLandscape
+    ? {
+        height: screenExtentPct,
+        maxWidth: "88%",
+        aspectRatio: `${screenRatioW} / ${screenRatioH}`,
+      }
+    : {
+        width: screenExtentPct,
+        maxHeight: "88%",
+        aspectRatio: `${screenRatioW} / ${screenRatioH}`,
+      };
 
   const isLightFrame = colorId === "white" || colorId === "mint-green";
   const isDarkFrame = colorId === "matte-black-grain" || colorId === "wenge";
 
   return (
     <div
-      className={`flex flex-col items-center justify-center ${
+      className={`flex w-full flex-col items-center justify-center ${
         size === "hero" ? "gap-6" : "gap-4"
       } ${className}`}
     >
       {/* Real paperlesspaper Wood/Matte Gallery Frame (crisp mitered gallery corners) */}
       <div
+        data-testid="frame-outer"
         style={{
           aspectRatio: `${outerRatioW} / ${outerRatioH}`,
           padding: `${bezelPadPx}px`,
@@ -153,12 +162,13 @@ export const FrameMockup: React.FC<FrameMockupProps> = ({
         />
 
         {/* Crisp neutral-white paperlesspaper Passepartout Mat (#F2F3F4) */}
-        <div
-          style={matPadStyle}
-          className="relative flex h-full w-full items-center justify-center rounded-[1px] bg-[#f2f3f4] shadow-[inset_0_2px_7px_rgba(0,0,0,0.28)] ring-1 ring-black/15"
-        >
+        <div className="relative flex h-full w-full items-center justify-center rounded-[1px] bg-[#f2f3f4] shadow-[inset_0_2px_7px_rgba(0,0,0,0.28)] ring-1 ring-black/15">
           {/* 45-degree beveled white cutout edge & recessed Spectra-6 E-Ink panel (#A0AAB3) */}
-          <div className="relative h-full w-full overflow-hidden bg-[#a0aab3] shadow-[inset_0_2px_5px_rgba(0,0,0,0.34),0_0_0_2px_rgba(255,255,255,0.92)]">
+          <div
+            data-testid="frame-screen"
+            style={screenBoxStyle}
+            className="relative overflow-hidden bg-[#a0aab3] shadow-[inset_0_2px_5px_rgba(0,0,0,0.34),0_0_0_2px_rgba(255,255,255,0.92)]"
+          >
             {showStandby ? (
               <div className="flex h-full w-full select-none flex-col items-center justify-center p-4 text-center">
                 <div className="mb-2.5 flex items-center gap-1" aria-hidden="true">
