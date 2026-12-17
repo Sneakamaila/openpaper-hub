@@ -52,11 +52,17 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
     icon: "PawPrint",
     recommendedPreset: "editorial-hybrid",
     supportsSync: false,
+    groups: [
+      { id: "selection", label: "Wechsel-Rhythmus" },
+      { id: "elements", label: "Tafel-Elemente" },
+    ],
     fields: [
       {
         key: "selectionMode",
         label: "Auswahlmodus",
         type: "select",
+        group: "selection",
+        width: "full",
         defaultValue: "daily",
         options: [
           { value: "daily", label: "Täglich wechselnd (Tier des Tages)" },
@@ -67,18 +73,24 @@ export const animalPlugin: OpenPaperPlugin<AnimalConfig> = {
         key: "showFunFact",
         label: "‚Wusstest du schon?‘-Kasten anzeigen",
         type: "boolean",
+        group: "elements",
+        width: "half",
         defaultValue: true,
       },
       {
         key: "showConservationStatus",
         label: "Artenschutz-Status anzeigen (z. B. Gefährdet)",
         type: "boolean",
+        group: "elements",
+        width: "half",
         defaultValue: true,
       },
       {
         key: "showQrCode",
         label: "QR-Code zum Wikipedia-Eintrag anzeigen",
         type: "boolean",
+        group: "elements",
+        width: "full",
         defaultValue: false,
       },
     ],

@@ -56,11 +56,17 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
     icon: "BookOpen",
     recommendedPreset: "editorial-hybrid",
     supportsSync: false,
+    groups: [
+      { id: "source", label: "Sprache" },
+      { id: "elements", label: "Inhalte auf der Seite" },
+    ],
     fields: [
       {
         key: "language",
         label: "Wikipedia-Sprache",
         type: "select",
+        group: "source",
+        width: "full",
         defaultValue: "auto",
         options: [
           { value: "auto", label: "Systemsprache folgen (DE / EN)" },
@@ -72,18 +78,24 @@ export const wikipediaPlugin: OpenPaperPlugin<WikipediaConfig> = {
         key: "showImage",
         label: "Artikelbild einbinden",
         type: "boolean",
+        group: "elements",
+        width: "half",
         defaultValue: true,
       },
       {
         key: "showOnThisDay",
         label: "Historische Ereignisse ('Was geschah am ...?') anzeigen",
         type: "boolean",
+        group: "elements",
+        width: "half",
         defaultValue: true,
       },
       {
         key: "showQrCode",
         label: "QR-Code zum vollständigen Artikel anzeigen",
         type: "boolean",
+        group: "elements",
+        width: "full",
         defaultValue: true,
       },
     ],

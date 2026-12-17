@@ -154,8 +154,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ systemInfo, devices 
         </h1>
         <p className="text-sm text-stone-500 dark:text-zinc-400">
           {tr(
-            "Spracheinstellungen, Server-Status, letzte Updates, 7-Tage-Systemprotokoll & Einrichtung für OpenPaper L und 7.",
-            "Language preferences, server status, recent updates, 7-day system log & setup guide for OpenPaper L and 7."
+            "Server-Status, Sicherung, Firmware-Einrichtung, Update-Verlauf und 7-Tage-Systemlog auf einen Blick.",
+            "Server status, configuration backup, firmware setup, changelog, and 7-day diagnostics at a glance."
           )}
         </p>
       </div>

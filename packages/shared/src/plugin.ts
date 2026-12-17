@@ -17,6 +17,25 @@ export interface PluginFieldOption {
   label: string;
 }
 
+export interface PluginFieldCondition {
+  field: string;
+  equals?: unknown;
+  notEquals?: unknown;
+  in?: unknown[];
+  notIn?: unknown[];
+}
+
+export interface PluginFieldGroup {
+  id: string;
+  label: string;
+  description?: string;
+  /** Collapse section by default unless any field (or activeKeys) has a non-default filled value */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  /** Optional explicit field keys used to detect whether a collapsible section has user config */
+  activeKeys?: string[];
+}
+
 export interface PluginFieldSchema {
   key: string;
   label: string;
@@ -30,6 +49,8 @@ export interface PluginFieldSchema {
   step?: number;
   options?: PluginFieldOption[];
   group?: string;
+  width?: "full" | "half";
+  visibleWhen?: PluginFieldCondition[];
 }
 
 export interface PluginManifest {
@@ -40,6 +61,7 @@ export interface PluginManifest {
   icon: string;
   recommendedPreset: DitherPreset;
   supportsSync?: boolean;
+  groups?: PluginFieldGroup[];
   fields: PluginFieldSchema[];
 }
 
@@ -59,5 +81,6 @@ export const PluginManifestSchema = z.object({
     "poster-art",
   ]),
   supportsSync: z.boolean().optional(),
+  groups: z.array(z.any()).optional(),
   fields: z.array(z.any()),
 });

@@ -8,9 +8,15 @@ interface FieldI18n {
   options?: Record<string, string>;
 }
 
+interface GroupI18n {
+  label?: string;
+  description?: string;
+}
+
 interface PluginI18n {
   name: string;
   description: string;
+  groups?: Record<string, GroupI18n>;
   fields: Record<string, FieldI18n>;
 }
 
@@ -19,6 +25,10 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Spectra-6 Calibration Card",
     description:
       "High-contrast welcome and calibration test card featuring solid Spectra-6 ink bars, gradient strip, and live frame telemetry.",
+    groups: {
+      text: { label: "Header Text" },
+      elements: { label: "Test & Diagnostic Elements" },
+    },
     fields: {
       headline: { label: "Headline" },
       subtitle: {
@@ -33,6 +43,11 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Photo Slideshow",
     description:
       "High-resolution photo gallery from a local media folder (/media) or a shared Google Photos album with museum mat and orientation filtering.",
+    groups: {
+      source: { label: "Photo Source" },
+      layout: { label: "Framing & Caption" },
+      selection: { label: "Selection & Order" },
+    },
     fields: {
       source: {
         label: "Photo Source",
@@ -90,6 +105,15 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Fine Art Gallery (Museums)",
     description:
       "Keyless Open Access artworks from The Metropolitan Museum of Art (NY · CC0), Rijksmuseum (Amsterdam · CC0), and Victoria and Albert Museum (London · Non-Commercial) with style, artist, epoch & orientation filters.",
+    groups: {
+      collection: { label: "Collection & Style" },
+      display: { label: "Gallery Layout & Framing" },
+      filters: {
+        label: "Fine Filters & Search",
+        description:
+          "Narrow down by artist name, motif keyword, museum highlights, or orientation.",
+      },
+    },
     fields: {
       source: {
         label: "Museum Source (Open Access)",
@@ -196,6 +220,15 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Weather (Open-Meteo)",
     description:
       "Accurate local forecast without API keys, featuring an 18-hour temperature/rain curve and multi-day outlook.",
+    groups: {
+      location: { label: "Location & Forecast Range" },
+      display: { label: "Display Options" },
+      coordinates: {
+        label: "Manual Coordinates",
+        description:
+          "Only needed if your city name is ambiguous (0 = automatic geocoding).",
+      },
+    },
     fields: {
       location: {
         label: "Location / City",
@@ -212,6 +245,11 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Newspaper (Front Page / RSS)",
     description:
       "Classic broadsheet front page built from any RSS/Atom feeds with lead photo, summaries, and weather ear box.",
+    groups: {
+      feeds: { label: "News Feeds" },
+      masthead: { label: "Masthead" },
+      weather: { label: "Weather Box" },
+    },
     fields: {
       mastheadTitle: {
         label: "Masthead Title",
@@ -236,6 +274,20 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Calendar (iCal / ICS)",
     description:
       "Multi-calendar agenda, weekly, or monthly wall view for Google, Apple iCloud, Nextcloud, or custom ICS feeds with optional German public holidays.",
+    groups: {
+      view: { label: "View & Title" },
+      calendarsMain: {
+        label: "Calendar Sources (iCal / ICS)",
+        description:
+          "Add your ICS/webcal links (Google, Apple iCloud, Nextcloud). All URLs are stored encrypted.",
+      },
+      calendarsMore: {
+        label: "Additional Calendars 3 & 4",
+        description:
+          "Optional extra calendars in Green and Yellow (e.g., waste pickup or family).",
+      },
+      holidays: { label: "Public Holidays" },
+    },
     fields: {
       title: { label: "Calendar Title", defaultValue: "Family Calendar" },
       viewMode: {
@@ -287,6 +339,10 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Wikipedia · Featured Article",
     description:
       "Daily Wikipedia Featured Article in an editorial encyclopedia layout with photo, 'On This Day' history, and QR code.",
+    groups: {
+      source: { label: "Edition" },
+      elements: { label: "Page Elements" },
+    },
     fields: {
       language: {
         label: "Wikipedia Edition",
@@ -305,6 +361,10 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Animal of the Day (Encyclopedia)",
     description:
       "Natural history plate featuring 60 curated species with live Wikipedia photograph, profile stats, IUCN status & fun fact.",
+    groups: {
+      selection: { label: "Selection Cadence" },
+      elements: { label: "Plate Elements" },
+    },
     fields: {
       selectionMode: {
         label: "Selection Mode",
@@ -322,6 +382,11 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Plex Cinema & Movie Posters",
     description:
       "Showcases live 'Now Showing' streams with playback progress or rotating recently-added and library movie posters straight from your Plex Media Server.",
+    groups: {
+      connection: { label: "Plex Connection" },
+      content: { label: "Content Selection" },
+      display: { label: "Poster Style & Details" },
+    },
     fields: {
       serverUrl: {
         label: "Plex Server URL",
@@ -370,6 +435,15 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     name: "Commute & Traffic (Maps)",
     description:
       "Morning commute overview with travel time, ETA, route map & destination weather — supports live Google Maps traffic or zero-key OpenStreetMap routing.",
+    groups: {
+      route: { label: "Route & Travel Mode" },
+      display: { label: "Display & Extras" },
+      liveTraffic: {
+        label: "Live Traffic · Google Maps",
+        description:
+          "Leave empty to use free zero-key OpenStreetMap routing automatically.",
+      },
+    },
     fields: {
       title: { label: "Headline", defaultValue: "Morning Commute" },
       originLabel: { label: "Short Origin Label", defaultValue: "Home" },
@@ -424,10 +498,21 @@ export function localizeManifest(manifest: PluginManifest, lang: AppLanguage): P
     };
   });
 
+  const localizedGroups = manifest.groups?.map((group) => {
+    const gSpec = spec.groups?.[group.id];
+    if (!gSpec) return group;
+    return {
+      ...group,
+      label: gSpec.label ?? group.label,
+      description: gSpec.description ?? group.description,
+    };
+  });
+
   return {
     ...manifest,
     name: spec.name,
     description: spec.description,
+    groups: localizedGroups,
     fields: localizedFields,
   };
 }

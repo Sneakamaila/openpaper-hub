@@ -35,6 +35,45 @@ describe("Milestone 2 modules & editorial-hybrid pipeline", () => {
     }
   });
 
+  it("categorizes and localizes field groups and conditional visibility across all 10 plugins", () => {
+    const registry = new PluginRegistry();
+    const deManifests = registry.listManifests("de");
+    const enManifests = registry.listManifests("en");
+
+    expect(deManifests).toHaveLength(10);
+    expect(enManifests).toHaveLength(10);
+
+    for (const de of deManifests) {
+      const en = enManifests.find((m) => m.id === de.id)!;
+      expect(en).toBeDefined();
+      expect(de.groups?.length ?? 0).toBeGreaterThanOrEqual(2);
+      expect(en.groups?.length).toBe(de.groups?.length);
+
+      const groupIds = new Set(de.groups!.map((g) => g.id));
+      const fieldKeys = new Set(de.fields.map((f) => f.key));
+
+      for (const f of de.fields) {
+        expect(f.group).toBeTruthy();
+        expect(groupIds.has(f.group!)).toBe(true);
+        for (const cond of f.visibleWhen ?? []) {
+          expect(fieldKeys.has(cond.field)).toBe(true);
+        }
+      }
+
+      for (let i = 0; i < de.groups!.length; i++) {
+        const dg = de.groups![i]!;
+        const eg = en.groups![i]!;
+        expect(eg.id).toBe(dg.id);
+        expect(eg.label.trim().length).toBeGreaterThan(2);
+        expect(eg.label).not.toBe(dg.label);
+        if (dg.description) {
+          expect(eg.description?.trim().length ?? 0).toBeGreaterThan(5);
+          expect(eg.description).not.toBe(dg.description);
+        }
+      }
+    }
+  });
+
   it("editorial-hybrid snapPureColors keeps pure Spectra-6 colors spotless with zero dither noise", async () => {
     const svg = `<svg width="120" height="80" xmlns="http://www.w3.org/2000/svg">
       <rect x="0" y="0" width="40" height="80" fill="#FFFFFF"/>

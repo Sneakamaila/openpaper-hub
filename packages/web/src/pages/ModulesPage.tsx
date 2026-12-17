@@ -72,14 +72,38 @@ function getCategoryLabel(cat: PluginManifest["category"], lang: AppLanguage): s
   const isEn = lang === "en";
   switch (cat) {
     case "media":
-      return isEn ? "Photos & Gallery" : "Fotos & Galerie";
+      return isEn ? "Photos & Fine Art" : "Fotos & Kunst";
     case "entertainment":
-      return isEn ? "Home Cinema" : "Heimkino & Kino";
+      return isEn ? "Home Cinema" : "Heimkino";
     case "info":
-      return isEn ? "Daily Briefing" : "Alltag & Info";
+      return isEn ? "Daily Briefing & Knowledge" : "Alltag, Info & Wissen";
     default:
-      return isEn ? "System & Calibration" : "System & Testbild";
+      return isEn ? "System & Calibration" : "System & Kalibrierung";
   }
+}
+
+const CATEGORY_ORDER: PluginManifest["category"][] = [
+  "media",
+  "entertainment",
+  "info",
+  "utility",
+];
+
+const INFO_PLUGIN_PRIORITY = ["weather", "calendar", "commute", "newspaper", "wikipedia", "animal"];
+
+function sortPluginsInCategory(
+  cat: PluginManifest["category"],
+  list: PluginManifest[]
+): PluginManifest[] {
+  if (cat !== "info") return list;
+  return [...list].sort((a, b) => {
+    const ia = INFO_PLUGIN_PRIORITY.indexOf(a.id);
+    const ib = INFO_PLUGIN_PRIORITY.indexOf(b.id);
+    if (ia === -1 && ib === -1) return a.name.localeCompare(b.name);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
 }
 
 function getShortPluginLabel(
@@ -144,6 +168,14 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
       .catch(() => undefined);
   }, []);
 
+  const selectModule = (mod: ModuleInstanceDto) => {
+    setSelectedId(mod.id);
+    setName(mod.name);
+    setConfig(mod.config);
+    setDither(mod.ditherSettings);
+    setStatusMsg(null);
+  };
+
   useEffect(() => {
     if (!selectedModule) return;
     setName(selectedModule.name);
@@ -206,7 +238,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
         enabled: true,
       });
       await onRefresh();
-      setSelectedId(created.id);
+      selectModule(created);
       setShowAddModal(false);
     } finally {
       setCreatingPluginId(null);
@@ -304,8 +336,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
           </h1>
           <p className="text-sm text-stone-500 dark:text-zinc-400">
             {tr(
-              "Verwalte deine Inhalte für OpenPaper L & 7, synchronisiere Fotoalben und prüfe die E-Ink Vorschau.",
-              "Manage your content for OpenPaper L & 7, sync photo albums, and inspect the E-Ink preview."
+              "Konfiguriere deine Anzeigen, wähle passende Farbstile und prüfe jede Ansicht direkt in der E-Ink Vorschau.",
+              "Configure your screens, fine-tune Spectra-6 color styles, and inspect every layout in the live E-Ink preview."
             )}
           </p>
         </div>
@@ -364,7 +396,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                     <button
                       key={mod.id}
                       type="button"
-                      onClick={() => setSelectedId(mod.id)}
+                      onClick={() => selectModule(mod)}
                       className={`w-full rounded-xl border p-3 text-left transition ${
                         isActive
                           ? "border-stone-900 bg-stone-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
@@ -405,19 +437,20 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   </h2>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {selectedPlugin.supportsSync && (
-                    <button
-                      type="button"
-                      disabled={syncing}
-                      onClick={() => void handleSync()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 dark:border-blue-400/30 dark:text-blue-300"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-                      {syncing
-                        ? tr("Gleiche ab…", "Syncing…")
-                        : tr("Album jetzt abgleichen", "Sync Album Now")}
-                    </button>
-                  )}
+                  {selectedPlugin.supportsSync &&
+                    (selectedModule.pluginId !== "slideshow" || config.source !== "local") && (
+                      <button
+                        type="button"
+                        disabled={syncing}
+                        onClick={() => void handleSync()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 dark:border-blue-400/30 dark:text-blue-300"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+                        {syncing
+                          ? tr("Gleiche ab…", "Syncing…")
+                          : tr("Album jetzt abgleichen", "Sync Album Now")}
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={() => void handleDelete(selectedModule.id)}
@@ -443,8 +476,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
               <DynamicPluginForm
                 fields={selectedPlugin.fields}
+                groups={selectedPlugin.groups}
                 values={config}
                 mediaFolders={mediaFolders}
+                resetKey={selectedModule.id}
                 onChange={(k, v) => setConfig((prev) => ({ ...prev, [k]: v }))}
               />
 
@@ -817,40 +852,50 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
               </button>
             </div>
 
-            <div className="grid gap-3 overflow-y-auto p-5 sm:grid-cols-2">
-              {plugins.map((plugin) => {
-                const Icon = PLUGIN_ICON_MAP[plugin.icon] ?? Palette;
-                const catLabel = getCategoryLabel(plugin.category, lang);
+            <div className="space-y-5 overflow-y-auto p-5">
+              {CATEGORY_ORDER.map((cat) => {
+                const catPlugins = sortPluginsInCategory(
+                  cat,
+                  plugins.filter((p) => p.category === cat)
+                );
+                if (catPlugins.length === 0) return null;
                 return (
-                  <button
-                    key={plugin.id}
-                    type="button"
-                    disabled={creatingPluginId === plugin.id}
-                    onClick={() => void handleCreateFromPlugin(plugin)}
-                    className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900/5 text-stone-800 dark:bg-white/[0.08] dark:text-zinc-200">
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <div>
-                            <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
-                              {plugin.name}
+                  <section key={cat} className="space-y-2.5">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-zinc-400">
+                      {getCategoryLabel(cat, lang)}
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {catPlugins.map((plugin) => {
+                        const Icon = PLUGIN_ICON_MAP[plugin.icon] ?? Palette;
+                        return (
+                          <button
+                            key={plugin.id}
+                            type="button"
+                            disabled={creatingPluginId === plugin.id}
+                            onClick={() => void handleCreateFromPlugin(plugin)}
+                            className="studio-subcard flex flex-col justify-between gap-2.5 p-4 text-left transition hover:border-stone-400 hover:bg-stone-100/80 disabled:opacity-50 dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+                          >
+                            <div className="space-y-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900/5 text-stone-800 dark:bg-white/[0.08] dark:text-zinc-200">
+                                    <Icon className="h-4 w-4" />
+                                  </span>
+                                  <div className="text-sm font-bold leading-snug text-stone-900 dark:text-white">
+                                    {plugin.name}
+                                  </div>
+                                </div>
+                                <Plus className="mt-1 h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
+                              </div>
+                              <p className="text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
+                                {plugin.description}
+                              </p>
                             </div>
-                            <div className="text-[10.5px] font-semibold uppercase tracking-wide text-stone-500 dark:text-zinc-400">
-                              {catLabel}
-                            </div>
-                          </div>
-                        </div>
-                        <Plus className="mt-1 h-4 w-4 shrink-0 text-stone-500 dark:text-zinc-400" />
-                      </div>
-                      <p className="text-xs leading-relaxed text-stone-500 dark:text-zinc-400">
-                        {plugin.description}
-                      </p>
+                          </button>
+                        );
+                      })}
                     </div>
-                  </button>
+                  </section>
                 );
               })}
             </div>

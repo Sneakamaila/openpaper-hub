@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.4.4",
+    date: "2026-12-17",
+    title: {
+      de: "Kategorisierte Modul-Optionen, intelligente Sichtbarkeit & klare Menü-Untertitel",
+      en: "Categorized Screen Options, Smart Field Visibility & Refreshed Page Subtitles",
+    },
+    summary: {
+      de: "Ordnet die Einstellungen aller 10 Module in übersichtliche Themenbereiche, blendet nicht benötigte Optionen kontextabhängig aus und passt alle Menü-Untertitel an den aktuellen Funktionsumfang an.",
+      en: "Organizes every module's settings into clear thematic sections, hides irrelevant options dynamically based on active mode/layout selections, and updates navigation page subtitles.",
+    },
+    highlights: [
+      {
+        tag: "improved",
+        de: "Kategorisierte & sortierte Modul-Formulare (alle 10 Plugins): Klare Sektionen (z. B. Bildquelle, Darstellung, Verbindung, Feiertage), aufgeräumtes 2-Spalten-Raster und zuklappbare Experten-/Optional-Bereiche.",
+        en: "Categorized & sorted forms across all 10 plugins: clean thematic sections, compact 2-column grids on desktop/tablet, and collapsible optional sections for advanced filters, manual coordinates, API keys, and extra calendars.",
+      },
+      {
+        tag: "improved",
+        de: "Kontextsensitive Optionen: Unpassende Felder (z. B. Google-Fotos-Link bei rein lokalem Ordner, Tage-Vorschau im Monatskalender oder Plaketten-Extras im Randlos-Vollbild) werden automatisch ausgeblendet.",
+        en: "Context-aware field visibility: irrelevant settings (such as Google Photos sync when using local folders, agenda lookahead in month/week view, or caption extras in borderless full-bleed modes) hide automatically.",
+      },
+      {
+        tag: "improved",
+        de: "Vorlagen-Auswahl nach Kategorien sortiert & angepasste Untertitel in „Anzeigen & Studio“, „Zeitpläne & Rotation“ sowie „System & Einrichtung“.",
+        en: "Template picker grouped cleanly by category alongside updated subtitles across Screens & Studio, Schedules & Rotation, and System & Setup.",
+      },
+    ],
+  },
+  {
     version: "v0.4.3",
     date: "2026-12-16",
     title: {
@@ -69,30 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Eigenständige Spectra-6-Kalibrierungswerte, portables Docker-Compose-Setup für alle Hosts und vollständige THIRD_PARTY_NOTICES.md.",
         en: "Independent Spectra-6 calibration constants, portable multi-host Docker Compose defaults, and complete THIRD_PARTY_NOTICES.md documentation.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.1",
-    date: "2026-12-16",
-    title: {
-      de: "Plex Poster-Stil ‚Pures Filmplakat (Randlos)‘",
-      en: "Plex Poster Layout 'Pure Movie Poster (Full-Bleed)'",
-    },
-    summary: {
-      de: "Ergänzt das Plex Heimkino-Modul um ein randloses Vollbild-Poster ohne Rahmen oder Texteinblendungen für echte Kinoplakat-Wirkung.",
-      en: "Adds a borderless edge-to-edge full-bleed movie poster layout without frames or text overlays to the Plex Cinema module.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "Neuer Plex Poster-Stil ‚Pures Filmplakat (Randlos)‘: Füllt das gesamte E-Paper-Display nahtlos im Hoch- und Querformat (OpenPaper L & 7) ohne Balken, Plaketten oder Overlay-Text.",
-        en: "New Plex Poster Layout 'Pure Movie Poster (Full-Bleed)': fills the entire E-Paper screen edge-to-edge in Portrait & Landscape (OpenPaper L & 7) with zero borders, bars, or text overlays.",
-      },
-      {
-        tag: "improved",
-        de: "Optimierte Transcode-Auflösung bei randloser Darstellung (1,25× Displaymaß), damit Kinoposter im Vollformat gestochen scharf gedithert werden.",
-        en: "Higher-resolution Plex poster fetch (1.25× frame size) in full-bleed mode for crisp Spectra-6 poster dithering without upscaling artifacts.",
       },
     ],
   },

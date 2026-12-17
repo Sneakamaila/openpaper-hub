@@ -299,8 +299,8 @@ export const SchedulesPage: React.FC<SchedulesPageProps> = ({
           </h1>
           <p className="text-sm text-stone-500 dark:text-zinc-400">
             {tr(
-              "Lege fest, welche Anzeigen zu welcher Tageszeit laufen oder bei jedem Abruf automatisch wechseln.",
-              "Choose which screens appear at each time of day or rotate automatically on every refresh."
+              "Steuere Zeitfenster, automatische Wechsel-Playlists und das tägliche Batterie-Budget für jeden Rahmen.",
+              "Manage time windows, rotating screen playlists, and the daily battery wakeup budget for each frame."
             )}
           </p>
         </div>
