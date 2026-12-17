@@ -70,12 +70,15 @@ export function labDistSq(
   b1: number,
   l2: number,
   a2: number,
-  b2: number
+  b2: number,
+  wL = 1,
+  wA = 1,
+  wB = 1
 ): number {
   const dl = l1 - l2;
   const da = a1 - a2;
   const db = b1 - b2;
-  return dl * dl + da * da + db * db;
+  return wL * dl * dl + wA * da * da + wB * db * db;
 }
 
 export function redmeanDistSq(

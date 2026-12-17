@@ -664,13 +664,10 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         className="studio-input mt-1"
                       >
                         <option value="scurve">
-                          {tr("S-Kurve + LAB-Dynamik (Standard)", "S-Curve + LAB Dynamic (Default)")}
+                          {tr("S-Kurve (Fotografisch)", "S-Curve (Photographic)")}
                         </option>
-                        <option value="lab-range">
-                          {tr("LAB-Dynamik (Ohne Kontrast-Kurve)", "LAB Range Only (Softer)")}
-                        </option>
-                        <option value="none">
-                          {tr("Unverändert (1:1 Helligkeit)", "Linear (None)")}
+                        <option value="linear">
+                          {tr("Linear (Kontrastneutral)", "Linear (Neutral Contrast)")}
                         </option>
                       </select>
                     </div>
@@ -764,6 +761,13 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           setDither((d) => ({ ...d, protectTextAndGraphics: checked }))
                         }
                         label={tr("Text & UI-Kanten schützen", "Protect Text & UI Edges")}
+                      />
+                      <Switch
+                        checked={dither.autoImageRescue ?? true}
+                        onChange={(checked) =>
+                          setDither((d) => ({ ...d, autoImageRescue: checked }))
+                        }
+                        label={tr("Intelligente Bildrettung (Auto)", "Smart Image Rescue (Auto)")}
                       />
                     </div>
                   </div>

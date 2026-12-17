@@ -445,13 +445,16 @@ export class RenderService {
         fit: renderRes.kind === "image" ? renderRes.fit ?? "cover" : "cover",
       });
 
+      const rescueMeta = processed.diagnostics?.rescueApplied
+        ? { imageRescue: processed.diagnostics }
+        : {};
       const cacheRow = this.writeAndUpsertRenderCache({
         deviceId,
         moduleInstanceId: moduleRow.id,
         dims,
         processed,
         startMs,
-        meta: renderRes.meta ?? {},
+        meta: { ...(renderRes.meta ?? {}), ...rescueMeta },
       });
       this.repo.addSystemLog({
         level: "info",
@@ -465,6 +468,7 @@ export class RenderService {
           language,
           durationMs: cacheRow.render_duration_ms,
           etag: processed.etag,
+          ...rescueMeta,
         },
       });
       return cacheRow;

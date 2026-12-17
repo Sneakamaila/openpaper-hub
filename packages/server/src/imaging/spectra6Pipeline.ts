@@ -20,7 +20,20 @@ import {
   rgbToLab,
 } from "./colorSpace.js";
 import { createPaletteGamutProjector, type RgbTriplet } from "./paletteGamut.js";
-import { classifyImageForAutoPreset, detectTextAndGraphicsMask } from "./textGraphicsMask.js";
+import {
+  analyzePhotoRegion,
+  buildMonochromePixelMask,
+  buildPhotoRegionMask,
+  evaluateDitherQuality,
+  isAchromaticPhotoRegion,
+  rescuePhotoRgbInPlace,
+  type PhotoDiagnosisKind,
+} from "./photoRescue.js";
+import {
+  classifyImageForAutoPreset,
+  detectTextAndGraphicsMask,
+  type TextGraphicsMaskResult,
+} from "./textGraphicsMask.js";
 
 interface DiffusionTap {
   dx: number;
@@ -286,6 +299,16 @@ export interface Spectra6PipelineOptions {
   fit?: "cover" | "contain";
 }
 
+export interface Spectra6Diagnostics {
+  photoKind: PhotoDiagnosisKind;
+  rescueApplied: boolean;
+  rescueStage: "none" | "pre-photo" | "post-quality-gate";
+  edgeCorrelationBefore?: number;
+  edgeCorrelationAfter?: number;
+  yellowFloodBefore?: number;
+  yellowFloodAfter?: number;
+}
+
 export interface Spectra6PipelineResult {
   logicalWidth: number;
   logicalHeight: number;
@@ -301,44 +324,43 @@ export interface Spectra6PipelineResult {
   simPngBuffer: Buffer;
   /** Original pre-dither PNG in logical upright orientation */
   origPngBuffer: Buffer;
+  /** Automatic diagnosis and Stage-3 rescue telemetry when autoImageRescue is active */
+  diagnostics?: Spectra6Diagnostics;
 }
 
-/**
- * Converts any input image buffer into:
- * 1) A calibrated Spectra-6 4-bit BMP matching the physical OpenPaper display
- * 2) A realistic E-Ink simulation PNG for the Web UI
- * 3) The exact pre-dithered original PNG for split comparison
- */
-export async function processImageToSpectra6(
-  inputBuffer: Buffer,
-  options: Spectra6PipelineOptions
-): Promise<Spectra6PipelineResult> {
-  const baseSettings = resolveDitherSettings(options.ditherSettings);
-  const { logicalWidth, logicalHeight, physicalRotation } = options;
+interface QuantizationPassParams {
+  rawRgb: Uint8Array;
+  adjustedRgb: Uint8Array;
+  logicalWidth: number;
+  logicalHeight: number;
+  settings: DitherSettings;
+  palette: ReadonlyArray<SpectraPaletteEntry>;
+  preSnapMap: Int8Array | null;
+  textMask: TextGraphicsMaskResult | null;
+  lumaPriorityMask?: Uint8Array | null;
+  bwOnlyMask?: Uint8Array | null;
+  baseLabWeights?: readonly [number, number, number];
+  lumaPriorityLabWeights?: readonly [number, number, number];
+}
 
-  let pipeline = sharp(inputBuffer).rotate(); // honor EXIF orientation
-  const meta = await pipeline.metadata();
-
-  if (meta.width !== logicalWidth || meta.height !== logicalHeight) {
-    pipeline = pipeline.resize(logicalWidth, logicalHeight, {
-      fit: options.fit ?? "cover",
-      position: "centre",
-      background: { r: 255, g: 255, b: 255 },
-    });
-  }
-
-  const rgbRaw = await pipeline.removeAlpha().raw().toBuffer();
-  const rgbBytes = new Uint8Array(rgbRaw.buffer, rgbRaw.byteOffset, rgbRaw.byteLength);
-
-  const settings = resolveEffectiveSettings(baseSettings, rgbBytes, logicalWidth, logicalHeight);
-
-  const origPngBuffer = await sharp(rgbRaw, {
-    raw: { width: logicalWidth, height: logicalHeight, channels: 3 },
-  })
-    .png({ compressionLevel: 6 })
-    .toBuffer();
-
-  const palette = getSpectra6Palette(settings.paletteMode, options.displayModel ?? "epd13");
+function runQuantizationPass(params: QuantizationPassParams): {
+  logicalIndices: Uint8Array;
+  simRgb: Uint8Array;
+} {
+  const {
+    rawRgb,
+    adjustedRgb,
+    logicalWidth,
+    logicalHeight,
+    settings,
+    palette,
+    preSnapMap,
+    textMask,
+    lumaPriorityMask = null,
+    bwOnlyMask = null,
+    baseLabWeights = [1.2, 1.0, 1.0],
+    lumaPriorityLabWeights = [2.2, 0.85, 0.7],
+  } = params;
 
   const whiteEntry = palette.find((p) => p.id === "white")!;
   const blackEntry = palette.find((p) => p.id === "black")!;
@@ -346,27 +368,13 @@ export async function processImageToSpectra6(
   const blueEntry = palette.find((p) => p.id === "blue")!;
   const greenEntry = palette.find((p) => p.id === "green")!;
   const yellowEntry = palette.find((p) => p.id === "yellow")!;
+  const blackPalK = palette.findIndex((p) => p.id === "black");
+  const whitePalK = palette.findIndex((p) => p.id === "white");
   const snapPure = Boolean(settings.snapPureColors);
   const snappedByColorIdx = new Map<number, SpectraPaletteEntry>();
   for (const entry of palette) {
     snappedByColorIdx.set(entry.index, entry);
   }
-
-  const preSnapMap = snapPure
-    ? buildCrispUiSnapMap(rgbBytes, logicalWidth, logicalHeight, palette)
-    : null;
-
-  const adjustedRgb = prepareAdjustedRgb(
-    rgbBytes,
-    logicalWidth,
-    logicalHeight,
-    settings,
-    palette
-  );
-
-  const textMask = settings.protectTextAndGraphics
-    ? detectTextAndGraphicsMask(adjustedRgb, logicalWidth, logicalHeight)
-    : null;
 
   const pLen = palette.length;
   const pR = new Float64Array(pLen);
@@ -411,6 +419,17 @@ export async function processImageToSpectra6(
     settings.gamutProjection && (kernel !== null || isBlueNoise)
       ? createPaletteGamutProjector(gamutColors, logicalWidth * logicalHeight)
       : null;
+  const bwGamutProjector =
+    bwOnlyMask &&
+    blackPalK >= 0 &&
+    whitePalK >= 0 &&
+    settings.gamutProjection &&
+    (kernel !== null || isBlueNoise)
+      ? createPaletteGamutProjector(
+          [blackEntry.calibratedRgb, whiteEntry.calibratedRgb],
+          logicalWidth * logicalHeight
+        )
+      : null;
   const projOut = new Float64Array(3);
 
   const totalPixels = logicalWidth * logicalHeight;
@@ -421,7 +440,6 @@ export async function processImageToSpectra6(
   const taps = kernel?.taps ?? [];
   const tapCount = taps.length;
   const divisor = kernel?.divisor ?? 1;
-
   const colorMatching = settings.colorMatching;
 
   const pickBestPaletteIndex = (
@@ -429,15 +447,17 @@ export async function processImageToSpectra6(
     tg: number,
     tb: number,
     srcSat: number,
-    srcHue: number
+    srcHue: number,
+    prioritizeLuma: boolean
   ): number => {
     let bestK = 0;
     let minDist = Infinity;
 
-    if (colorMatching === "lab") {
+    if (colorMatching === "lab" || prioritizeLuma) {
+      const [wL, wA, wB] = prioritizeLuma ? lumaPriorityLabWeights : baseLabWeights;
       const [tl, ta, tbLab] = rgbToLab(tr, tg, tb);
       for (let k = 0; k < pLen; k++) {
-        const d = labDistSq(tl, ta, tbLab, pL[k]!, pA[k]!, pLabB[k]!);
+        const d = labDistSq(tl, ta, tbLab, pL[k]!, pA[k]!, pLabB[k]!, wL, wA, wB);
         if (d < minDist) {
           minDist = d;
           bestK = k;
@@ -490,9 +510,9 @@ export async function processImageToSpectra6(
       const pIdx = y * logicalWidth + x;
       const cIdx = pIdx * 3;
 
-      const rawR = rgbBytes[cIdx]!;
-      const rawG = rgbBytes[cIdx + 1]!;
-      const rawB = rgbBytes[cIdx + 2]!;
+      const rawR = rawRgb[cIdx]!;
+      const rawG = rawRgb[cIdx + 1]!;
+      const rawB = rawRgb[cIdx + 2]!;
 
       const adjR = adjustedRgb[cIdx]!;
       const adjG = adjustedRgb[cIdx + 1]!;
@@ -515,7 +535,15 @@ export async function processImageToSpectra6(
         else if (rawR >= 243 && rawG >= 243 && rawB <= 12) snappedEntry = yellowEntry;
       }
 
-      const isProtectedText = snappedEntry === null && Boolean(textMask && textMask.mask[pIdx]);
+      const prioritizeLuma = Boolean(lumaPriorityMask && lumaPriorityMask[pIdx] === 1);
+      const isBwOnly = Boolean(
+        bwOnlyMask && bwOnlyMask[pIdx] === 1 && blackPalK >= 0 && whitePalK >= 0
+      );
+      const isProtectedText =
+        snappedEntry === null &&
+        !prioritizeLuma &&
+        !isBwOnly &&
+        Boolean(textMask && textMask.mask[pIdx]);
 
       let chosenIdx: number;
       let tr: number;
@@ -541,7 +569,7 @@ export async function processImageToSpectra6(
       } else if (isProtectedText) {
         const srcSat = colorMatching === "chroma" ? getRgbSaturation(adjR, adjG, adjB) : 0;
         const srcHue = srcSat >= 0.12 ? getRgbHue(adjR, adjG, adjB) : 0;
-        const bestK = pickBestPaletteIndex(adjR, adjG, adjB, srcSat, srcHue);
+        const bestK = pickBestPaletteIndex(adjR, adjG, adjB, srcSat, srcHue, false);
         chosenIdx = pIdxArr[bestK]!;
         tr = pR[bestK]!;
         tg = pG[bestK]!;
@@ -551,8 +579,9 @@ export async function processImageToSpectra6(
         pb = simB[bestK]!;
         suppressDiffusion = true;
       } else {
-        if (gamutProjector) {
-          gamutProjector(adjR, adjG, adjB, projOut, 0);
+        const activeProjector = isBwOnly ? bwGamutProjector : gamutProjector;
+        if (activeProjector) {
+          activeProjector(adjR, adjG, adjB, projOut, 0);
           targetR = projOut[0]!;
           targetG = projOut[1]!;
           targetB = projOut[2]!;
@@ -569,9 +598,25 @@ export async function processImageToSpectra6(
           targetB += errBuf[cIdx + 2]!;
         }
 
-        const srcSat = colorMatching === "chroma" ? getRgbSaturation(adjR, adjG, adjB) : 0;
-        const srcHue = srcSat >= 0.12 ? getRgbHue(adjR, adjG, adjB) : 0;
-        const bestK = pickBestPaletteIndex(targetR, targetG, targetB, srcSat, srcHue);
+        let bestK: number;
+        if (isBwOnly) {
+          const [tl] = rgbToLab(targetR, targetG, targetB);
+          bestK =
+            Math.abs(tl - pL[blackPalK]!) <= Math.abs(tl - pL[whitePalK]!)
+              ? blackPalK
+              : whitePalK;
+        } else {
+          const srcSat = colorMatching === "chroma" ? getRgbSaturation(adjR, adjG, adjB) : 0;
+          const srcHue = srcSat >= 0.12 ? getRgbHue(adjR, adjG, adjB) : 0;
+          bestK = pickBestPaletteIndex(
+            targetR,
+            targetG,
+            targetB,
+            srcSat,
+            srcHue,
+            prioritizeLuma
+          );
+        }
 
         chosenIdx = pIdxArr[bestK]!;
         tr = pR[bestK]!;
@@ -607,14 +652,228 @@ export async function processImageToSpectra6(
     }
   }
 
-  const simPngBuffer = await sharp(Buffer.from(simRgb), {
+  return { logicalIndices, simRgb };
+}
+
+/**
+ * Converts any input image buffer into:
+ * 1) A calibrated Spectra-6 4-bit BMP matching the physical OpenPaper display
+ * 2) A realistic E-Ink simulation PNG for the Web UI
+ * 3) The exact pre-dithered original PNG for split comparison
+ */
+export async function processImageToSpectra6(
+  inputBuffer: Buffer,
+  options: Spectra6PipelineOptions
+): Promise<Spectra6PipelineResult> {
+  const baseSettings = resolveDitherSettings(options.ditherSettings);
+  const { logicalWidth, logicalHeight, physicalRotation } = options;
+
+  let pipeline = sharp(inputBuffer).rotate(); // honor EXIF orientation
+  const meta = await pipeline.metadata();
+
+  if (meta.width !== logicalWidth || meta.height !== logicalHeight) {
+    pipeline = pipeline.resize(logicalWidth, logicalHeight, {
+      fit: options.fit ?? "cover",
+      position: "centre",
+      background: { r: 255, g: 255, b: 255 },
+    });
+  }
+
+  const rgbRaw = await pipeline.removeAlpha().raw().toBuffer();
+  const rgbBytes = new Uint8Array(rgbRaw.buffer, rgbRaw.byteOffset, rgbRaw.byteLength);
+
+  const settings = resolveEffectiveSettings(baseSettings, rgbBytes, logicalWidth, logicalHeight);
+
+  // Keep origPngBuffer from the untouched original image so Split Preview stays authentic
+  const origPngBuffer = await sharp(rgbRaw, {
+    raw: { width: logicalWidth, height: logicalHeight, channels: 3 },
+  })
+    .png({ compressionLevel: 6 })
+    .toBuffer();
+
+  const palette = getSpectra6Palette(settings.paletteMode, options.displayModel ?? "epd13");
+  const snapPure = Boolean(settings.snapPureColors);
+  const preSnapMap = snapPure
+    ? buildCrispUiSnapMap(rgbBytes, logicalWidth, logicalHeight, palette)
+    : null;
+
+  let workingRgb = rgbBytes;
+  let pass1Settings = settings;
+  let textMask = settings.protectTextAndGraphics
+    ? detectTextAndGraphicsMask(
+        prepareAdjustedRgb(rgbBytes, logicalWidth, logicalHeight, settings, palette),
+        logicalWidth,
+        logicalHeight
+      )
+    : null;
+
+  let diagnostics: Spectra6Diagnostics = {
+    photoKind: "healthy",
+    rescueApplied: false,
+    rescueStage: "none",
+  };
+
+  let photoMask: Uint8Array | null = null;
+  let photoStats: ReturnType<typeof analyzePhotoRegion> | null = null;
+
+  if (settings.autoImageRescue) {
+    photoMask = buildPhotoRegionMask(rgbBytes, logicalWidth, logicalHeight, preSnapMap, textMask);
+    photoStats = analyzePhotoRegion(rgbBytes, logicalWidth, logicalHeight, photoMask);
+    diagnostics.photoKind = photoStats.kind;
+
+    const totalPixels = logicalWidth * logicalHeight;
+    let photoPixels = 0;
+    for (let p = 0; p < totalPixels; p++) {
+      if (photoMask[p] === 1) photoPixels++;
+    }
+    const photoRatio = totalPixels > 0 ? photoPixels / totalPixels : 0;
+
+    // Full-frame Stage 1+2 pre-rescue when almost the entire canvas is a degraded photo
+    if (photoRatio >= 0.65 && photoStats.kind !== "healthy") {
+      const cloned = new Uint8Array(rgbBytes);
+      const res = rescuePhotoRgbInPlace(cloned, logicalWidth, logicalHeight, photoStats, null);
+      if (res.applied) {
+        workingRgb = cloned;
+        diagnostics.rescueApplied = true;
+        diagnostics.rescueStage = "pre-photo";
+        if (photoStats.kind === "parchment-monochrome") {
+          pass1Settings = {
+            ...settings,
+            exposure: Math.min(0, settings.exposure),
+            contrast: Math.min(0.05, settings.contrast),
+            saturation: Math.min(0, settings.saturation),
+            dynamicRangeCompression: false,
+          };
+        }
+      }
+    }
+  }
+
+  const adjustedRgb = prepareAdjustedRgb(
+    workingRgb,
+    logicalWidth,
+    logicalHeight,
+    pass1Settings,
+    palette
+  );
+
+  if (settings.protectTextAndGraphics && workingRgb !== rgbBytes) {
+    textMask = detectTextAndGraphicsMask(adjustedRgb, logicalWidth, logicalHeight);
+  }
+
+  const useLumaFirstOnPreRescue = Boolean(
+    diagnostics.rescueStage === "pre-photo" && photoStats?.kind === "parchment-monochrome"
+  );
+  const useBwOnlyOnPass1 = Boolean(
+    settings.autoImageRescue &&
+      photoMask &&
+      photoStats &&
+      (useLumaFirstOnPreRescue || isAchromaticPhotoRegion(photoStats))
+  );
+  const pass1BwOnlyMask = useBwOnlyOnPass1
+    ? buildMonochromePixelMask(workingRgb, logicalWidth, logicalHeight, photoMask)
+    : null;
+
+  let passResult = runQuantizationPass({
+    rawRgb: rgbBytes,
+    adjustedRgb,
+    logicalWidth,
+    logicalHeight,
+    settings: pass1Settings,
+    palette,
+    preSnapMap,
+    textMask,
+    lumaPriorityMask: useLumaFirstOnPreRescue ? photoMask : null,
+    bwOnlyMask: pass1BwOnlyMask,
+  });
+
+  if (settings.autoImageRescue && photoMask && photoStats) {
+    const beforeQuality = evaluateDitherQuality(
+      rgbBytes,
+      passResult.simRgb,
+      passResult.logicalIndices,
+      logicalWidth,
+      logicalHeight,
+      photoMask,
+      photoStats.chromaP50
+    );
+    diagnostics.edgeCorrelationBefore = Number(beforeQuality.edgeCorrelation.toFixed(3));
+    diagnostics.yellowFloodBefore = Number(beforeQuality.yellowFloodRatio.toFixed(3));
+
+    if (beforeQuality.needsRescue) {
+      const rescueWorkingRgb = new Uint8Array(rgbBytes);
+      rescuePhotoRgbInPlace(
+        rescueWorkingRgb,
+        logicalWidth,
+        logicalHeight,
+        photoStats,
+        photoMask,
+        true
+      );
+
+      // Keep typography/UI regions outside photoMask identical, apply clean rescued pixels inside photoMask
+      const pass2Adjusted = new Uint8Array(adjustedRgb);
+      const totalPixels = logicalWidth * logicalHeight;
+      for (let p = 0; p < totalPixels; p++) {
+        if (photoMask[p] !== 1) continue;
+        const c = p * 3;
+        pass2Adjusted[c] = rescueWorkingRgb[c]!;
+        pass2Adjusted[c + 1] = rescueWorkingRgb[c + 1]!;
+        pass2Adjusted[c + 2] = rescueWorkingRgb[c + 2]!;
+      }
+
+      const useBwOnlyOnPass2 =
+        photoStats.kind === "parchment-monochrome" || photoStats.chromaSpread < 14;
+      const pass2BwOnlyMask = useBwOnlyOnPass2
+        ? buildMonochromePixelMask(rescueWorkingRgb, logicalWidth, logicalHeight, photoMask)
+        : null;
+
+      const pass2Result = runQuantizationPass({
+        rawRgb: rgbBytes,
+        adjustedRgb: pass2Adjusted,
+        logicalWidth,
+        logicalHeight,
+        settings: pass1Settings,
+        palette,
+        preSnapMap,
+        textMask,
+        lumaPriorityMask: photoMask,
+        bwOnlyMask: pass2BwOnlyMask,
+      });
+
+      const afterQuality = evaluateDitherQuality(
+        rgbBytes,
+        pass2Result.simRgb,
+        pass2Result.logicalIndices,
+        logicalWidth,
+        logicalHeight,
+        photoMask,
+        photoStats.chromaP50
+      );
+
+      const meaningfulImprovement =
+        afterQuality.score > beforeQuality.score + 0.02 ||
+        (beforeQuality.yellowFloodRatio - afterQuality.yellowFloodRatio >= 0.15 &&
+          afterQuality.edgeCorrelation >= beforeQuality.edgeCorrelation - 0.03);
+
+      if (meaningfulImprovement) {
+        passResult = pass2Result;
+        diagnostics.rescueApplied = true;
+        diagnostics.rescueStage = "post-quality-gate";
+        diagnostics.edgeCorrelationAfter = Number(afterQuality.edgeCorrelation.toFixed(3));
+        diagnostics.yellowFloodAfter = Number(afterQuality.yellowFloodRatio.toFixed(3));
+      }
+    }
+  }
+
+  const simPngBuffer = await sharp(Buffer.from(passResult.simRgb), {
     raw: { width: logicalWidth, height: logicalHeight, channels: 3 },
   })
     .png({ compressionLevel: 6 })
     .toBuffer();
 
   const rotated = rotateColorIndices(
-    logicalIndices,
+    passResult.logicalIndices,
     logicalWidth,
     logicalHeight,
     physicalRotation
@@ -627,10 +886,11 @@ export async function processImageToSpectra6(
     logicalHeight,
     physicalWidth: rotated.width,
     physicalHeight: rotated.height,
-    logicalIndices,
+    logicalIndices: passResult.logicalIndices,
     bmpBuffer,
     etag,
     simPngBuffer,
     origPngBuffer,
+    diagnostics,
   };
 }

@@ -420,6 +420,7 @@ export async function fetchGoogleCommute(params: {
     cacheRoot: params.cacheRoot,
     bypassDiskCache: true,
     format: "png",
+    autoEnhance: false,
     timeoutMs: 10_000,
   });
 

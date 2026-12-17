@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.6.1",
+    date: "2026-12-17",
+    title: {
+      de: "3-stufige automatische Spectra-6-Bildrettung & S/W-Stichschutz",
+      en: "3-Stage Automatic Spectra-6 Photo Rescue & Monochrome Halftoning",
+    },
+    summary: {
+      de: "Erkennt blasse Pergament-/Sepia-Zeichnungen, Stiche und kontrastarme Motive isoliert vor der Texteinbettung und fängt Kontrastverluste oder Gelb-Kollaps nach dem Dithering über ein automatisches Quality Gate ab — bei unveränderten Farbfotos und gestochen scharfer Typografie.",
+      en: "Automatically diagnoses and rescues faded parchment drawings, engravings, and low-contrast photos before HTML embedding as well as via a post-dither quality gate — leaving healthy color photographs and crisp UI typography completely untouched.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "Stufe 1+2 Foto-Diagnose & Papierhüllkurve: Neutralisiert vergilbten Papierstich inkl. abgedunkelter Ränder per lokaler 85.-Perzentil-Hüllkurve, vertieft Tuschlinien zum echten Schwarz und erhält echte rote/blaue Farb-Akzente selektiv (z. B. Buchmalerei).",
+        en: "Stage 1+2 Photo Diagnosis & Paper Envelope: flattens uneven parchment lighting via a coarse 85th-percentile envelope, restores true black ink depth, and preserves vivid colored accents (such as rubricated seals).",
+      },
+      {
+        tag: "new",
+        de: "Stufe 3 Quality Gate & 2-Farb-S/W-Schutz: Prüft nach dem Dithering Konturerhalt und Gelb-Anteil auf einem 120-px-Betrachtungsraster und wechselt bei Bedarf automatisch in einen luminanzpriorisierten Rettungspass ohne RGB-Fehltupfer.",
+        en: "Stage 3 Post-Dither Quality Gate & 2-Ink B&W Guard: evaluates structural contrast retention and yellow flooding after dithering and triggers a luminance-first rescue pass plus neutral 2-ink B&W halftoning when needed.",
+      },
+      {
+        tag: "improved",
+        de: "Neuer UI-Schalter & ausgewogene Editorial-Hybrid-Vorgaben: Option „Intelligente Bildrettung (Auto)“ in den Modulen ergänzt sowie Helligkeit/Sättigung in Text-&-Foto-Layouts entschärft.",
+        en: "Smart Image Rescue UI switch & tuned Editorial Hybrid defaults: adds an opt-out switch per module under Advanced Fine-Tuning and tones down blind exposure/saturation boosts on mixed HTML cards.",
+      },
+    ],
+  },
+  {
     version: "v0.6.0",
     date: "2026-12-17",
     title: {
@@ -69,35 +98,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "fix",
         de: "Automatische Konfig-Übernahme beim Quellenwechsel: Beim Umschalten der Kunst-Quelle ordnet das Dashboard den bisherigen Stil nahtlos der passendsten Kategorie zu, und der Server behält quellspezifische Stile beim Speichern unverändert bei.",
         en: "Seamless value reconciliation & persistence fix: switching art sources automatically maps compatible themes across variants and preserves non-curated presets on save.",
-      },
-    ],
-  },
-  {
-    version: "v0.5.1",
-    date: "2026-12-17",
-    title: {
-      de: "Kuratierte Ausstellungs-Galerie, Openverse-Reparatur & Pexels-Integration",
-      en: "Curated Exhibition Gallery, Openverse Fix & Pexels Integration",
-    },
-    summary: {
-      de: "Ersetzt die generativen Platzhalter vollständig durch über 60 handkuratierte, randlose Kunstwerke in sechs Ausstellungs-Kollektionen (Kandinsky, Mondrian, Hilma af Klint, 1960er-Plakate, WPA, Hasui, Haeckel & CC0-Architektur), behebt die Openverse-401/429-Blockade und ergänzt Pexels als optionale Fotokunst-Quelle.",
-      en: "Replaces generative fallbacks with 60+ hand-curated borderless artworks across six exhibition collections, resolves the Openverse 401/429 query bug, and adds optional Pexels contemporary photography.",
-    },
-    highlights: [
-      {
-        tag: "new",
-        de: "6 kuratierte Ausstellungs-Kollektionen ohne API-Key: Klassische Moderne, Design-Plakate (1960er, WPA, Mucha, Paris), Zeitgenössische Abstraktion & Architektur, Japanische Farbholzschnitte (Hasui, Koson), Botanik & Ernst Haeckel sowie Impressionismus & Klassiker.",
-        en: "6 keyless curated exhibition collections: Modern Masters, 1960s/WPA/Mucha Posters, Contemporary Abstract & Minimalist Architecture, Japanese Woodblocks (Hasui, Koson), Botanical & Haeckel Plates, and Impressionism Classics.",
-      },
-      {
-        tag: "fix",
-        de: "Openverse HTTP-401/429-Fix & ehrliches Fallback-Verhalten: Nutzt jetzt konsequent page_size=18 sowie maximal eine gecachte Suchanfrage pro Abruf und schiebt bei Fehlern oder fehlendem API-Key keine synthetischen Grafiken mehr unter.",
-        en: "Fixes Openverse HTTP 401/429 errors: limits anonymous requests cleanly to page_size=18 with a single cached query per refresh and removes silent synthetic graphic fallbacks.",
-      },
-      {
-        tag: "new",
-        de: "Optionale Pexels- & Unsplash-Fotokunst: Beide API-Keys lassen sich verschlüsselt für moderne 2020er-Fotografie und Architektur hinterlegen; bestehende Konfigurationen werden automatisch migriert.",
-        en: "Optional Pexels & Unsplash photography: encrypted API-key support for contemporary 2020s art & architecture with automatic migration of legacy saved configurations.",
       },
     ],
   },
