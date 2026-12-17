@@ -102,80 +102,56 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
     },
   },
   artgallery: {
-    name: "Fine Art Gallery (Modern & Museums)",
+    name: "Fine Art Gallery (Exhibitions & Modern)",
     description:
-      "Curates modern art, Bauhaus, contemporary photography, the built-in Spectra-6 Generative Studio, and open museum collections (CMA, Openverse CC0, Met NY, Rijksmuseum, V&A, optional Unsplash).",
+      "Hand-curated borderless exhibition collections (Kandinsky, Mondrian, Hilma af Klint, 1960s posters, WPA, Hasui, Haeckel, CC0 architecture), optionally blended with Openverse, Pexels, Unsplash, and open museums (CMA, Met, Rijksmuseum, V&A).",
     groups: {
-      collection: { label: "Collection & Style" },
+      collection: { label: "Exhibition & Style" },
       display: { label: "Gallery Layout & Framing" },
       filters: {
         label: "Fine Filters & Image Quality",
-        description:
-          "Narrow down by artist name, motif keyword, studio-border filter, or epoch.",
+        description: "Artist filter, keyword search, orientation, and anti-frame quality check.",
       },
-      unsplashApi: {
-        label: "Unsplash Photo Art (optional)",
+      photoApis: {
+        label: "Contemporary Photo Art (optional API keys)",
         description:
-          "With a free Access Key (unsplash.com/developers), the gallery also fetches contemporary 2020s fine-art photography. Stored encrypted.",
+          "With a free API key from Pexels (200 req/hr) or Unsplash (50 req/hr), the gallery also fetches contemporary architecture & fine-art photography. Keys are stored encrypted.",
       },
     },
     fields: {
       source: {
         label: "Art Source",
         options: {
-          "modern-mix":
-            "Modern Art Mix (Openverse CC0, CMA, Generative Studio · Recommended)",
-          generative:
-            "OpenPaper Generative Studio (Bauhaus · Op-Art · 100% Offline CC0)",
-          openverse: "Openverse Curated (Rawpixel & StockSnap · CC0 Modern & Photo)",
-          cma: "Cleveland Museum of Art (CC0 · Modern & Design)",
-          unsplash: "Unsplash Photo Art & Design (Contemporary · API Key)",
-          all: "All Sources Combined (Modern, Classics & Generative Studio)",
+          curated: "Curated Exhibition (100% verified borderless works · keyless · Recommended)",
+          "curated-plus-live":
+            "Curated Exhibition + Live Search (Openverse CC0, CMA, Pexels/Unsplash)",
+          openverse: "Openverse Live Search (Rawpixel & StockSnap · CC0 Modern)",
+          pexels: "Pexels Photo Art & Design (2020s · free API key)",
+          unsplash: "Unsplash Photo Art & Architecture (2020s · free API key)",
+          museums: "All Open Museums Combined (CMA, Met NY, Rijksmuseum, V&A)",
+          cma: "Cleveland Museum of Art (CC0)",
           met: "The Metropolitan Museum of Art (New York · CC0)",
           rijksmuseum: "Rijksmuseum (Amsterdam · CC0)",
           vam: "Victoria and Albert Museum (London · Non-Commercial)",
         },
       },
       stylePreset: {
-        label: "Art Style & Theme",
+        label: "Exhibition Collection",
         options: {
-          "modern-curated": "Curated Modern (Abstract, Bauhaus & Photo Art)",
-          "bauhaus-geometric": "Bauhaus & Constructivism (Kandinsky, Mondrian)",
-          "modern-abstract": "Modern & Abstract Painting",
-          "midcentury-minimal": "Mid-Century Modern & Minimalism",
-          "contemporary-photo": "Modern Architecture & Photo Art",
-          "street-pop": "Street Art, Murals & Pop Graphic",
-          "posters-artdeco": "Art Deco & Exhibition Posters",
-          "ukiyo-e": "Japanese Woodblock Prints (Ukiyo-e / Hokusai)",
-          "still-life-botanical": "Botanical & Modern Floral Art",
-          "maritime-nature": "Maritime, Landscape & Nature",
-          impressionism: "Impressionism (Monet, Degas, Renoir…)",
-          romanticism: "Romanticism & Landscapes",
-          "baroque-dutch": "Dutch Golden Age & Baroque (Rembrandt, Vermeer)",
-          renaissance: "Renaissance",
-          portraits: "Portraits & Figure Studies",
-          "classical-ancient": "Antiquity & Classical Art",
-          "art-nouveau": "Art Nouveau & Historic Posters (Mucha…)",
-          all: "All Styles (Mixed)",
-        },
-      },
-      generativeStyle: {
-        label: "Generative Style (Spectra-6 Studio)",
-        options: {
-          all: "All Studio Styles Mixed",
-          bauhaus: "Bauhaus & Constructivism",
-          mondrian: "De Stijl / Mondrian Grid",
-          midcentury: "Mid-Century Modern & Cut-Outs",
-          "swiss-poster": "Swiss Graphic & Exhibition Poster",
-          "color-field": "Color Field & Minimalism",
-          "op-art": "Op-Art & Kinetic Geometry",
+          "modern-curated": "Curated Modern (All Exhibition Highlights)",
+          "modern-masters": "Modern Masters (Kandinsky, Mondrian, Klee, Klimt, af Klint)",
+          "posters-graphic": "Exhibition Posters & Prints (1960s, WPA, Mucha, Paris)",
+          "contemporary-modern": "Contemporary Abstract Art & Minimal Architecture",
+          "japanese-prints": "Japanese Woodblock Prints (Hasui, Koson, Hokusai, Hiroshige)",
+          "botanical-minimal": "Botanical Plates & Ernst Haeckel",
+          "impressionism-classics": "Impressionism & Classics (Van Gogh, Monet, Rousseau, Munch)",
         },
       },
       selectionMode: {
         label: "Rotation Cadence",
         options: {
-          daily: "Daily Masterpiece (rotates once per day)",
           rotate: "Change on every refresh (anti-repeat deck)",
+          daily: "Daily Masterpiece (rotates once per day)",
         },
       },
       layoutStyle: {
@@ -200,39 +176,6 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
       showQrCode: {
         label: "Show QR code linking to official source page",
       },
-      artworkType: {
-        label: "Artwork Type / Medium",
-        options: {
-          all: "All Artwork Types (Recommended for Modern)",
-          paintings: "Paintings (Oil, Watercolor, Canvas)",
-          "prints-drawings": "Drawings, Etchings & Woodblock Prints",
-          "posters-graphic": "Posters, Graphic Design & Lithographs",
-          photography: "Photography",
-        },
-      },
-      epoch: {
-        label: "Time Period / Epoch",
-        options: {
-          all: "All Epochs (Style-Guided)",
-          "after-1910": "1910 Onwards (Modern & Contemporary)",
-          "1850-1910": "1850 – 1910 (Impressionism & Art Nouveau)",
-          "1700-1850": "1700 – 1850 (Neoclassicism & Romanticism)",
-          "1500-1700": "1500 – 1700 (Renaissance & Baroque)",
-          "before-1500": "Before 1500 (Antiquity & Medieval)",
-        },
-      },
-      artistQuery: {
-        label: "Artist Filter (optional)",
-        placeholder: "e.g. Kandinsky, Mondrian, Klee, Mucha, Klimt, Hokusai",
-        description:
-          "Separate multiple artist names with commas. Leave blank for full diversity within style.",
-      },
-      searchQuery: {
-        label: "Subject / Keyword Filter (optional)",
-        placeholder: "e.g. bauhaus, geometric, minimalist architecture, ocean",
-        description:
-          "English keywords yield the richest matches across museums and Openverse.",
-      },
       orientationFilter: {
         label: "Orientation Matching (Portrait / Landscape)",
         options: {
@@ -241,21 +184,31 @@ const EN_MANIFESTS: Record<string, PluginI18n> = {
           all: "Show all orientations",
         },
       },
+      artistQuery: {
+        label: "Artist Filter (optional)",
+        placeholder: "e.g. Kandinsky, Mondrian, Klee, Mucha, Hasui, Haeckel",
+        description:
+          "Separate multiple artist names with commas. Leave blank for the full collection.",
+      },
+      searchQuery: {
+        label: "Subject / Keyword Filter (optional)",
+        placeholder: "e.g. minimalist architecture, poster, ocean, yellowstone",
+        description: "Filters curated titles/descriptions or serves as a live search keyword.",
+      },
       studioBorderFilter: {
         label: "Anti-“Frame-in-a-Frame” Filter Active",
         description:
-          "Automatically detects photographed frames against dark museum studio backdrops plus miniatures and skips to clean artworks.",
+          "Automatically detects photographed frames against dark museum studio backdrops on live sources and skips to clean artworks.",
       },
-      highlightsOnly: {
-        label: "Prefer Museum Highlights & Masterpieces",
-        description:
-          "Automatically relaxes if an exact filter combination returns no matches.",
+      pexelsApiKey: {
+        label: "Pexels API Key (optional, encrypted)",
+        placeholder: "Free key from pexels.com/api (200 req/hr)",
+        description: "Stored encrypted and never written into logs or cache keys.",
       },
       unsplashAccessKey: {
         label: "Unsplash Access Key (optional, encrypted)",
-        placeholder: "Leave blank for keyless CC0 & museum sources",
-        description:
-          "Free developer key from unsplash.com/developers (50 req/hr). Never logged or written into cache keys.",
+        placeholder: "Free key from unsplash.com/developers (50 req/hr)",
+        description: "Stored encrypted and never written into logs or cache keys.",
       },
     },
   },

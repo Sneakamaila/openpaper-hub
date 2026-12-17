@@ -3,38 +3,65 @@ import { z } from "zod";
 import type { AppLanguage } from "@openpaper/shared";
 import type { OpenPaperPlugin } from "../types.js";
 import { escapeHtml, generateQrSvg, truncateText } from "../utils/htmlHelpers.js";
+import { fetchJsonWithTimeout } from "../utils/httpCache.js";
 import { fetchImageAsDataUri } from "../utils/imageEmbed.js";
 import {
   fetchArtworkForConfig,
+  normalizeArtSource,
+  resolveCuratedWikiImage,
+  resolveCuratedCollection,
   type ArtworkRecord,
   type ArtStylePreset,
 } from "./artClient.js";
-import { renderGenerativeArtwork } from "./generativeStudio.js";
 import { hasDarkMuseumStudioBackdrop } from "./imageQuality.js";
 
-export const ArtGalleryConfigSchema = z.object({
+const MUSEUM_ONLY_SOURCES = new Set(["museums", "cma", "met", "rijksmuseum", "vam"]);
+
+function preprocessLegacyArtConfig(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== "object") return {};
+  const obj = { ...(raw as Record<string, unknown>) };
+  const normalizedSource = normalizeArtSource(obj.source ?? "curated");
+  if (typeof obj.source === "string") {
+    obj.source = normalizedSource;
+  }
+  if (typeof obj.stylePreset === "string" && !MUSEUM_ONLY_SOURCES.has(normalizedSource)) {
+    obj.stylePreset = resolveCuratedCollection(obj.stylePreset as ArtStylePreset);
+  }
+  return obj;
+}
+
+const ArtGalleryBaseSchema = z.object({
   source: z
     .enum([
-      "modern-mix",
-      "all",
-      "generative",
+      "curated",
+      "curated-plus-live",
       "openverse",
+      "pexels",
       "unsplash",
+      "museums",
       "cma",
       "met",
       "rijksmuseum",
       "vam",
+      "all",
     ])
-    .default("modern-mix"),
+    .default("curated"),
   stylePreset: z
     .enum([
       "modern-curated",
+      "modern-masters",
+      "posters-graphic",
+      "contemporary-modern",
+      "japanese-prints",
+      "botanical-minimal",
+      "impressionism-classics",
       "bauhaus-geometric",
       "modern-abstract",
       "midcentury-minimal",
       "contemporary-photo",
       "street-pop",
       "posters-artdeco",
+      "art-nouveau",
       "ukiyo-e",
       "still-life-botanical",
       "maritime-nature",
@@ -44,13 +71,9 @@ export const ArtGalleryConfigSchema = z.object({
       "renaissance",
       "portraits",
       "classical-ancient",
-      "art-nouveau",
       "all",
     ])
     .default("modern-curated"),
-  generativeStyle: z
-    .enum(["all", "bauhaus", "mondrian", "midcentury", "swiss-poster", "color-field", "op-art"])
-    .default("all"),
   artworkType: z
     .enum(["paintings", "prints-drawings", "posters-graphic", "photography", "all"])
     .default("all"),
@@ -62,20 +85,35 @@ export const ArtGalleryConfigSchema = z.object({
   highlightsOnly: z.boolean().default(true),
   orientationFilter: z.enum(["prefer-matching", "only-matching", "all"]).default("prefer-matching"),
   studioBorderFilter: z.boolean().default(true),
-  selectionMode: z.enum(["daily", "rotate"]).default("daily"),
+  selectionMode: z.enum(["daily", "rotate"]).default("rotate"),
   layoutStyle: z
     .enum(["museum-plaque", "gallery-full", "catalog-card", "artwork-fullbleed"])
     .default("artwork-fullbleed"),
   frameFit: z.enum(["contain", "cover"]).default("contain"),
   showDescription: z.boolean().default(true),
   showQrCode: z.boolean().default(true),
+  pexelsApiKey: z.string().default(""),
   unsplashAccessKey: z.string().default(""),
 });
 
-export type ArtGalleryConfig = z.infer<typeof ArtGalleryConfigSchema>;
+export const ArtGalleryConfigSchema = z.preprocess(
+  preprocessLegacyArtConfig,
+  ArtGalleryBaseSchema
+);
+
+export type ArtGalleryConfig = z.infer<typeof ArtGalleryBaseSchema>;
 
 const STYLE_LABELS: Record<ArtStylePreset, { de: string; en: string }> = {
   "modern-curated": { de: "Kuratiert Modern (Mix)", en: "Curated Modern (Mix)" },
+  "modern-masters": { de: "Klassische Moderne", en: "Modern Masters" },
+  "posters-graphic": { de: "Design-Plakate & Grafik", en: "Exhibition Posters & Prints" },
+  "contemporary-modern": {
+    de: "Zeitgenössische Kunst & Architektur",
+    en: "Contemporary Art & Architecture",
+  },
+  "japanese-prints": { de: "Japanische Farbholzschnitte", en: "Japanese Woodblock Prints" },
+  "botanical-minimal": { de: "Botanik & Ernst Haeckel", en: "Botanical & Haeckel Plates" },
+  "impressionism-classics": { de: "Impressionismus & Klassiker", en: "Impressionism & Classics" },
   "bauhaus-geometric": { de: "Bauhaus & Konstruktivismus", en: "Bauhaus & Constructivism" },
   "modern-abstract": { de: "Moderne & Abstrakt", en: "Modern & Abstract" },
   "midcentury-minimal": { de: "Mid-Century & Minimalismus", en: "Mid-Century & Minimalism" },
@@ -938,13 +976,37 @@ function renderMuseumPlaqueHtml(params: {
 </html>`;
 }
 
-function renderUnsplashSetupNoticeHtml(
+function renderApiKeySetupNoticeHtml(
   ctxWidth: number,
   ctxHeight: number,
-  lang: AppLanguage
+  lang: AppLanguage,
+  provider: "unsplash" | "pexels"
 ): string {
   const isEn = lang === "en";
   const isSmall = Math.min(ctxWidth, ctxHeight) <= 500;
+  const isPexels = provider === "pexels";
+  const badge = isPexels
+    ? isEn
+      ? "Pexels Setup"
+      : "Pexels einrichten"
+    : isEn
+      ? "Unsplash Setup"
+      : "Unsplash einrichten";
+  const title = isPexels
+    ? isEn
+      ? "Add Pexels API Key"
+      : "Pexels API-Key hinterlegen"
+    : isEn
+      ? "Add Unsplash Access Key"
+      : "Unsplash Access Key hinterlegen";
+  const body = isPexels
+    ? isEn
+      ? "Create a free API Key at pexels.com/api (200 requests/hr) and paste it into “Contemporary Photo Art (API Keys)” — or choose “Curated Exhibition” for instant keyless art."
+      : "Erstelle kostenlos einen API-Key unter pexels.com/api (200 Anfragen/Std.) und trage ihn unter „Moderne Fotokunst (API-Keys)“ ein — oder wähle „Kuratierte Ausstellung“ für sofortige Kunst ohne Key."
+    : isEn
+      ? "Create a free Access Key at unsplash.com/developers (50 requests/hr) and paste it into “Contemporary Photo Art (API Keys)” — or choose “Curated Exhibition” for instant keyless art."
+      : "Erstelle kostenlos einen Access Key unter unsplash.com/developers (50 Anfragen/Std.) und trage ihn unter „Moderne Fotokunst (API-Keys)“ ein — oder wähle „Kuratierte Ausstellung“ für sofortige Kunst ohne Key.";
+
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -993,13 +1055,9 @@ function renderUnsplashSetupNoticeHtml(
 </head>
 <body>
   <div class="notice">
-    <div class="badge">${isEn ? "Unsplash Setup" : "Unsplash einrichten"}</div>
-    <h1>${isEn ? "Add Unsplash Access Key" : "Unsplash Access Key hinterlegen"}</h1>
-    <p>${
-      isEn
-        ? "Create a free Developer Access Key at unsplash.com/developers and paste it into the “Unsplash Photo Art (optional)” field — or choose “Modern Art Mix” / “Openverse” / “Generative Studio” for keyless curation."
-        : "Erstelle kostenlos einen Developer Access Key unter unsplash.com/developers und trage ihn im Bereich „Unsplash Fotokunst (optional)“ ein — oder wähle „Moderner Kunst-Mix“, „Openverse“ bzw. das „Generativ-Studio“ ohne API-Key."
-    }</p>
+    <div class="badge">${badge}</div>
+    <h1>${title}</h1>
+    <p>${body}</p>
   </div>
 </body>
 </html>`;
@@ -1008,29 +1066,29 @@ function renderUnsplashSetupNoticeHtml(
 export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
   manifest: {
     id: "artgallery",
-    name: "Kunstgalerie (Moderne & Museen)",
+    name: "Kunstgalerie (Ausstellungen & Moderne)",
     description:
-      "Kuratiert moderne Kunst, Bauhaus, zeitgenössische Fotokunst, das eingebaute Spectra-6 Generativ-Studio und offene Museumsschätze (CMA, Openverse CC0, Met NY, Rijksmuseum, V&A, optional Unsplash).",
+      "Handkuratierte Ausstellungs-Kollektionen (Kandinsky, Mondrian, Hilma af Klint, 1960er-Plakate, WPA, Hasui, Haeckel, CC0-Architektur) — wahlweise kombiniert mit Openverse, Pexels, Unsplash und offenen Museen (CMA, Met, Rijksmuseum, V&A).",
     category: "media",
     icon: "Landmark",
     recommendedPreset: "editorial-hybrid",
     supportsSync: false,
     groups: [
-      { id: "collection", label: "Sammlung & Stil" },
+      { id: "collection", label: "Ausstellung & Stil" },
       { id: "display", label: "Darstellung & Rahmen" },
       {
         id: "filters",
         label: "Feinfilter & Bildqualität",
-        description: "Künstler, Motiv-Stichwörter, Anti-Rahmen-Filter & Epochen eingrenzen.",
+        description: "Künstler, Motiv-Stichwörter, Ausrichtung und Anti-Rahmen-Filter.",
         collapsible: true,
       },
       {
-        id: "unsplashApi",
-        label: "Unsplash Fotokunst (optional)",
+        id: "photoApis",
+        label: "Moderne Fotokunst (optional mit API-Key)",
         description:
-          "Mit kostenlosem Access Key (unsplash.com/developers) lädt die Galerie zusätzlich hochauflösende Fotokunst der 2020er. Der Key wird verschlüsselt gespeichert.",
+          "Mit einem kostenlosen Key von Pexels (200 Anfragen/Std.) oder Unsplash (50/Std.) lädt die Galerie zusätzlich zeitgenössische Architektur & Fotokunst. Alle Keys werden verschlüsselt gespeichert.",
         collapsible: true,
-        activeKeys: ["unsplashAccessKey"],
+        activeKeys: ["pexelsApiKey", "unsplashAccessKey"],
       },
     ],
     fields: [
@@ -1040,31 +1098,35 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         type: "select",
         group: "collection",
         width: "half",
-        defaultValue: "modern-mix",
+        defaultValue: "curated",
         options: [
           {
-            value: "modern-mix",
-            label: "Moderner Kunst-Mix (Openverse CC0, CMA, Generativ-Studio · Empfohlen)",
+            value: "curated",
+            label: "Kuratierte Ausstellung (100 % geprüfte Meisterwerke · ohne Key · Empfohlen)",
           },
           {
-            value: "generative",
-            label: "OpenPaper Generativ-Studio (Bauhaus · Op-Art · 100 % Offline CC0)",
+            value: "curated-plus-live",
+            label: "Kuratierte Ausstellung + Live-Suche (Openverse CC0, CMA, Pexels/Unsplash)",
           },
           {
             value: "openverse",
-            label: "Openverse Kuratiert (Rawpixel & StockSnap · CC0 Moderne & Foto)",
+            label: "Openverse Live-Suche (Rawpixel & StockSnap · CC0 Moderne)",
           },
           {
-            value: "cma",
-            label: "Cleveland Museum of Art (CC0 · Moderne & Design)",
+            value: "pexels",
+            label: "Pexels Fotokunst & Design (2020er · mit kostenlosem Key)",
           },
           {
             value: "unsplash",
-            label: "Unsplash Fotokunst & Design (Zeitgenössisch · mit Key)",
+            label: "Unsplash Fotokunst & Architektur (2020er · mit kostenlosem Key)",
           },
           {
-            value: "all",
-            label: "Alles kombiniert (Moderne, Klassik & Generativ-Studio)",
+            value: "museums",
+            label: "Alle offenen Museen kombiniert (CMA, Met NY, Rijksmuseum, V&A)",
+          },
+          {
+            value: "cma",
+            label: "Cleveland Museum of Art (CC0)",
           },
           {
             value: "met",
@@ -1082,49 +1144,37 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       },
       {
         key: "stylePreset",
-        label: "Stilrichtung & Thema",
+        label: "Ausstellungs-Kollektion",
         type: "select",
         group: "collection",
         width: "half",
-        visibleWhen: [{ field: "source", notEquals: "generative" }],
         defaultValue: "modern-curated",
         options: [
-          { value: "modern-curated", label: "Kuratiert Modern (Abstrakt, Bauhaus & Fotokunst)" },
-          { value: "bauhaus-geometric", label: "Bauhaus & Konstruktivismus (Kandinsky, Mondrian)" },
-          { value: "modern-abstract", label: "Moderne & Abstrakte Malerei" },
-          { value: "midcentury-minimal", label: "Mid-Century Modern & Minimalismus" },
-          { value: "contemporary-photo", label: "Moderne Architektur & Fotokunst" },
-          { value: "street-pop", label: "Street Art, Murals & Pop Grafik" },
-          { value: "posters-artdeco", label: "Art Deco & Ausstellungsplakate" },
-          { value: "ukiyo-e", label: "Japanische Holzschnitte (Ukiyo-e / Hokusai)" },
-          { value: "still-life-botanical", label: "Botanik & Moderne Pflanzenkunst" },
-          { value: "maritime-nature", label: "Meer, Landschaft & Natur" },
-          { value: "impressionism", label: "Impressionismus (Monet, Degas, Renoir…)" },
-          { value: "romanticism", label: "Romantik & Landschaftsmalerei" },
-          { value: "baroque-dutch", label: "Niederländische Meister & Barock (Rembrandt, Vermeer)" },
-          { value: "renaissance", label: "Renaissance" },
-          { value: "portraits", label: "Porträts & Figurenstudien" },
-          { value: "classical-ancient", label: "Antike & Klassische Kunst" },
-          { value: "art-nouveau", label: "Jugendstil & Historische Plakate (Mucha…)" },
-          { value: "all", label: "Alle Stile (Gemischt)" },
-        ],
-      },
-      {
-        key: "generativeStyle",
-        label: "Generativ-Stil (Spectra-6 Studio)",
-        type: "select",
-        group: "collection",
-        width: "half",
-        visibleWhen: [{ field: "source", in: ["generative", "modern-mix", "all"] }],
-        defaultValue: "all",
-        options: [
-          { value: "all", label: "Alle Studio-Stile gemischt" },
-          { value: "bauhaus", label: "Bauhaus & Konstruktivismus" },
-          { value: "mondrian", label: "De Stijl / Mondrian-Raster" },
-          { value: "midcentury", label: "Mid-Century Modern & Matisse Cut-Outs" },
-          { value: "swiss-poster", label: "Schweizer Grafik & Ausstellungsplakat" },
-          { value: "color-field", label: "Color Field & Minimalismus" },
-          { value: "op-art", label: "Op-Art & Kinetische Geometrie" },
+          { value: "modern-curated", label: "Kuratiert Modern (Alle Ausstellungs-Highlights)" },
+          {
+            value: "modern-masters",
+            label: "Klassische Moderne (Kandinsky, Mondrian, Klee, Klimt, af Klint)",
+          },
+          {
+            value: "posters-graphic",
+            label: "Design-Plakate & Grafik (1960er, WPA, Mucha, Paris)",
+          },
+          {
+            value: "contemporary-modern",
+            label: "Zeitgenössische Abstraktion & Minimal-Architektur",
+          },
+          {
+            value: "japanese-prints",
+            label: "Japanische Farbholzschnitte (Hasui, Koson, Hokusai, Hiroshige)",
+          },
+          {
+            value: "botanical-minimal",
+            label: "Botanische Tafeln & Ernst Haeckel",
+          },
+          {
+            value: "impressionism-classics",
+            label: "Impressionismus & Klassiker (Van Gogh, Monet, Rousseau, Munch)",
+          },
         ],
       },
       {
@@ -1132,11 +1182,11 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         label: "Wechsel-Rhythmus",
         type: "select",
         group: "collection",
-        width: "half",
-        defaultValue: "daily",
+        width: "full",
+        defaultValue: "rotate",
         options: [
-          { value: "daily", label: "Täglich ein neues Werk (Kunstwerk des Tages)" },
           { value: "rotate", label: "Bei jedem Abruf wechseln (ohne direkte Wiederholung)" },
+          { value: "daily", label: "Täglich ein neues Werk (Kunstwerk des Tages)" },
         ],
       },
       {
@@ -1185,69 +1235,11 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         defaultValue: true,
       },
       {
-        key: "artworkType",
-        label: "Werkart / Medium",
-        type: "select",
-        group: "filters",
-        width: "half",
-        visibleWhen: [{ field: "source", notIn: ["generative", "unsplash"] }],
-        defaultValue: "all",
-        options: [
-          { value: "all", label: "Alle Werkarten (Empfohlen für Moderne)" },
-          { value: "paintings", label: "Gemälde (Öl, Aquarell, Leinwand)" },
-          { value: "prints-drawings", label: "Zeichnungen, Radierungen & Holzschnitte" },
-          { value: "posters-graphic", label: "Plakate, Grafik & Lithografien" },
-          { value: "photography", label: "Fotografie" },
-        ],
-      },
-      {
-        key: "epoch",
-        label: "Zeitraum / Epoche",
-        type: "select",
-        group: "filters",
-        width: "half",
-        visibleWhen: [{ field: "source", notIn: ["generative", "unsplash", "openverse"] }],
-        defaultValue: "all",
-        options: [
-          { value: "all", label: "Alle Epochen (Stilgesteuert)" },
-          { value: "after-1910", label: "Ab 1910 (Moderne & Gegenwart)" },
-          { value: "1850-1910", label: "1850 – 1910 (Impressionismus & Jugendstil)" },
-          { value: "1700-1850", label: "1700 – 1850 (Klassizismus & Romantik)" },
-          { value: "1500-1700", label: "1500 – 1700 (Renaissance & Barock)" },
-          { value: "before-1500", label: "Vor 1500 (Antike & Mittelalter)" },
-        ],
-      },
-      {
-        key: "artistQuery",
-        label: "Künstler-Filter (optional)",
-        type: "text",
-        group: "filters",
-        width: "half",
-        visibleWhen: [{ field: "source", notIn: ["generative", "unsplash"] }],
-        defaultValue: "",
-        placeholder: "z. B. Kandinsky, Mondrian, Klee, Mucha, Klimt, Hokusai",
-        description:
-          "Mehrere Künstlernamen mit Komma trennen. Leer lassen für maximale Vielfalt im gewählten Stil.",
-      },
-      {
-        key: "searchQuery",
-        label: "Motiv / Stichwort (optional)",
-        type: "text",
-        group: "filters",
-        width: "half",
-        visibleWhen: [{ field: "source", notEquals: "generative" }],
-        defaultValue: "",
-        placeholder: "z. B. bauhaus, geometric, minimalist architecture, ocean",
-        description:
-          "Englische Begriffe liefern bei allen internationalen Museen und Openverse die besten Treffer.",
-      },
-      {
         key: "orientationFilter",
         label: "Ausrichtungsfilter (Hoch-/Querformat)",
         type: "select",
         group: "filters",
         width: "half",
-        visibleWhen: [{ field: "source", notEquals: "generative" }],
         defaultValue: "prefer-matching",
         options: [
           { value: "prefer-matching", label: "Passend zum Rahmen bevorzugen (Hoch-/Querformat)" },
@@ -1256,37 +1248,67 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
         ],
       },
       {
+        key: "artistQuery",
+        label: "Künstler-Filter (optional)",
+        type: "text",
+        group: "filters",
+        width: "half",
+        visibleWhen: [{ field: "source", notIn: ["pexels", "unsplash"] }],
+        defaultValue: "",
+        placeholder: "z. B. Kandinsky, Mondrian, Klee, Mucha, Hasui, Haeckel",
+        description:
+          "Mehrere Künstlernamen mit Komma trennen. Leer lassen für die gesamte Kollektion.",
+      },
+      {
+        key: "searchQuery",
+        label: "Motiv / Stichwort (optional)",
+        type: "text",
+        group: "filters",
+        width: "half",
+        defaultValue: "",
+        placeholder: "z. B. minimalist architecture, poster, ocean, yellowstone",
+        description:
+          "Filtert kuratierte Titel/Beschreibungen oder dient als Live-Suchbegriff.",
+      },
+      {
         key: "studioBorderFilter",
         label: "Anti-„Rahmen-im-Rahmen“-Filter aktiv",
         type: "boolean",
         group: "filters",
         width: "half",
-        visibleWhen: [{ field: "source", notEquals: "generative" }],
+        visibleWhen: [
+          {
+            field: "source",
+            in: ["curated-plus-live", "openverse", "museums", "cma", "met", "rijksmuseum", "vam"],
+          },
+        ],
         defaultValue: true,
         description:
-          "Erkennt automatisch abfotografierte Bilderrahmen vor dunklem Museums-Hintergrund sowie Miniaturen und überspringt sie.",
+          "Erkennt automatisch abfotografierte Zierrahmen vor dunklem Museums-Hintergrund bei Live-Abrufen und überspringt sie.",
       },
       {
-        key: "highlightsOnly",
-        label: "Museums-Highlights & Meisterwerke bevorzugen",
-        type: "boolean",
-        group: "filters",
-        width: "full",
-        visibleWhen: [{ field: "source", in: ["all", "modern-mix", "met", "rijksmuseum", "vam", "cma"] }],
-        defaultValue: true,
-        description: "Lockert sich automatisch, falls eine enge Filter-Kombi sonst keinen Treffer hat.",
+        key: "pexelsApiKey",
+        label: "Pexels API-Key (optional, verschlüsselt)",
+        type: "secret",
+        group: "photoApis",
+        width: "half",
+        visibleWhen: [{ field: "source", in: ["pexels", "curated-plus-live"] }],
+        defaultValue: "",
+        placeholder: "Kostenloser Key von pexels.com/api (200/Std.)",
+        description:
+          "Wird verschlüsselt gespeichert und niemals in Logs oder Cache-Keys geschrieben.",
       },
       {
         key: "unsplashAccessKey",
         label: "Unsplash Access Key (optional, verschlüsselt)",
         type: "secret",
-        group: "unsplashApi",
-        width: "full",
-        visibleWhen: [{ field: "source", in: ["unsplash", "modern-mix", "all"] }],
+        group: "photoApis",
+        width: "half",
+        visibleWhen: [{ field: "source", in: ["unsplash", "curated-plus-live"] }],
         defaultValue: "",
-        placeholder: "Leer lassen für reine CC0/Museum-Quellen ohne Key",
+        placeholder: "Kostenloser Key von unsplash.com/developers (50/Std.)",
         description:
-          "Kostenloser Key von unsplash.com/developers (50 Anfragen/Std). Wird nie unverschlüsselt gespeichert oder in Caches geschrieben.",
+          "Wird verschlüsselt gespeichert und niemals in Logs oder Cache-Keys geschrieben.",
       },
     ],
   },
@@ -1298,28 +1320,33 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
     const recentIds = Array.isArray(ctx.state.recentArtworkIds)
       ? ctx.state.recentArtworkIds.filter((x): x is string => typeof x === "string")
       : [];
-    const currentGenCounter =
-      typeof ctx.state.generativeCounter === "number" && Number.isFinite(ctx.state.generativeCounter)
-        ? ctx.state.generativeCounter
+    const currentRotationCounter =
+      typeof ctx.state.rotationCounter === "number" && Number.isFinite(ctx.state.rotationCounter)
+        ? ctx.state.rotationCounter
         : 0;
 
     const result = await fetchArtworkForConfig(ctx.config, {
       pluginCacheDir: ctx.pluginCacheDir,
       orientation: ctx.orientation,
       timezone: ctx.timezone,
+      language: lang,
       recentIds,
-      generativeCounter: currentGenCounter,
+      rotationCounter: currentRotationCounter,
     });
 
     if (!result.artwork) {
       if (result.errorReason === "unsplash-key-missing") {
         return {
           kind: "html",
-          html: renderUnsplashSetupNoticeHtml(ctx.logicalWidth, ctx.logicalHeight, lang),
-          meta: {
-            error: true,
-            errorReason: "unsplash-key-missing",
-          },
+          html: renderApiKeySetupNoticeHtml(ctx.logicalWidth, ctx.logicalHeight, lang, "unsplash"),
+          meta: { error: true, errorReason: "unsplash-key-missing" },
+        };
+      }
+      if (result.errorReason === "pexels-key-missing") {
+        return {
+          kind: "html",
+          html: renderApiKeySetupNoticeHtml(ctx.logicalWidth, ctx.logicalHeight, lang, "pexels"),
+          meta: { error: true, errorReason: "pexels-key-missing" },
         };
       }
       return {
@@ -1344,34 +1371,22 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
 
     let chosenArtwork: ArtworkRecord | null = null;
     let chosenImageUri: string | null = null;
-    let chosenPngBuffer: Buffer | null = null;
     let backupPick: { artwork: ArtworkRecord; imageUri: string } | null = null;
     const skippedIds: string[] = [];
 
     for (const cand of candidates) {
-      if (cand.source === "generative" && cand.generativeSpec) {
-        const genW = isFullbleed ? ctx.logicalWidth : Math.min(ctx.logicalWidth, 1200);
-        const genH = isFullbleed ? ctx.logicalHeight : Math.min(ctx.logicalHeight, 1600);
-        const gen = await renderGenerativeArtwork({
-          style: cand.generativeSpec.style,
-          seed: cand.generativeSpec.seed,
-          editionNumber: cand.generativeSpec.editionNumber,
-          width: genW,
-          height: genH,
-          language: lang,
-        });
-        chosenArtwork = {
-          ...cand,
-          title: gen.title,
-          description: gen.subtitle,
-          styleOrDept: gen.movementLabel,
-        };
-        chosenImageUri = gen.dataUri;
-        chosenPngBuffer = gen.pngBuffer;
-        break;
+      let imageUrl = cand.imageUrl;
+      if (!imageUrl && cand.wikiSlug) {
+        const resolved = await resolveCuratedWikiImage(
+          cand.wikiSlug,
+          (url, timeoutMs) => fetchJsonWithTimeout(url, timeoutMs),
+          ctx.pluginCacheDir
+        );
+        if (resolved) imageUrl = resolved;
       }
+      if (!imageUrl) continue;
 
-      const uri = await fetchImageAsDataUri(cand.imageUrl, {
+      const uri = await fetchImageAsDataUri(imageUrl, {
         maxWidth: maxW,
         maxHeight: maxH,
         cacheRoot: ctx.pluginCacheDir,
@@ -1382,7 +1397,7 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       });
       if (!uri) continue;
 
-      if (ctx.config.studioBorderFilter) {
+      if (ctx.config.studioBorderFilter && cand.source !== "curated") {
         const commaIdx = uri.indexOf(",");
         if (commaIdx !== -1) {
           const imgBuf = Buffer.from(uri.slice(commaIdx + 1), "base64");
@@ -1424,8 +1439,8 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       };
     }
 
-    const nextGenCounter =
-      ctx.config.selectionMode === "rotate" ? currentGenCounter + 1 : currentGenCounter;
+    const nextRotationCounter =
+      ctx.config.selectionMode === "rotate" ? currentRotationCounter + 1 : currentRotationCounter;
     if (ctx.config.selectionMode === "rotate") {
       const mergedRecent = Array.from(
         new Set([
@@ -1437,31 +1452,10 @@ export const artgalleryPlugin: OpenPaperPlugin<ArtGalleryConfig> = {
       ctx.updateState({
         recentArtworkIds: mergedRecent,
         lastArtworkId: chosenArtwork.id,
-        generativeCounter: nextGenCounter,
+        rotationCounter: nextRotationCounter,
       });
     } else if (ctx.state.lastArtworkId !== chosenArtwork.id) {
       ctx.updateState({ lastArtworkId: chosenArtwork.id });
-    }
-
-    // Generative Studio in borderless full-bleed returns raw Spectra-6 PNG directly (zero Chromium)
-    if (isFullbleed && chosenArtwork.source === "generative" && chosenPngBuffer) {
-      return {
-        kind: "image",
-        buffer: chosenPngBuffer,
-        fit: "cover",
-        meta: {
-          artworkId: chosenArtwork.id,
-          source: chosenArtwork.source,
-          museumName: chosenArtwork.museumName,
-          title: chosenArtwork.title,
-          artist: chosenArtwork.artist,
-          dateDisplay: chosenArtwork.dateDisplay,
-          aspectRatio: chosenArtwork.aspectRatio,
-          layoutStyle: ctx.config.layoutStyle,
-          candidateCount: result.candidateCount,
-          relaxedNote: result.relaxedNote,
-        },
-      };
     }
 
     const qrSvg =

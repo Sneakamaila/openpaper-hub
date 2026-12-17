@@ -12,16 +12,17 @@ import {
   parseCmaArtwork,
   parseMetObject,
   parseOpenverseItem,
+  parsePexelsPhoto,
   parseRijksmuseumLinkedArt,
   parseUnsplashPhoto,
   parseVamRecord,
   type ArtworkRecord,
 } from "../src/plugins/artgallery/artClient.js";
 import {
-  GENERATIVE_STYLE_ORDER,
-  generateModernArtworkSvg,
-  renderGenerativeArtwork,
-} from "../src/plugins/artgallery/generativeStudio.js";
+  CURATED_GALLERY_CATALOG,
+  buildCuratedPool,
+  type CuratedCollectionId,
+} from "../src/plugins/artgallery/curatedCatalog.js";
 import {
   hasDarkMuseumStudioBackdrop,
   isLowVisualQualityArtwork,
@@ -49,8 +50,8 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(enManifest).toBeDefined();
     expect(deManifest!.name).toContain("Kunstgalerie");
     expect(enManifest!.name).toContain("Fine Art Gallery");
-    expect(deManifest!.fields.length).toBe(16);
-    expect(enManifest!.fields.length).toBe(16);
+    expect(deManifest!.fields.length).toBe(13);
+    expect(enManifest!.fields.length).toBe(13);
     expect(deManifest!.groups?.length).toBe(4);
     expect(enManifest!.groups?.length).toBe(4);
 
@@ -65,26 +66,40 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     }
 
     const parsed = ArtGalleryConfigSchema.parse({});
-    expect(parsed.source).toBe("modern-mix");
+    expect(parsed.source).toBe("curated");
     expect(parsed.stylePreset).toBe("modern-curated");
-    expect(parsed.generativeStyle).toBe("all");
+    expect(parsed.selectionMode).toBe("rotate");
     expect(parsed.artworkType).toBe("all");
     expect(parsed.highlightsOnly).toBe(true);
     expect(parsed.studioBorderFilter).toBe(true);
     expect(parsed.layoutStyle).toBe("artwork-fullbleed");
+    expect(parsed.pexelsApiKey).toBe("");
     expect(parsed.unsplashAccessKey).toBe("");
 
-    // Legacy saved configs remain 100% backwards-compatible
-    const legacy = ArtGalleryConfigSchema.parse({
-      source: "all",
+    // Legacy saved configs (v0.4 / v0.5.0) migrate cleanly without failing schema parse
+    const legacyGen = ArtGalleryConfigSchema.parse({
+      source: "generative",
+      stylePreset: "bauhaus-geometric",
+    });
+    expect(legacyGen.source).toBe("curated");
+    expect(legacyGen.stylePreset).toBe("modern-masters");
+
+    const legacyMix = ArtGalleryConfigSchema.parse({
+      source: "modern-mix",
       stylePreset: "art-nouveau",
-      artworkType: "paintings",
       layoutStyle: "museum-plaque",
     });
-    expect(legacy.source).toBe("all");
-    expect(legacy.stylePreset).toBe("art-nouveau");
-    expect(legacy.artworkType).toBe("paintings");
-    expect(legacy.layoutStyle).toBe("museum-plaque");
+    expect(legacyMix.source).toBe("curated-plus-live");
+    expect(legacyMix.stylePreset).toBe("posters-graphic");
+    expect(legacyMix.layoutStyle).toBe("museum-plaque");
+
+    const legacyMet = ArtGalleryConfigSchema.parse({
+      source: "met",
+      stylePreset: "romanticism",
+      artworkType: "paintings",
+    });
+    expect(legacyMet.source).toBe("met");
+    expect(legacyMet.stylePreset).toBe("romanticism");
   });
 
   it("uses Met /public/collection/v1.1/search (never deprecated v1/search) and filters Met objects safely", () => {
@@ -674,11 +689,11 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
     expect(unsplash!.museumUrl).toContain("utm_source=openpaper_hub");
   });
 
-  it("renders Unsplash setup notice when source='unsplash' has no Access Key", async () => {
+  it("renders Unsplash and Pexels setup notices when API key is missing, and parses Pexels records safely", async () => {
     const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-unspl-"));
     cleanupDirs.push(tmpCache);
 
-    const res = await artgalleryPlugin.render({
+    const unsplashNotice = await artgalleryPlugin.render({
       instanceId: "art-unspl",
       instanceName: "Unsplash Gallery",
       config: ArtGalleryConfigSchema.parse({ source: "unsplash", unsplashAccessKey: "" }),
@@ -695,11 +710,256 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
       language: "de",
       htmlRenderer: {} as HtmlRenderer,
     });
+    expect(unsplashNotice.kind).toBe("html");
+    if (unsplashNotice.kind === "html") {
+      expect(unsplashNotice.html).toContain("Unsplash Access Key");
+      expect(unsplashNotice.meta?.errorReason).toBe("unsplash-key-missing");
+    }
 
+    const pexelsNotice = await artgalleryPlugin.render({
+      instanceId: "art-pexels",
+      instanceName: "Pexels Gallery",
+      config: ArtGalleryConfigSchema.parse({ source: "pexels", pexelsApiKey: "" }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "en",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+    expect(pexelsNotice.kind).toBe("html");
+    if (pexelsNotice.kind === "html") {
+      expect(pexelsNotice.html).toContain("Pexels API Key");
+      expect(pexelsNotice.meta?.errorReason).toBe("pexels-key-missing");
+    }
+
+    const pexels = parsePexelsPhoto({
+      id: 3573951,
+      width: 3000,
+      height: 4000,
+      url: "https://www.pexels.com/photo/concrete-arch-3573951/",
+      photographer: "Lukas Meyer",
+      alt: "minimalist white concrete arch",
+      src: {
+        large2x: "https://images.pexels.com/photos/3573951/pexels-photo-3573951.jpeg?w=1200",
+        large: "https://images.pexels.com/photos/3573951/pexels-photo-3573951.jpeg?w=940",
+      },
+    });
+    expect(pexels).not.toBeNull();
+    expect(pexels!.source).toBe("pexels");
+    expect(pexels!.artist).toBe("Lukas Meyer");
+    expect(pexels!.title).toBe("Minimalist white concrete arch");
+    expect(pexels!.aspectRatio).toBe(0.75);
+  });
+
+  it("maintains valid curated catalog across all 6 collections and supports lazy Wikipedia resolution without synthetic fallback", async () => {
+    const collections: CuratedCollectionId[] = [
+      "modern-masters",
+      "posters-graphic",
+      "contemporary-modern",
+      "japanese-prints",
+      "botanical-minimal",
+      "impressionism-classics",
+    ];
+    expect(CURATED_GALLERY_CATALOG.length).toBeGreaterThanOrEqual(55);
+
+    const seenIds = new Set<string>();
+    for (const item of CURATED_GALLERY_CATALOG) {
+      expect(seenIds.has(item.id)).toBe(false);
+      seenIds.add(item.id);
+      const sources = [item.directImageUrl, item.commonsFile, item.wikiSlug].filter(Boolean);
+      expect(sources.length).toBe(1);
+      expect(item.licenseShort.length).toBeGreaterThan(0);
+      expect(item.museumUrl).toMatch(/^https?:\/\//);
+    }
+
+    for (const col of collections) {
+      const pool = buildCuratedPool(col, "de");
+      expect(pool.length).toBeGreaterThanOrEqual(8);
+      expect(pool.some((a) => matchesOrientation(a.aspectRatio, "portrait"))).toBe(true);
+    }
+    expect(
+      CURATED_GALLERY_CATALOG.some((e) => matchesOrientation(e.aspectRatio, "landscape"))
+    ).toBe(true);
+
+    // Test Pexels API fetch isolation + API key secrecy in cache/meta
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-curated-"));
+    cleanupDirs.push(tmpCache);
+
+    const samplePng = await sharp({
+      create: { width: 300, height: 400, channels: 3, background: { r: 40, g: 90, b: 220 } },
+    })
+      .png()
+      .toBuffer();
+
+    const secretToken = "SECRET_PEXELS_KEY_DO_NOT_LEAK_9911";
+    const fetchedUrls: string[] = [];
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      fetchedUrls.push(url);
+
+      if (url.startsWith("https://api.pexels.com/v1/search")) {
+        return new Response(
+          JSON.stringify({
+            photos: [
+              {
+                id: 99123,
+                width: 2400,
+                height: 3200,
+                url: "https://www.pexels.com/photo/bauhaus-staircase-99123/",
+                photographer: "Nora Becker",
+                alt: "bauhaus geometric staircase",
+                src: { large2x: "https://mock.pexels/stair.png" },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url === "https://mock.pexels/stair.png") {
+        return new Response(samplePng, { status: 200, headers: { "Content-Type": "image/png" } });
+      }
+
+      if (url.includes("/api/rest_v1/page/summary/")) {
+        return new Response(
+          JSON.stringify({
+            originalimage: { source: "https://mock.wiki/art.png", width: 1200, height: 1500 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url === "https://mock.wiki/art.png") {
+        return new Response(samplePng, { status: 200, headers: { "Content-Type": "image/png" } });
+      }
+
+      return new Response("Not Found", { status: 404 });
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const pexelsRender = await artgalleryPlugin.render({
+      instanceId: "art-pexels-live",
+      instanceName: "Pexels Live",
+      config: ArtGalleryConfigSchema.parse({
+        source: "pexels",
+        stylePreset: "contemporary-modern",
+        pexelsApiKey: secretToken,
+        layoutStyle: "artwork-fullbleed",
+      }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(pexelsRender.kind).toBe("html");
+    expect(JSON.stringify(pexelsRender.meta)).not.toContain(secretToken);
+    for (const f of fs.readdirSync(tmpCache)) {
+      const content = fs.readFileSync(path.join(tmpCache, f), "utf8");
+      expect(f).not.toContain(secretToken);
+      expect(content).not.toContain(secretToken);
+    }
+
+    // Curated impressionism entry resolves lazily via Wikipedia REST summary
+    const curatedWiki = await artgalleryPlugin.render({
+      instanceId: "art-curated-wiki",
+      instanceName: "Curated Classics",
+      config: ArtGalleryConfigSchema.parse({
+        source: "curated",
+        stylePreset: "impressionism-classics",
+        artistQuery: "Edvard Munch",
+        layoutStyle: "artwork-fullbleed",
+      }),
+      state: {},
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+    expect(curatedWiki.kind).toBe("html");
+    if (curatedWiki.kind === "html") {
+      expect(curatedWiki.meta?.source).toBe("curated");
+      expect(curatedWiki.meta?.artist).toBe("Edvard Munch");
+    }
+    expect(fetchedUrls.some((u) => u.includes("/api/rest_v1/page/summary/The_Scream"))).toBe(true);
+  });
+
+  it("sends at most 1 Openverse query per render with page_size <= 20 and never swaps in fake graphics on empty results", async () => {
+    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-ov-rate-"));
+    cleanupDirs.push(tmpCache);
+
+    const openverseSearchUrls: string[] = [];
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith("https://api.openverse.org/v1/images")) {
+        openverseSearchUrls.push(url);
+        return new Response(JSON.stringify({ result_count: 0, results: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const res = await artgalleryPlugin.render({
+      instanceId: "art-ov-only",
+      instanceName: "Openverse Only",
+      config: ArtGalleryConfigSchema.parse({
+        source: "openverse",
+        stylePreset: "modern-curated",
+        selectionMode: "rotate",
+      }),
+      state: { rotationCounter: 1 },
+      updateState: vi.fn(),
+      logicalWidth: 1200,
+      logicalHeight: 1600,
+      orientation: "portrait",
+      device: null,
+      mediaDir: tmpCache,
+      gphotosCacheDir: tmpCache,
+      pluginCacheDir: tmpCache,
+      timezone: "Europe/Berlin",
+      language: "de",
+      htmlRenderer: {} as HtmlRenderer,
+    });
+
+    expect(openverseSearchUrls.length).toBe(1);
+    const parsedUrl = new URL(openverseSearchUrls[0]!);
+    const pageSize = Number(parsedUrl.searchParams.get("page_size"));
+    expect(pageSize).toBe(18);
+    expect(pageSize).toBeLessThanOrEqual(20);
+
+    // Must return error card cleanly when Openverse has 0 results instead of generating fake art
     expect(res.kind).toBe("html");
     if (res.kind === "html") {
-      expect(res.html).toContain("Unsplash Access Key");
-      expect(res.meta?.errorReason).toBe("unsplash-key-missing");
+      expect(res.meta?.error).toBe(true);
+      expect(res.meta?.errorReason).toBe("no-candidates:openverse");
+      expect(res.html).not.toContain("OpenPaper Generative Studio");
     }
   });
 
@@ -816,100 +1076,6 @@ describe("Fine Art Gallery plugin (CC0 museums)", () => {
       // Depending on shuffle seed either clean artwork was picked directly or dark framed was skipped -> either way ONLY clean artwork renders
       expect(res.meta?.artworkId).toBe("cma-102");
       expect(res.html).toContain("Vivid Geometric Study");
-    }
-  });
-
-  it("renders Generative Studio styles directly into Spectra-6 native PNGs without Chromium", async () => {
-    for (const style of GENERATIVE_STYLE_ORDER) {
-      const { svg } = generateModernArtworkSvg({
-        style,
-        seed: 123456,
-        width: 1200,
-        height: 1600,
-      });
-      expect(svg).toContain("<svg");
-      expect(svg).toContain("</svg>");
-
-      const genLandscape = await renderGenerativeArtwork({
-        style,
-        seed: 99,
-        editionNumber: 12,
-        width: 800,
-        height: 480,
-        language: "en",
-      });
-      const meta = await sharp(genLandscape.pngBuffer).metadata();
-      expect(meta.width).toBe(800);
-      expect(meta.height).toBe(480);
-    }
-
-    const tmpCache = fs.mkdtempSync(path.join(os.tmpdir(), "openpaper-gen-"));
-    cleanupDirs.push(tmpCache);
-
-    const updateStateMock = vi.fn();
-    const fullBleedGen = await artgalleryPlugin.render({
-      instanceId: "art-gen",
-      instanceName: "Bauhaus Wall",
-      config: ArtGalleryConfigSchema.parse({
-        source: "generative",
-        generativeStyle: "bauhaus",
-        selectionMode: "rotate",
-        layoutStyle: "artwork-fullbleed",
-      }),
-      state: { generativeCounter: 0 },
-      updateState: updateStateMock,
-      logicalWidth: 1200,
-      logicalHeight: 1600,
-      orientation: "portrait",
-      device: null,
-      mediaDir: tmpCache,
-      gphotosCacheDir: tmpCache,
-      pluginCacheDir: tmpCache,
-      timezone: "Europe/Berlin",
-      language: "de",
-      htmlRenderer: {} as HtmlRenderer,
-    });
-
-    expect(fullBleedGen.kind).toBe("image");
-    if (fullBleedGen.kind === "image") {
-      const meta = await sharp(fullBleedGen.buffer).metadata();
-      expect(meta.width).toBe(1200);
-      expect(meta.height).toBe(1600);
-      expect(fullBleedGen.meta?.source).toBe("generative");
-      expect(updateStateMock).toHaveBeenCalledWith(
-        expect.objectContaining({ generativeCounter: 1 })
-      );
-    }
-
-    // Plaque layout renders clean HTML without external museum QR code
-    const plaqueGen = await artgalleryPlugin.render({
-      instanceId: "art-gen-plaque",
-      instanceName: "Mondrian Plaque",
-      config: ArtGalleryConfigSchema.parse({
-        source: "generative",
-        generativeStyle: "mondrian",
-        selectionMode: "daily",
-        layoutStyle: "museum-plaque",
-        showQrCode: true,
-      }),
-      state: {},
-      updateState: vi.fn(),
-      logicalWidth: 1200,
-      logicalHeight: 1600,
-      orientation: "portrait",
-      device: null,
-      mediaDir: tmpCache,
-      gphotosCacheDir: tmpCache,
-      pluginCacheDir: tmpCache,
-      timezone: "Europe/Berlin",
-      language: "de",
-      htmlRenderer: {} as HtmlRenderer,
-    });
-
-    expect(plaqueGen.kind).toBe("html");
-    if (plaqueGen.kind === "html") {
-      expect(plaqueGen.html).toContain("OpenPaper Generative Studio");
-      expect(plaqueGen.html).not.toContain('class="qr"');
     }
   });
 });

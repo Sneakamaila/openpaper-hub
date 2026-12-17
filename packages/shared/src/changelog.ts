@@ -15,6 +15,35 @@ export interface ChangelogEntry {
 /** Last 3 user-facing releases displayed in System & Setup. */
 export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: "v0.5.1",
+    date: "2026-12-17",
+    title: {
+      de: "Kuratierte Ausstellungs-Galerie, Openverse-Reparatur & Pexels-Integration",
+      en: "Curated Exhibition Gallery, Openverse Fix & Pexels Integration",
+    },
+    summary: {
+      de: "Ersetzt die generativen Platzhalter vollständig durch über 60 handkuratierte, randlose Kunstwerke in sechs Ausstellungs-Kollektionen (Kandinsky, Mondrian, Hilma af Klint, 1960er-Plakate, WPA, Hasui, Haeckel & CC0-Architektur), behebt die Openverse-401/429-Blockade und ergänzt Pexels als optionale Fotokunst-Quelle.",
+      en: "Replaces generative fallbacks with 60+ hand-curated borderless artworks across six exhibition collections, resolves the Openverse 401/429 query bug, and adds optional Pexels contemporary photography.",
+    },
+    highlights: [
+      {
+        tag: "new",
+        de: "6 kuratierte Ausstellungs-Kollektionen ohne API-Key: Klassische Moderne, Design-Plakate (1960er, WPA, Mucha, Paris), Zeitgenössische Abstraktion & Architektur, Japanische Farbholzschnitte (Hasui, Koson), Botanik & Ernst Haeckel sowie Impressionismus & Klassiker.",
+        en: "6 keyless curated exhibition collections: Modern Masters, 1960s/WPA/Mucha Posters, Contemporary Abstract & Minimalist Architecture, Japanese Woodblocks (Hasui, Koson), Botanical & Haeckel Plates, and Impressionism Classics.",
+      },
+      {
+        tag: "fix",
+        de: "Openverse HTTP-401/429-Fix & ehrliches Fallback-Verhalten: Nutzt jetzt konsequent page_size=18 sowie maximal eine gecachte Suchanfrage pro Abruf und schiebt bei Fehlern oder fehlendem API-Key keine synthetischen Grafiken mehr unter.",
+        en: "Fixes Openverse HTTP 401/429 errors: limits anonymous requests cleanly to page_size=18 with a single cached query per refresh and removes silent synthetic graphic fallbacks.",
+      },
+      {
+        tag: "new",
+        de: "Optionale Pexels- & Unsplash-Fotokunst: Beide API-Keys lassen sich verschlüsselt für moderne 2020er-Fotografie und Architektur hinterlegen; bestehende Konfigurationen werden automatisch migriert.",
+        en: "Optional Pexels & Unsplash photography: encrypted API-key support for contemporary 2020s art & architecture with automatic migration of legacy saved configurations.",
+      },
+    ],
+  },
+  {
     version: "v0.5.0",
     date: "2026-12-17",
     title: {
@@ -64,30 +93,6 @@ export const RECENT_CHANGELOG: ReadonlyArray<ChangelogEntry> = [
         tag: "improved",
         de: "Vollständige 304-Cache- & Telemetrie-Kompatibilität: Unveränderte Aufrufe beantworten Anfragen weiterhin sparsam per If-None-Match (HTTP 304) inklusive konsistenter Header auch in der Abruf-Simulation.",
         en: "Full 304 cache & telemetry parity: unchanged wakeups still short-circuit via If-None-Match (HTTP 304) with consistent headers across live gateway responses and wakeup simulations.",
-      },
-    ],
-  },
-  {
-    version: "v0.4.8",
-    date: "2026-12-17",
-    title: {
-      de: "Sofortiges Standby-Bild auf echten OpenPaper Rahmen (ohne Fehlermeldung)",
-      en: "Instant Native Standby Image on Real OpenPaper Frames (Zero Firmware Errors)",
-    },
-    summary: {
-      de: "Wenn keine Anzeige aktiv ist (keine Module angelegt, Modul deaktiviert oder kein Zeitplan aktiv), rendert OpenPaper Hub sofort das Standby-Bild in den Cache und liefert es blitzschnell ohne Chromium an den echten Rahmen aus.",
-      en: "Whenever no screen is active (no modules configured, module disabled, or no active schedule rule), OpenPaper Hub renders the standby screen directly into cache and serves it instantaneously without Chromium.",
-    },
-    highlights: [
-      {
-        tag: "fix",
-        de: "Standby-Bild direkt auf dem echten Rahmen: Statt Fehlermeldungen oder Kaltstart-Timeouts bei fehlenden Anzeigen oder pausierten Zeitplänen erhält der OpenPaper-Rahmen jetzt zuverlässig ein abgestimmtes 4-Bit Spectra-6 Standby-Bild.",
-        en: "Native Standby image on physical frames: replaces error screens and cold-start timeouts with a calibrated 4-bit Spectra-6 Standby image whenever no screen or schedule is active.",
-      },
-      {
-        tag: "improved",
-        de: "Vollständiger Ausfall- & Vorschau-Abgleich: Das Dashboard zeigt jetzt exakt dasselbe gerenderte Standby-Bild (E-Ink / Original & BMP-Download) an, das auch auf den Rahmen geladen wird, inklusive Notfall-Fallback bei Render-Fehlern.",
-        en: "Unified preview and resilient fallback: Dashboard renders the exact Standby bitmap served to hardware (E-Ink, Original & BMP download) and falls back cleanly if a live plugin render fails.",
       },
     ],
   },
